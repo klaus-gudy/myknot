@@ -1,0 +1,39 @@
+"use client"
+
+import { useActionState } from "react"
+import { login } from "@/app/actions/auth"
+import { FormField } from "@/components/form-field"
+import { Button } from "@/components/ui/button"
+
+export function LoginForm() {
+  const [state, action, pending] = useActionState(login, undefined)
+
+  return (
+    <form action={action} className="grid gap-4">
+      <FormField
+        id="phone"
+        label="Phone number"
+        type="tel"
+        autoComplete="tel"
+        placeholder="0712 345 678"
+        defaultValue={state?.values?.phone}
+        required
+      />
+      <FormField
+        id="password"
+        label="Password"
+        type="password"
+        autoComplete="current-password"
+        required
+      />
+      {state?.error && (
+        <p role="alert" className="text-sm text-destructive">
+          {state.error}
+        </p>
+      )}
+      <Button type="submit" size="lg" className="mt-2 h-10" disabled={pending}>
+        {pending ? "Logging in…" : "Log in"}
+      </Button>
+    </form>
+  )
+}
