@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: myknot-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-myknot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-myknot}
+      POSTGRES_DB: ${POSTGRES_DB:-myknot}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5450}:5432"
+    volumes:
+      - myknot-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  myknot-db-data:
