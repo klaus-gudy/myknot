@@ -1,0 +1,83 @@
+import { randomBytes } from "node:crypto";
+import { prisma } from "@/lib/prisma";
+import { DEFAULT_ROLES, OWNER_ROLE_NAME } from "@/lib/permissions";
+
+function slugify(name: string): string {
+  const base = name
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
+  // A short random suffix keeps slugs unique without a lookup loop.
+  return `${base || "event"}-${randomBytes(3).toString("hex")}`;
+}
+
+/**
+ * Creates an event owned by the user, its default roles, and the owner's
+ * membership, all in one transaction.
+ */
+export async function createEventWithOwner(ownerId: string, name: string) {
+  return prisma.$transaction(async (tx) => {
+    const event = await tx.event.create({
+      data: {
+        name,
+        slug: slugify(name),
+        ownerId,
+        roles: {
+          create: DEFAULT_ROLES.map((role) => ({
+            name: role.name,
+            permissions: role.permissions,
+            isDefault: role.isDefault ?? false,
+          })),
+        },
+      },
+      include: { roles: true },
+    });
+
+    const ownerRole = event.roles.find((role) => role.name === OWNER_ROLE_NAME);
+    if (!ownerRole) throw new Error(`Default role "${OWNER_ROLE_NAME}" is missing`);
+
+    await tx.membership.create({
+      data: { eventId: event.id, userId: ownerId, roleId: ownerRole.id },
+    });
+
+    return event;
+  });
+}
+
+/**
+ * Loads an event by slug together with the user's membership in it. Returns
+ * null unless the user is an active member, so callers cannot read events
+ * they do not belong to.
+ */
+export async function getEventForMember(slug: string, userId: string) {
+  const event = await prisma.event.findUnique({
+    where: { slug },
+    include: {
+      memberships: {
+        where: { userId, status: "ACTIVE" },
+        include: { role: true },
+      },
+    },
+  });
+  const membership = event?.memberships[0];
+  if (!event || !membership) return null;
+
+  return {
+    event: { id: event.id, name: event.name, slug: event.slug, ownerId: event.ownerId },
+    membership,
+    isOwner: event.ownerId === userId,
+  };
+}
+
+/** The events the user is an active member of, most recently joined first. */
+export async function listUserEvents(userId: string) {
+  const memberships = await prisma.membership.findMany({
+    where: { userId, status: "ACTIVE" },
+    include: { event: { select: { id: true, name: true, slug: true } }, role: { select: { name: true } } },
+    orderBy: { joinedAt: "desc" },
+  });
+  return memberships.map((m) => ({ ...m.event, roleName: m.role.name }));
+}
