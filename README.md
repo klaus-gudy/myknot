@@ -2,7 +2,17 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
-First, run the development server:
+First, start the database. Postgres runs in Docker (see `docker-compose.yml`), not on your machine:
+
+```bash
+cp .env.example .env
+npm run db:up        # starts Postgres on localhost:5450
+npm run db:migrate   # applies Prisma migrations
+```
+
+Stop it with `npm run db:down`; data persists in the `myknot-db-data` volume.
+
+Then run the development server:
 
 ```bash
 npm run dev
