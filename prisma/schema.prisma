@@ -11,3 +11,134 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+// Multi-tenancy: an Event is the tenant. A User is a global identity (one
+// login by phone) that joins events through Memberships. Every tenant-owned
+// table carries an eventId.
+
+model User {
+  id              String    @id @default(cuid())
+  phone           String    @unique // normalized E.164, e.g. +255712345678
+  passwordHash    String
+  name            String?
+  phoneVerifiedAt DateTime? // set on invite-link acceptance now, OTP later
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  ownedEvents     Event[]      @relation("EventOwner")
+  memberships     Membership[] @relation("MembershipUser")
+  membersInvited  Membership[] @relation("MembershipInvitedBy")
+  invitesSent     Invitation[] @relation("InvitationInvitedBy")
+  invitesAccepted Invitation[] @relation("InvitationAcceptedBy")
+  sessions        Session[]
+}
+
+model Event {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  // Ownership is a fact about the event, not a role: the owner passes every
+  // permission check and can only be replaced by a transfer.
+  ownerId   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  owner       User         @relation("EventOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  roles       Role[]
+  memberships Membership[]
+  invitations Invitation[]
+  sessions    Session[]
+
+  @@index([ownerId])
+}
+
+// Per-event roles (Chairperson, Secretary, Treasurer, ...). Defaults are
+// created with the event; permission keys are defined and validated in code.
+model Role {
+  id          String   @id @default(cuid())
+  eventId     String
+  name        String
+  permissions String[]
+  isDefault   Boolean  @default(false) // fallback role for invitees with none given
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  event       Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  memberships Membership[]
+  invitations Invitation[]
+
+  @@unique([eventId, name])
+}
+
+enum MembershipStatus {
+  ACTIVE
+  SUSPENDED
+  LEFT
+}
+
+model Membership {
+  id          String           @id @default(cuid())
+  eventId     String
+  userId      String
+  roleId      String
+  status      MembershipStatus @default(ACTIVE)
+  invitedById String?
+  joinedAt    DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  event     Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user      User  @relation("MembershipUser", fields: [userId], references: [id], onDelete: Cascade)
+  // A role still held by members cannot be deleted; reassign them first.
+  role      Role  @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  invitedBy User? @relation("MembershipInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@unique([eventId, userId])
+  @@index([userId])
+  @@index([roleId])
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  REVOKED
+  EXPIRED
+}
+
+// Invitations target a phone number. Until OTP exists, they are accepted only
+// through the link token, never by matching the phone at signup.
+model Invitation {
+  id           String           @id @default(cuid())
+  eventId      String
+  phone        String // normalized E.164
+  roleId       String? // null = the event's default role
+  status       InvitationStatus @default(PENDING)
+  tokenHash    String           @unique
+  invitedById  String
+  acceptedById String?
+  expiresAt    DateTime
+  acceptedAt   DateTime?
+  createdAt    DateTime         @default(now())
+
+  event      Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  role       Role? @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  invitedBy  User  @relation("InvitationInvitedBy", fields: [invitedById], references: [id], onDelete: Cascade)
+  acceptedBy User? @relation("InvitationAcceptedBy", fields: [acceptedById], references: [id], onDelete: SetNull)
+
+  @@index([eventId, status])
+  @@index([phone, status])
+}
+
+model Session {
+  id            String   @id @default(cuid())
+  userId        String
+  tokenHash     String   @unique
+  activeEventId String? // the tenant the user is currently working in
+  expiresAt     DateTime
+  createdAt     DateTime @default(now())
+
+  user        User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activeEvent Event? @relation(fields: [activeEventId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+}
