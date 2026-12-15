@@ -1,19 +1,13 @@
-import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { SESSION_COOKIE } from "@/lib/auth/constants";
+import { generateToken, hashToken } from "@/lib/auth/tokens";
 import { prisma } from "@/lib/prisma";
 
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
-// The cookie holds a random token; the database holds only its SHA-256 hash,
-// so a database leak does not expose usable session tokens.
-function hashToken(token: string): string {
-  return createHash("sha256").update(token).digest("hex");
-}
-
 /** Creates a session for the user and sets the cookie. Call from Server Actions only. */
 export async function createSession(userId: string, activeEventId?: string | null) {
-  const token = randomBytes(32).toString("base64url");
+  const token = generateToken();
   const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
 
   await prisma.session.create({
