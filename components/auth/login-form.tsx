@@ -5,11 +5,12 @@ import { login } from "@/app/actions/auth"
 import { FormField } from "@/components/form-field"
 import { Button } from "@/components/ui/button"
 
-export function LoginForm() {
+export function LoginForm({ inviteToken }: { inviteToken?: string }) {
   const [state, action, pending] = useActionState(login, undefined)
 
   return (
     <form action={action} className="grid gap-4">
+      {inviteToken && <input type="hidden" name="invite" value={inviteToken} />}
       <FormField
         id="phone"
         label="Phone number"
