@@ -47,7 +47,7 @@ async function EventHome({ params }: { params: PageProps<"/e/[slug]">["params"] 
     <div className="flex flex-1 flex-col">
       <header className="border-b bg-background">
         <div className="mx-auto flex h-14 w-full max-w-4xl items-center justify-between px-4">
-          <Link href="/" className="font-serif text-2xl tracking-tight">
+          <Link href="/" className="text-lg font-semibold tracking-tight">
             myknot
           </Link>
           <div className="flex items-center gap-3 text-sm">
@@ -66,7 +66,7 @@ async function EventHome({ params }: { params: PageProps<"/e/[slug]">["params"] 
           <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
             {isOwner ? "Owner" : "Member"} · {membership.role.name}
           </p>
-          <h1 className="mt-1 font-serif text-5xl leading-tight">{event.name}</h1>
+          <h1 className="mt-1 text-3xl font-semibold tracking-tight">{event.name}</h1>
         </section>
 
         <div className="grid gap-6 md:grid-cols-[1fr_280px]">
