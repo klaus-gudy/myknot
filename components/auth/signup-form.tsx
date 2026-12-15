@@ -5,11 +5,12 @@ import { signup } from "@/app/actions/auth"
 import { FormField } from "@/components/form-field"
 import { Button } from "@/components/ui/button"
 
-export function SignupForm() {
+export function SignupForm({ inviteToken }: { inviteToken?: string }) {
   const [state, action, pending] = useActionState(signup, undefined)
 
   return (
     <form action={action} className="grid gap-4">
+      {inviteToken && <input type="hidden" name="invite" value={inviteToken} />}
       <FormField
         id="name"
         label="Your name"
