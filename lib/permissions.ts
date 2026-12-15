@@ -41,6 +41,15 @@ export function can(member: MemberContext, permission: Permission): boolean {
   return member.isOwner || member.permissions.includes(permission);
 }
 
+/**
+ * Whether the member may give someone this role. Non-owners can only hand out
+ * roles whose permissions they hold themselves, so an invite can never grant
+ * more access than the inviter has.
+ */
+export function canAssignRole(member: MemberContext, rolePermissions: string[]): boolean {
+  return member.isOwner || rolePermissions.every((p) => member.permissions.includes(p));
+}
+
 // Default roles keep their seniority order; roles the owner adds follow, by name.
 export function compareRoles(a: { name: string }, b: { name: string }): number {
   const rank = (name: string) => {
