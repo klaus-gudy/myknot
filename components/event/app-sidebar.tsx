@@ -1,0 +1,98 @@
+"use client"
+
+import Link from "next/link"
+import { usePathname } from "next/navigation"
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarRail,
+} from "@/components/ui/sidebar"
+import { Skeleton } from "@/components/ui/skeleton"
+import { EventSwitcher } from "@/components/event/event-switcher"
+import { NavUser } from "@/components/event/nav-user"
+import { EVENT_NAV, activeNavItem, eventHref } from "@/components/event/nav"
+
+type EventSummary = { id: string; name: string; slug: string; roleName: string }
+
+export function AppSidebar({
+  current,
+  events,
+  user,
+}: {
+  current: EventSummary
+  events: EventSummary[]
+  user: { name: string | null; phone: string }
+}) {
+  const pathname = usePathname()
+  const active = activeNavItem(pathname, current.slug)
+
+  return (
+    <Sidebar collapsible="icon">
+      <SidebarHeader>
+        <EventSwitcher current={current} events={events} />
+      </SidebarHeader>
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupLabel>Event</SidebarGroupLabel>
+          <SidebarMenu>
+            {EVENT_NAV.map((item) => (
+              <SidebarMenuItem key={item.title}>
+                <SidebarMenuButton
+                  isActive={item === active}
+                  tooltip={item.title}
+                  render={<Link href={eventHref(current.slug, item.segment)} />}
+                >
+                  <item.icon />
+                  <span>{item.title}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
+          </SidebarMenu>
+        </SidebarGroup>
+      </SidebarContent>
+      <SidebarFooter>
+        <NavUser user={user} />
+      </SidebarFooter>
+      <SidebarRail />
+    </Sidebar>
+  )
+}
+
+/** Shown while the session and event load. Fixed widths: the prerendered shell must be deterministic. */
+export function AppSidebarSkeleton() {
+  return (
+    <Sidebar collapsible="icon">
+      <SidebarHeader>
+        <div className="flex h-12 items-center gap-2 px-2">
+          <Skeleton className="size-8 rounded-lg" />
+          <div className="grid flex-1 gap-1.5 group-data-[collapsible=icon]:hidden">
+            <Skeleton className="h-3.5 w-3/4" />
+            <Skeleton className="h-3 w-1/3" />
+          </div>
+        </div>
+      </SidebarHeader>
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupLabel>Event</SidebarGroupLabel>
+          <SidebarMenu>
+            {EVENT_NAV.map((item) => (
+              <SidebarMenuItem key={item.title}>
+                <SidebarMenuButton disabled>
+                  <item.icon />
+                  <span>{item.title}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
+          </SidebarMenu>
+        </SidebarGroup>
+      </SidebarContent>
+    </Sidebar>
+  )
+}
