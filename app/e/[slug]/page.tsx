@@ -27,8 +27,8 @@ async function Dashboard({ params }: { params: PageProps<"/e/[slug]">["params"] 
 
   const steps = [
     { label: "Create your event", done: true },
-    { label: "Invite your committee", done: memberCount > 1 },
-    { label: "Add contributors", done: false },
+    { label: "Invite your committee", done: memberCount > 1, href: `/e/${event.slug}/committee` },
+    { label: "Add contributors", done: false, soon: true },
   ];
 
   return (
@@ -78,8 +78,14 @@ async function Dashboard({ params }: { params: PageProps<"/e/[slug]">["params"] 
                 ) : (
                   <Circle className="size-5 text-muted-foreground" />
                 )}
-                <span className={step.done ? "text-muted-foreground line-through" : ""}>{step.label}</span>
-                {!step.done && <Badge variant="secondary">Soon</Badge>}
+                {step.href && !step.done ? (
+                  <Link href={step.href} className="font-medium underline-offset-4 hover:underline">
+                    {step.label}
+                  </Link>
+                ) : (
+                  <span className={step.done ? "text-muted-foreground line-through" : ""}>{step.label}</span>
+                )}
+                {step.soon && <Badge variant="secondary">Soon</Badge>}
               </li>
             ))}
           </ul>
