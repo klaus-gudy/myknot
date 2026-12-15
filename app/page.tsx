@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 export default function Home() {
   return (
     <main className="flex flex-1 flex-col items-center justify-center bg-muted/40 px-4 py-16 text-center">
-      <h1 className="font-serif text-6xl tracking-tight">myknot</h1>
+      <h1 className="text-5xl font-semibold tracking-tight">myknot</h1>
       <p className="mt-4 max-w-sm text-muted-foreground">
         Plan your event together with your committee, all in one place.
       </p>
