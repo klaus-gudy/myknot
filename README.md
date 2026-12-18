@@ -12,6 +12,12 @@ npm run db:migrate   # applies Prisma migrations
 
 Stop it with `npm run db:down`; data persists in the `myknot-db-data` volume.
 
+If `npm run db:up` fails after Docker restarts (for example "Could not attach to network ... not found"), recreate the container. Your data is kept, because it lives in the volume:
+
+```bash
+npm run db:recreate
+```
+
 Then run the development server:
 
 ```bash
