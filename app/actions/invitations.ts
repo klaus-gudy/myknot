@@ -117,13 +117,13 @@ export async function acceptInvitation(token: string) {
   if (!invitation.role) throw new Error("Event has no default role");
   const roleId = invitation.role.id;
 
-  await prisma.$transaction(async (tx) => {
+  const joined = await prisma.$transaction(async (tx) => {
     // Claim the invitation first, so two clicks can't both accept it.
     const claimed = await tx.invitation.updateMany({
       where: { id: invitation.id, status: "PENDING" },
       data: { status: "ACCEPTED", acceptedById: session.userId, acceptedAt: new Date() },
     });
-    if (claimed.count !== 1) return;
+    if (claimed.count !== 1) return false;
 
     await tx.membership.upsert({
       where: { eventId_userId: { eventId: invitation.eventId, userId: session.userId } },
@@ -141,7 +141,10 @@ export async function acceptInvitation(token: string) {
       where: { id: session.userId, phoneVerifiedAt: null },
       data: { phoneVerifiedAt: new Date() },
     });
+    return true;
   });
+  // Revoked or used a moment ago: the invite page explains which.
+  if (!joined) redirect(`/invite/${encodeURIComponent(token)}`);
 
   await setActiveEvent(session.id, invitation.eventId);
   redirect(`/e/${invitation.event.slug}`);
