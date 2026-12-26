@@ -1,6 +1,6 @@
 # Roadmap
 
-**Now:** Phase 1 has not started. The contributors ticket (phase 2) is waiting for review.
+**Now:** Phase 1 has not started. It needs a ticket first: `/analyze-ticket phase 1 safety net`. The contributors ticket (phase 2) is approved and waits for phase 1.
 
 Status words: `planned`, `in progress`, `done`. A phase is done only when every line under "Done when" has been checked in the running app or by a test. The order after phase 2 is a proposal.
 
