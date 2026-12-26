@@ -1,6 +1,7 @@
 import { HandCoins } from "lucide-react";
 import { Suspense } from "react";
 import { AddContributorDialog } from "@/components/contributors/add-contributor-dialog";
+import { ContributorActions } from "@/components/contributors/contributor-actions";
 import { PageHeading, PageSkeleton } from "@/components/event/page-heading";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -73,6 +74,11 @@ async function Contributors({ params }: { params: PageProps<"/e/[slug]/contribut
                     <TableHead>Name</TableHead>
                     <TableHead>Phone</TableHead>
                     <TableHead className="text-right">Pledge</TableHead>
+                    {canRecord && (
+                      <TableHead className="w-0">
+                        <span className="sr-only">Actions</span>
+                      </TableHead>
+                    )}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -87,6 +93,11 @@ async function Contributors({ params }: { params: PageProps<"/e/[slug]/contribut
                           <span className="text-muted-foreground">Not yet</span>
                         )}
                       </TableCell>
+                      {canRecord && (
+                        <TableCell>
+                          <ContributorActions slug={event.slug} contributor={c} />
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))}
                 </TableBody>
