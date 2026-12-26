@@ -1,0 +1,22 @@
+// Amounts are whole Tanzanian shillings, stored as integers.
+
+/** Well above any real pledge, and safely inside a Postgres integer. */
+export const MAX_AMOUNT = 1_000_000_000;
+
+/**
+ * Reads an amount typed as "50000" or "50,000". Returns null for anything
+ * else, including decimals, negatives and amounts over MAX_AMOUNT.
+ */
+export function parseAmount(input: string): number | null {
+  const text = input.trim();
+  if (!/^(\d+|\d{1,3}(,\d{3})+)$/.test(text)) return null;
+  const amount = Number(text.replaceAll(",", ""));
+  return amount <= MAX_AMOUNT ? amount : null;
+}
+
+const amountFormat = new Intl.NumberFormat("en");
+
+/** 50000 → "TZS 50,000" */
+export function formatAmount(amount: number): string {
+  return `TZS ${amountFormat.format(amount)}`;
+}
