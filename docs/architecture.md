@@ -18,7 +18,9 @@ Permission keys live in `lib/permissions.ts`. Roles store a list of them per eve
 
 The owner passes every `can` check. Others can only assign roles whose permissions they hold (`canAssignRole`).
 
-Only `members.invite` is enforced so far. The other keys are defined for features that are not built.
+Pages that need more than membership call `requireEventPermission(slug, permission)` from the same file, which shows a 404 without it. Navigation items can name a permission in `components/event/nav.ts`; that only hides the link.
+
+Enforced so far: `members.invite`, `contributions.view` and `contributions.record`. The other keys are defined for features that are not built.
 
 ## Sessions and invitations
 
@@ -26,6 +28,11 @@ Only `members.invite` is enforced so far. The other keys are defined for feature
 - An invite is for one phone number. Accepting needs the link and an account with that number. Phone ownership is not otherwise verified yet.
 - Inviting the same number again revokes the earlier pending link.
 - `Session.activeEventId` remembers the last event opened.
+
+## Contributors
+
+- A `Contributor` is a name with an optional phone and one pledge, not an account. A phone can appear once per event, enforced by the database.
+- Amounts are whole Tanzanian shillings. `lib/money.ts` reads and shows them.
 
 ## Interface
 
