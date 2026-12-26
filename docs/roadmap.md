@@ -1,6 +1,6 @@
 # Roadmap
 
-**Now:** Phase 1, slice 1 of 3 is done. Next: `/build-slice 002 2`. The contributors ticket (phase 2) is approved and waits for phase 1.
+**Now:** Phase 1, slices 1 and 2 of 3 are done. Next: `/build-slice 002 3`. The contributors ticket (phase 2) is approved and waits for phase 1.
 
 Status words: `planned`, `in progress`, `done`. A phase is done only when every line under "Done when" has been checked in the running app or by a test. The order after phase 2 is a proposal.
 
