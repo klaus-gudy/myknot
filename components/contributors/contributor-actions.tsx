@@ -1,0 +1,110 @@
+"use client"
+
+import { useState, useTransition } from "react"
+import { MoreHorizontal, Pencil, Trash2 } from "lucide-react"
+import { deleteContributor, updateContributor } from "@/app/actions/contributors"
+import { ContributorForm } from "@/components/contributors/contributor-form"
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { amountInputValue, formatAmount } from "@/lib/money"
+
+type Contributor = { id: string; name: string; phone: string | null; pledgeAmount: number }
+
+/** The menu at the end of a contributor's row: edit, or delete after confirming. */
+export function ContributorActions({ slug, contributor }: { slug: string; contributor: Contributor }) {
+  const [editing, setEditing] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  // A fresh form (and action state) every time the dialog opens.
+  const [formKey, setFormKey] = useState(0)
+  const [pending, startTransition] = useTransition()
+
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${contributor.name}`} />}
+        >
+          <MoreHorizontal />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem
+            onClick={() => {
+              setFormKey((k) => k + 1)
+              setEditing(true)
+            }}
+          >
+            <Pencil />
+            Edit
+          </DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" onClick={() => setDeleting(true)}>
+            <Trash2 />
+            Delete
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <Dialog open={editing} onOpenChange={setEditing}>
+        <DialogContent className="sm:max-w-md">
+          <ContributorForm
+            key={formKey}
+            title="Edit contributor"
+            description="Changes show for everyone who can see contributions."
+            submitText="Save changes"
+            pendingText="Saving…"
+            save={updateContributor.bind(null, slug, contributor.id)}
+            initial={{
+              name: contributor.name,
+              phone: contributor.phone ?? "",
+              pledge: amountInputValue(contributor.pledgeAmount),
+            }}
+            onSaved={() => setEditing(false)}
+          />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={deleting} onOpenChange={setDeleting}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Delete {contributor.name}?</DialogTitle>
+            <DialogDescription>
+              {contributor.pledgeAmount > 0
+                ? `Their pledge of ${formatAmount(contributor.pledgeAmount)} will be taken off the total. `
+                : ""}
+              This can&apos;t be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" disabled={pending} onClick={() => setDeleting(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={pending}
+              onClick={() =>
+                startTransition(async () => {
+                  await deleteContributor(slug, contributor.id)
+                  setDeleting(false)
+                })
+              }
+            >
+              {pending ? "Deleting…" : "Delete"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
