@@ -1,6 +1,6 @@
 # 001: Contributors and pledges
 
-- **Status:** approved (2026-12-26)
+- **Status:** in progress (approved 2026-12-26)
 - **Phase:** 2
 - **Created:** 2026-12-26
 
@@ -68,12 +68,12 @@ Recording payments, balances, reminders, importing from a spreadsheet, exporting
 
 ## Acceptance checks
 
-- [ ] A Treasurer adds a contributor with a pledge and sees it in the list and the total
-- [ ] An invalid name, phone or amount shows an error and keeps what was typed
-- [ ] The same phone, typed in a different format, is refused within one event and allowed in another
+- [x] A Treasurer adds a contributor with a pledge and sees it in the list and the total
+- [x] An invalid name, phone or amount shows an error and keeps what was typed
+- [x] The same phone, typed in a different format, is refused within one event and allowed in another
 - [ ] A Treasurer can edit and delete a contributor, and the total updates
-- [ ] A Committee member sees the list but no add, edit or delete buttons
-- [ ] A Committee member cannot add a contributor by calling the action directly
+- [x] A Committee member sees the list but no add, edit or delete buttons
+- [x] A Committee member cannot add a contributor by calling the action directly
 - [ ] A Member sees no link or figures and gets a 404 on the page
 - [ ] Nobody can edit or delete another event's contributor by using its id
 
@@ -86,7 +86,7 @@ Phase 1 comes first, so the "cannot" checks can be automated tests.
 - **Result:** a Treasurer adds contributors and sees the list and total. Roles without access see nothing.
 - **Touches:** schema and migration, `lib/contributors.ts`, `app/actions/contributors.ts`, the contributors page, an add dialog, navigation
 - **Checks:** 1, 2, 3, 5, 6, and the link and page parts of 7
-- **Status:** planned
+- **Status:** done (2026-12-27)
 
 ### Slice 2: Edit and delete
 
@@ -104,4 +104,11 @@ Phase 1 comes first, so the "cannot" checks can be automated tests.
 
 ## Build notes
 
-None yet.
+Slice 1:
+
+- Check 5 is ticked for the add button. Slice 2 must check it again for edit and delete.
+- Check 7 stays open. The link and page parts pass, but the dashboard still shows every member a fixed "Contributors 0" and the "Add contributors" step until slice 3.
+- The 404 for people without access is Next.js's standard page, the same as for non-members. The page has already started streaming, so the HTTP status is 200, but no contributor data is sent.
+- `createdById` becomes empty if that user is deleted, so the contributor is kept.
+- Amounts go up to TZS 1,000,000,000 each. Commas are accepted only as thousands separators.
+- Running servers must be restarted after a migration, or they keep the old database client.
