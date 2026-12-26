@@ -105,27 +105,34 @@ async function Committee({
                 <TableHeader>
                   <TableRow>
                     <TableHead>Name</TableHead>
-                    <TableHead>Phone</TableHead>
+                    <TableHead className="hidden lg:table-cell">Phone</TableHead>
                     <TableHead>Role</TableHead>
-                    <TableHead className="text-right">Joined</TableHead>
+                    <TableHead className="hidden text-right lg:table-cell">Joined</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {members.map((m) => (
                     <TableRow key={m.id}>
-                      <TableCell className="font-medium">
-                        {m.user.name ?? "—"}
-                        {m.userId === event.ownerId && (
-                          <Badge variant="secondary" className="ml-2">
-                            Owner
-                          </Badge>
-                        )}
+                      <TableCell className="font-medium wrap-anywhere whitespace-normal">
+                        <span className="flex flex-wrap items-center gap-x-2">
+                          {m.user.name ?? "—"}
+                          {m.userId === event.ownerId && <Badge variant="secondary">Owner</Badge>}
+                        </span>
+                        {/* Without room for every column, details sit under the name and role. */}
+                        <span className="block font-normal text-muted-foreground tabular-nums lg:hidden">
+                          {m.user.phone}
+                        </span>
                       </TableCell>
-                      <TableCell className="text-muted-foreground tabular-nums">
+                      <TableCell className="hidden text-muted-foreground tabular-nums lg:table-cell">
                         {m.user.phone}
                       </TableCell>
-                      <TableCell>{m.role.name}</TableCell>
-                      <TableCell className="text-right text-muted-foreground">
+                      <TableCell>
+                        {m.role.name}
+                        <span className="block text-muted-foreground lg:hidden">
+                          Joined {joinedFormat.format(m.joinedAt)}
+                        </span>
+                      </TableCell>
+                      <TableCell className="hidden text-right text-muted-foreground lg:table-cell">
                         {joinedFormat.format(m.joinedAt)}
                       </TableCell>
                     </TableRow>
@@ -149,8 +156,8 @@ async function Committee({
                     <TableRow>
                       <TableHead>Phone</TableHead>
                       <TableHead>Role</TableHead>
-                      <TableHead>Invited by</TableHead>
-                      <TableHead>Expires</TableHead>
+                      <TableHead className="hidden lg:table-cell">Invited by</TableHead>
+                      <TableHead className="hidden lg:table-cell">Expires</TableHead>
                       <TableHead className="w-0" />
                     </TableRow>
                   </TableHeader>
@@ -159,14 +166,20 @@ async function Committee({
                       <TableRow key={invite.id}>
                         <TableCell className="tabular-nums">
                           {invite.phone}
+                          <span className="block wrap-anywhere whitespace-normal text-muted-foreground lg:hidden">
+                            By {invite.invitedBy.name ?? "—"}
+                          </span>
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="whitespace-normal">
                           {invite.role?.name ?? defaultRole?.name}
+                          <span className="block text-muted-foreground lg:hidden">
+                            Expires {joinedFormat.format(invite.expiresAt)}
+                          </span>
                         </TableCell>
-                        <TableCell className="text-muted-foreground">
+                        <TableCell className="hidden text-muted-foreground lg:table-cell">
                           {invite.invitedBy.name ?? "—"}
                         </TableCell>
-                        <TableCell className="text-muted-foreground">
+                        <TableCell className="hidden text-muted-foreground lg:table-cell">
                           {joinedFormat.format(invite.expiresAt)}
                         </TableCell>
                         <TableCell>
