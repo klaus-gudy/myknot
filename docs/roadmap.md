@@ -1,6 +1,6 @@
 # Roadmap
 
-**Now:** Phase 1 has not started. It needs a ticket first: `/analyze-ticket phase 1 safety net`. The contributors ticket (phase 2) is approved and waits for phase 1.
+**Now:** The phase 1 ticket is waiting for review. The contributors ticket (phase 2) is approved and waits for phase 1.
 
 Status words: `planned`, `in progress`, `done`. A phase is done only when every line under "Done when" has been checked in the running app or by a test. The order after phase 2 is a proposal.
 
@@ -13,6 +13,8 @@ Not checked on 2026-12-26: login with an existing account.
 ## Phase 1: Safety net (planned)
 
 Outcome: a broken access check is caught before it is committed.
+
+Ticket: [002-safety-net](tickets/002-safety-net.md).
 
 Done when:
 - [ ] `npm test` runs against a test database, never the development one
