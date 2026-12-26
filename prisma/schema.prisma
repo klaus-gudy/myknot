@@ -25,12 +25,13 @@ model User {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  ownedEvents     Event[]      @relation("EventOwner")
-  memberships     Membership[] @relation("MembershipUser")
-  membersInvited  Membership[] @relation("MembershipInvitedBy")
-  invitesSent     Invitation[] @relation("InvitationInvitedBy")
-  invitesAccepted Invitation[] @relation("InvitationAcceptedBy")
-  sessions        Session[]
+  ownedEvents       Event[]       @relation("EventOwner")
+  memberships       Membership[]  @relation("MembershipUser")
+  membersInvited    Membership[]  @relation("MembershipInvitedBy")
+  invitesSent       Invitation[]  @relation("InvitationInvitedBy")
+  invitesAccepted   Invitation[]  @relation("InvitationAcceptedBy")
+  contributorsAdded Contributor[]
+  sessions          Session[]
 }
 
 model Event {
@@ -43,11 +44,12 @@ model Event {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  owner       User         @relation("EventOwner", fields: [ownerId], references: [id], onDelete: Restrict)
-  roles       Role[]
-  memberships Membership[]
-  invitations Invitation[]
-  sessions    Session[]
+  owner        User          @relation("EventOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  roles        Role[]
+  memberships  Membership[]
+  invitations  Invitation[]
+  contributors Contributor[]
+  sessions     Session[]
 
   @@index([ownerId])
 }
@@ -127,6 +129,25 @@ model Invitation {
 
   @@index([eventId, status])
   @@index([phone, status])
+}
+
+// Someone supporting the event with money. Not an account: just a name, and a
+// phone if the committee has one.
+model Contributor {
+  id           String   @id @default(cuid())
+  eventId      String
+  name         String
+  phone        String? // normalized E.164
+  pledgeAmount Int      @default(0) // whole Tanzanian shillings; 0 = nothing promised yet
+  createdById  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  event     Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  // Also keeps one person from being counted twice. Rows without a phone are exempt.
+  @@unique([eventId, phone])
 }
 
 model Session {
