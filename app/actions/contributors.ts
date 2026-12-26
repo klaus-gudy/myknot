@@ -1,0 +1,83 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { getSession } from "@/lib/auth/session";
+import { getEventForMember } from "@/lib/events";
+import { Prisma } from "@/lib/generated/prisma/client";
+import { MAX_AMOUNT, formatAmount, parseAmount } from "@/lib/money";
+import { can } from "@/lib/permissions";
+import { normalizePhone } from "@/lib/phone";
+import { prisma } from "@/lib/prisma";
+
+type ContributorValues = { name: string; phone: string; pledge: string };
+export type ContributorFormState =
+  | { status: "error"; fieldErrors: Partial<ContributorValues>; values: ContributorValues }
+  | { status: "saved" }
+  | undefined;
+
+/** Loads the signed-in user's membership in the event and checks they may record contributions. */
+async function requireRecorder(slug: string) {
+  const session = await getSession();
+  if (!session) redirect("/login");
+  const access = await getEventForMember(slug, session.userId);
+  if (!access) throw new Error("Not a member of this event");
+  const me = { isOwner: access.isOwner, permissions: access.membership.role.permissions };
+  if (!can(me, "contributions.record")) throw new Error("Not allowed to record contributions");
+  return { session, event: access.event };
+}
+
+/** Validates the contributor form. A blank phone or pledge is allowed. */
+function readContributorForm(formData: FormData) {
+  const values: ContributorValues = {
+    name: String(formData.get("name") ?? "").trim(),
+    phone: String(formData.get("phone") ?? "").trim(),
+    pledge: String(formData.get("pledge") ?? "").trim(),
+  };
+  const fieldErrors: Partial<ContributorValues> = {};
+
+  if (values.name.length < 2 || values.name.length > 80) {
+    fieldErrors.name = "Enter a name between 2 and 80 characters.";
+  }
+  const phone = values.phone ? normalizePhone(values.phone) : null;
+  if (values.phone && !phone) fieldErrors.phone = "Enter a valid phone number, or leave it empty.";
+  const pledgeAmount = values.pledge ? parseAmount(values.pledge) : 0;
+  if (pledgeAmount === null) {
+    fieldErrors.pledge = `Enter a whole amount like 50,000, up to ${formatAmount(MAX_AMOUNT)}.`;
+  }
+
+  if (Object.keys(fieldErrors).length > 0 || pledgeAmount === null) {
+    return { values, fieldErrors, data: null };
+  }
+  return { values, fieldErrors, data: { name: values.name, phone, pledgeAmount } };
+}
+
+export async function createContributor(
+  slug: string,
+  _state: ContributorFormState,
+  formData: FormData,
+): Promise<ContributorFormState> {
+  const { session, event } = await requireRecorder(slug);
+
+  const { values, fieldErrors, data } = readContributorForm(formData);
+  if (!data) return { status: "error", fieldErrors, values };
+
+  try {
+    await prisma.contributor.create({
+      data: { ...data, eventId: event.id, createdById: session.userId },
+    });
+  } catch (error) {
+    // The database decides, so two people adding the same number at once can't both succeed.
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return {
+        status: "error",
+        fieldErrors: { phone: "A contributor with this number is already on the list." },
+        values,
+      };
+    }
+    throw error;
+  }
+
+  revalidatePath(`/e/${slug}/contributors`);
+  return { status: "saved" };
+}
