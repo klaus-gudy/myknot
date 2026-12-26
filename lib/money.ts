@@ -20,3 +20,8 @@ const amountFormat = new Intl.NumberFormat("en");
 export function formatAmount(amount: number): string {
   return `TZS ${amountFormat.format(amount)}`;
 }
+
+/** 50000 → "50,000", ready to edit in a form. Zero is left empty. */
+export function amountInputValue(amount: number): string {
+  return amount > 0 ? amountFormat.format(amount) : "";
+}
