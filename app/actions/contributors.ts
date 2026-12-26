@@ -52,6 +52,16 @@ function readContributorForm(formData: FormData) {
   return { values, fieldErrors, data: { name: values.name, phone, pledgeAmount } };
 }
 
+/**
+ * Whether saving failed because the event already has this phone. The database
+ * decides, so two people saving the same number at once can't both succeed.
+ */
+function isDuplicatePhone(error: unknown) {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+}
+
+const DUPLICATE_PHONE = { phone: "A contributor with this number is already on the list." };
+
 export async function createContributor(
   slug: string,
   _state: ContributorFormState,
@@ -67,14 +77,7 @@ export async function createContributor(
       data: { ...data, eventId: event.id, createdById: session.userId },
     });
   } catch (error) {
-    // The database decides, so two people adding the same number at once can't both succeed.
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      return {
-        status: "error",
-        fieldErrors: { phone: "A contributor with this number is already on the list." },
-        values,
-      };
-    }
+    if (isDuplicatePhone(error)) return { status: "error", fieldErrors: DUPLICATE_PHONE, values };
     throw error;
   }
 
