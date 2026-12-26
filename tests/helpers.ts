@@ -1,6 +1,8 @@
+import { createSession } from "@/lib/auth/session";
 import { createEventWithOwner } from "@/lib/events";
 import { prisma } from "@/lib/prisma";
 import type { MembershipStatus } from "@/lib/generated/prisma/client";
+import { cookieJar } from "./setup/cookies";
 
 let nextNumber = 0;
 
@@ -31,4 +33,15 @@ export async function addMember(
     data: { eventId: event.id, userId: user.id, roleId: role.id, status },
   });
   return user;
+}
+
+/** Makes the following actions run as this user, replacing whoever was signed in. */
+export async function signInAs(user: { id: string }) {
+  cookieJar.clear();
+  await createSession(user.id);
+}
+
+/** Makes the following actions run with nobody signed in. */
+export function signOut() {
+  cookieJar.clear();
 }
