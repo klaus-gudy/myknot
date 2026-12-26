@@ -1,6 +1,6 @@
 # Roadmap
 
-**Now:** Phase 2 is done. Next is phase 3, which needs a ticket: `/analyze-ticket phase 3 payments`.
+**Now:** Phase 3 has a draft ticket, [003-payments](tickets/003-payments.md), waiting for the owner's answers and approval.
 
 Status words: `planned`, `in progress`, `done`. A phase is done only when every line under "Done when" has been checked in the running app or by a test. The order after phase 2 is a proposal.
 
@@ -31,6 +31,8 @@ Ticket: [001-contributors](tickets/001-contributors.md). Its acceptance checks a
 ## Phase 3: Payments (planned)
 
 Outcome: the treasurer records money received, and balances are correct. Must also stop anyone deleting a contributor who has paid.
+
+Ticket: [003-payments](tickets/003-payments.md). Its acceptance checks are the finish line.
 
 ## Phase 4: Budget (planned)
 
