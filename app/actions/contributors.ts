@@ -12,7 +12,12 @@ import { prisma } from "@/lib/prisma";
 
 type ContributorValues = { name: string; phone: string; pledge: string };
 export type ContributorFormState =
-  | { status: "error"; fieldErrors: Partial<ContributorValues>; values: ContributorValues }
+  | {
+      status: "error";
+      fieldErrors: Partial<ContributorValues>;
+      formError?: string;
+      values: ContributorValues;
+    }
   | { status: "saved" }
   | undefined;
 
@@ -62,6 +67,12 @@ function isDuplicatePhone(error: unknown) {
 
 const DUPLICATE_PHONE = { phone: "A contributor with this number is already on the list." };
 
+/** Arguments come from the browser, where a query object could be sent instead of an id. */
+function requireId(id: unknown): string {
+  if (typeof id !== "string" || !id) throw new Error("Invalid contributor id");
+  return id;
+}
+
 export async function createContributor(
   slug: string,
   _state: ContributorFormState,
@@ -83,4 +94,42 @@ export async function createContributor(
 
   revalidatePath(`/e/${slug}/contributors`);
   return { status: "saved" };
+}
+
+export async function updateContributor(
+  slug: string,
+  contributorId: string,
+  _state: ContributorFormState,
+  formData: FormData,
+): Promise<ContributorFormState> {
+  const { event } = await requireRecorder(slug);
+  const id = requireId(contributorId);
+
+  const { values, fieldErrors, data } = readContributorForm(formData);
+  if (!data) return { status: "error", fieldErrors, values };
+
+  try {
+    const updated = await prisma.contributor.updateMany({ where: { id, eventId: event.id }, data });
+    if (updated.count === 0) {
+      return {
+        status: "error",
+        fieldErrors: {},
+        formError: "This contributor is no longer on the list. Someone may have deleted them.",
+        values,
+      };
+    }
+  } catch (error) {
+    if (isDuplicatePhone(error)) return { status: "error", fieldErrors: DUPLICATE_PHONE, values };
+    throw error;
+  }
+
+  revalidatePath(`/e/${slug}/contributors`);
+  return { status: "saved" };
+}
+
+/** Deletes a contributor. Does nothing if they are already gone. */
+export async function deleteContributor(slug: string, contributorId: string) {
+  const { event } = await requireRecorder(slug);
+  await prisma.contributor.deleteMany({ where: { id: requireId(contributorId), eventId: event.id } });
+  revalidatePath(`/e/${slug}/contributors`);
 }
