@@ -2,11 +2,13 @@ import Link from "next/link";
 import { CircleCheck, Circle } from "lucide-react";
 import { Suspense } from "react";
 import { PageHeading, PageSkeleton } from "@/components/event/page-heading";
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { getDashboardFigures } from "@/lib/dashboard";
 import { getEventContext } from "@/lib/event-context";
-import { prisma } from "@/lib/prisma";
+import { formatAmount } from "@/lib/money";
+import { can } from "@/lib/permissions";
+import { cn } from "@/lib/utils";
 
 export default function DashboardPage({ params }: PageProps<"/e/[slug]">) {
   return (
@@ -20,16 +22,21 @@ async function Dashboard({ params }: { params: PageProps<"/e/[slug]">["params"] 
   const { slug } = await params;
   const { event, membership, isOwner } = await getEventContext(slug);
 
-  const [memberCount, roleCount] = await Promise.all([
-    prisma.membership.count({ where: { eventId: event.id, status: "ACTIVE" } }),
-    prisma.role.count({ where: { eventId: event.id } }),
-  ]);
+  const me = { isOwner, permissions: membership.role.permissions };
+  const { memberCount, roleCount, contributions } = await getDashboardFigures(event.id, me);
 
-  const steps = [
+  const steps: { label: string; done: boolean; href?: string }[] = [
     { label: "Create your event", done: true },
     { label: "Invite your committee", done: memberCount > 1, href: `/e/${event.slug}/committee` },
-    { label: "Add contributors", done: false, soon: true },
   ];
+  if (contributions) {
+    steps.push({
+      label: "Add contributors",
+      done: contributions.count > 0,
+      // Members who can only view get the step as progress, not as something to do.
+      href: can(me, "contributions.record") ? `/e/${event.slug}/contributors` : undefined,
+    });
+  }
 
   return (
     <>
@@ -43,7 +50,7 @@ async function Dashboard({ params }: { params: PageProps<"/e/[slug]">["params"] 
         }
       />
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className={cn("grid gap-4", contributions ? "md:grid-cols-3" : "md:grid-cols-2")}>
         <Card>
           <CardHeader>
             <CardDescription>Committee members</CardDescription>
@@ -56,12 +63,17 @@ async function Dashboard({ params }: { params: PageProps<"/e/[slug]">["params"] 
             <CardTitle className="text-3xl tabular-nums">{roleCount}</CardTitle>
           </CardHeader>
         </Card>
-        <Card>
-          <CardHeader>
-            <CardDescription>Contributors</CardDescription>
-            <CardTitle className="text-3xl tabular-nums">0</CardTitle>
-          </CardHeader>
-        </Card>
+        {contributions && (
+          <Card>
+            <CardHeader>
+              <CardDescription>Contributors</CardDescription>
+              <CardTitle className="text-3xl tabular-nums">{contributions.count}</CardTitle>
+              <CardDescription className="tabular-nums">
+                {formatAmount(contributions.totalPledged)} pledged
+              </CardDescription>
+            </CardHeader>
+          </Card>
+        )}
       </div>
 
       <Card>
@@ -85,7 +97,6 @@ async function Dashboard({ params }: { params: PageProps<"/e/[slug]">["params"] 
                 ) : (
                   <span className={step.done ? "text-muted-foreground line-through" : ""}>{step.label}</span>
                 )}
-                {step.soon && <Badge variant="secondary">Soon</Badge>}
               </li>
             ))}
           </ul>
