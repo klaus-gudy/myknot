@@ -1,6 +1,6 @@
 # Roadmap
 
-**Now:** Phase 1, slices 1 and 2 of 3 are done. Next: `/build-slice 002 3`. The contributors ticket (phase 2) is approved and waits for phase 1.
+**Now:** All 3 slices of phase 1 are built. Next: `/close-phase 1`. The contributors ticket (phase 2) is approved and waits for phase 1.
 
 Status words: `planned`, `in progress`, `done`. A phase is done only when every line under "Done when" has been checked in the running app or by a test. The order after phase 2 is a proposal.
 
@@ -8,7 +8,7 @@ Status words: `planned`, `in progress`, `done`. A phase is done only when every 
 
 Accounts, events, default roles, invitations, dashboard and committee pages.
 
-Not checked on 2026-12-26: login with an existing account.
+Login with an existing account was checked on 2026-12-27.
 
 ## Phase 1: Safety net (in progress)
 
@@ -20,7 +20,7 @@ Done when:
 - [x] `npm test` runs against a test database, never the development one
 - [x] Tests cover `can` and `canAssignRole`
 - [x] A test shows a non-member cannot load an event
-- [ ] Tests cover expired, revoked, reused and wrong-number invites
+- [x] Tests cover expired, revoked, reused and wrong-number invites
 
 ## Phase 2: Contributors (planned)
 
