@@ -82,9 +82,9 @@ Tooling:
 Access:
 - [x] `can` and `canAssignRole` match the table above for every default role and the owner
 - [x] A non-member, a suspended member and a member who left cannot load an event
-- [ ] A Treasurer, a Committee member and a Member cannot create or revoke an invite by calling the action directly
-- [ ] A Secretary cannot create an invite for a Chairperson
-- [ ] An inviter cannot use a role, or revoke an invite, from another event
+- [x] A Treasurer, a Committee member and a Member cannot create or revoke an invite by calling the action directly
+- [x] A Secretary cannot create an invite for a Chairperson
+- [x] An inviter cannot use a role, or revoke an invite, from another event
 
 Invites and sessions:
 - [ ] An invite that is expired, revoked, declined or already used cannot be accepted
@@ -113,7 +113,7 @@ These have no screens. Each one leaves a command that catches more than before.
 - **Result:** actions are proven to refuse people who lack permission.
 - **Touches:** `tests/`
 - **Checks:** the last three of Access
-- **Status:** planned
+- **Status:** done (2026-12-27)
 
 ### Slice 3: Accepting invites, login and sessions
 
@@ -132,3 +132,9 @@ Slice 1:
 - Removing the status, user and role checks one at a time each made a test fail. The Proof check stays open until the invite checks are covered too.
 - Vite prints a notice about a future config loader. It is harmless today.
 - `npm audit` reports 4 high severity problems, all through the `prisma` command-line package. The offered fix is the major upgrade to Prisma 8, which is outside this ticket.
+
+Slice 2:
+
+- `signInAs` and `signOut` in `tests/helpers.ts` run actions as a chosen user with a real session. The stand-ins are in `tests/setup/next.ts`.
+- Six rules in `app/actions/invitations.ts` were broken one at a time: membership, permission, role limit, role's event, invite's event, and the whole check on revoke. Each made a test fail.
+- No bugs found, and no application code changed.
