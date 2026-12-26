@@ -4,6 +4,16 @@ Newest first. Add an entry when a choice would be expensive to reverse, or when 
 
 Entries dated before 2026-12-26 were reconstructed from code comments and commits.
 
+## 2026-12-26: How contributors and pledges work
+
+From ticket [001](tickets/001-contributors.md):
+
+- A contributor is a name and an optional phone, not an account. Most supporters won't sign up.
+- Only roles with `contributions.view` see contributors and amounts. By default that leaves out Secretary and Member.
+- Each contributor has one pledge, which can be edited.
+- Amounts are whole Tanzanian shillings. There is no other currency.
+- A phone number can appear once per event, so nobody is counted twice.
+
 ## 2026-12-26: Analyse tickets before writing code
 
 Features get a ticket in `docs/tickets/` that the owner approves before building. A wrong paragraph is cheaper to fix than wrong code.
