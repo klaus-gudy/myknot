@@ -1,8 +1,20 @@
 import { HandCoins } from "lucide-react";
 import { Suspense } from "react";
+import { AddContributorDialog } from "@/components/contributors/add-contributor-dialog";
 import { PageHeading, PageSkeleton } from "@/components/event/page-heading";
-import { Card, CardContent } from "@/components/ui/card";
-import { getEventContext } from "@/lib/event-context";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { listContributors } from "@/lib/contributors";
+import { requireEventPermission } from "@/lib/event-context";
+import { formatAmount } from "@/lib/money";
+import { can } from "@/lib/permissions";
 
 export default function ContributorsPage({ params }: PageProps<"/e/[slug]/contributors">) {
   return (
@@ -14,23 +26,75 @@ export default function ContributorsPage({ params }: PageProps<"/e/[slug]/contri
 
 async function Contributors({ params }: { params: PageProps<"/e/[slug]/contributors">["params"] }) {
   const { slug } = await params;
-  // Access check only: contributors are not stored yet.
-  await getEventContext(slug);
+  const { event, me } = await requireEventPermission(slug, "contributions.view");
+  const canRecord = can(me, "contributions.record");
+  const { contributors, totalPledged } = await listContributors(event.id);
 
   return (
     <>
-      <PageHeading title="Contributors" description="People supporting this event and what they've pledged." />
-      <Card>
-        <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
-          <div className="flex size-12 items-center justify-center rounded-full bg-muted">
-            <HandCoins className="size-6 text-muted-foreground" />
-          </div>
-          <h2 className="font-medium">No contributors yet</h2>
-          <p className="max-w-sm text-sm text-muted-foreground">
-            Contributors and their pledges will show here once tracking contributions is set up.
-          </p>
-        </CardContent>
-      </Card>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <PageHeading title="Contributors" description="People supporting this event and what they've pledged." />
+        {canRecord && <AddContributorDialog slug={event.slug} />}
+      </div>
+
+      {contributors.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
+            <div className="flex size-12 items-center justify-center rounded-full bg-muted">
+              <HandCoins className="size-6 text-muted-foreground" />
+            </div>
+            <h2 className="font-medium">No contributors yet</h2>
+            <p className="max-w-sm text-sm text-muted-foreground">
+              {canRecord
+                ? "Add the people supporting this event and what each of them has promised."
+                : "Contributors will show here once the treasurer adds them."}
+            </p>
+          </CardContent>
+        </Card>
+      ) : (
+        <>
+          <Card className="sm:max-w-xs">
+            <CardHeader>
+              <CardDescription>Total pledged</CardDescription>
+              <CardTitle className="text-3xl tabular-nums">{formatAmount(totalPledged)}</CardTitle>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Contributors</CardTitle>
+              <CardDescription>
+                {contributors.length} {contributors.length === 1 ? "person" : "people"}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Phone</TableHead>
+                    <TableHead className="text-right">Pledge</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {contributors.map((c) => (
+                    <TableRow key={c.id}>
+                      <TableCell className="font-medium">{c.name}</TableCell>
+                      <TableCell className="text-muted-foreground tabular-nums">{c.phone ?? "—"}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {c.pledgeAmount > 0 ? (
+                          formatAmount(c.pledgeAmount)
+                        ) : (
+                          <span className="text-muted-foreground">Not yet</span>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </>
+      )}
     </>
   );
 }
