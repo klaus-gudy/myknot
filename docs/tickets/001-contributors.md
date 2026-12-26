@@ -74,7 +74,7 @@ Recording payments, balances, reminders, importing from a spreadsheet, exporting
 - [x] A Treasurer can edit and delete a contributor, and the total updates
 - [x] A Committee member sees the list but no add, edit or delete buttons
 - [x] A Committee member cannot add a contributor by calling the action directly
-- [ ] A Member sees no link or figures and gets a 404 on the page
+- [x] A Member sees no link or figures and gets a 404 on the page
 - [x] Nobody can edit or delete another event's contributor by using its id
 
 ## Slices
@@ -100,13 +100,12 @@ Phase 1 comes first, so the "cannot" checks can be automated tests.
 - **Result:** the dashboard shows real figures, and the getting started step completes.
 - **Touches:** `app/e/[slug]/page.tsx`
 - **Checks:** the figures part of 7
-- **Status:** planned
+- **Status:** done (2026-12-27)
 
 ## Build notes
 
 Slice 1:
 
-- Check 7 stays open. The link and page parts pass, but the dashboard still shows every member a fixed "Contributors 0" and the "Add contributors" step until slice 3.
 - The 404 for people without access is Next.js's standard page, the same as for non-members. The page has already started streaming, so the HTTP status is 200, but no contributor data is sent.
 - `createdById` becomes empty if that user is deleted, so the contributor is kept.
 - Amounts go up to TZS 1,000,000,000 each. Commas are accepted only as thousands separators.
@@ -120,3 +119,9 @@ Slice 2:
 - `revokeInvitation` does not have that id check. A crafted request there could only revoke pending invites in the sender's own event, which they are already allowed to do.
 - Two people editing the same contributor at once: the last save wins.
 - Deleting is permanent and leaves no history. Phase 3 must stop it for anyone who has paid, as noted under Risks.
+
+Slice 3:
+
+- The figures come from `lib/dashboard.ts`, which does not query contributions for members who may not see them. The total pledged is shown under the count.
+- The "Add contributors" step is a link only for members who can record. A Committee member sees it as progress; Secretaries and Members don't see it.
+- The older "Invite your committee" step is still shown and linked for members who cannot invite. It is under "Unscheduled" in the roadmap.
