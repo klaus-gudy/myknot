@@ -45,3 +45,14 @@ export async function signInAs(user: { id: string }) {
 export function signOut() {
   cookieJar.clear();
 }
+
+/** The path an action redirected to. Fails if it returned or threw anything else. */
+export async function redirectOf(action: Promise<unknown>): Promise<string> {
+  const error = await action.then(
+    () => new Error("Expected a redirect, but the action returned"),
+    (thrown: Error & { digest?: string }) => thrown,
+  );
+  const [kind, , path] = ("digest" in error && error.digest ? error.digest : "").split(";");
+  if (kind !== "NEXT_REDIRECT") throw error;
+  return path;
+}
