@@ -29,7 +29,7 @@ export function EventSwitcher({
   current: EventSummary
   events: EventSummary[]
 }) {
-  const { isMobile } = useSidebar()
+  const { isMobile, setOpenMobile } = useSidebar()
 
   return (
     <SidebarMenu>
@@ -64,6 +64,7 @@ export function EventSwitcher({
                 <DropdownMenuItem
                   key={event.id}
                   className="gap-2 p-2"
+                  onClick={() => setOpenMobile(false)}
                   render={<Link href={`/e/${event.slug}`} />}
                 >
                   <div className="flex size-6 items-center justify-center rounded-md border text-[10px] font-semibold">
