@@ -1,6 +1,6 @@
 # 001: Contributors and pledges
 
-- **Status:** draft
+- **Status:** approved (2026-12-26)
 - **Phase:** 2
 - **Created:** 2026-12-26
 
@@ -37,15 +37,15 @@ These permissions are already saved on the roles of existing events, so using th
 
 | # | Question | Recommendation | Why | Answer |
 |---|---|---|---|---|
-| 1 | Does a contributor need a myknot account? | No, just a name and an optional phone | Most supporters won't sign up, and the committee must be able to list them | |
-| 2 | Who can see the list and amounts? | Only roles with `contributions.view` | Pledges are sensitive. This means Secretary and Member can't see them | |
-| 3 | One pledge per contributor, or several? | One, which can be edited | Simple, and matches "what did they promise?". Several pledges would need their own table | |
-| 4 | Which currency? | Tanzanian shillings only, whole amounts | Matches the default phone country. More currencies would complicate every total | |
-| 5 | Can the same phone appear twice in one event? | No | Prevents the same person being counted twice. Contributors without a phone are not checked | |
+| 1 | Does a contributor need a myknot account? | No, just a name and an optional phone | Most supporters won't sign up, and the committee must be able to list them | As recommended |
+| 2 | Who can see the list and amounts? | Only roles with `contributions.view` | Pledges are sensitive. This means Secretary and Member can't see them | As recommended |
+| 3 | One pledge per contributor, or several? | One, which can be edited | Simple, and matches "what did they promise?". Several pledges would need their own table | As recommended |
+| 4 | Which currency? | Tanzanian shillings only, whole amounts | Matches the default phone country. More currencies would complicate every total | As recommended |
+| 5 | Can the same phone appear twice in one event? | No | Prevents the same person being counted twice. Contributors without a phone are not checked | As recommended |
 
 ## Proposed change
 
-Assumes the recommendations above.
+Follows the answers above.
 
 - **Data:** a new `Contributor` table with `id`, `eventId`, `name`, `phone` (optional, normalized), `pledgeAmount` (whole number, 0 when nothing is promised yet), `createdById`, `createdAt` and `updatedAt`. Unique on `eventId` + `phone`; Postgres allows many rows with no phone. Payments come in phase 3 as a separate table.
 - **Permissions:** `contributions.view` to see anything; `contributions.record` to add, edit or delete. No new keys.
