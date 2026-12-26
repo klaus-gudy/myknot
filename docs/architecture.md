@@ -33,6 +33,7 @@ Enforced so far: `members.invite`, `contributions.view` and `contributions.recor
 
 - A `Contributor` is a name with an optional phone and one pledge, not an account. A phone can appear once per event, enforced by the database.
 - Amounts are whole Tanzanian shillings. `lib/money.ts` reads and shows them.
+- Dashboard figures come from `lib/dashboard.ts`, which skips the contribution query for members without `contributions.view`.
 
 ## Interface
 
