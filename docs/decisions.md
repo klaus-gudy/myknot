@@ -1,0 +1,33 @@
+# Decisions
+
+Newest first. Add an entry when a choice would be expensive to reverse, or when someone would reasonably ask "why not the other way?". Don't rewrite old entries; add a new one that replaces them.
+
+Entries dated before 2026-12-26 were reconstructed from code comments and commits.
+
+## 2026-12-26: Analyse tickets before writing code
+
+Features get a ticket in `docs/tickets/` that the owner approves before building. A wrong paragraph is cheaper to fix than wrong code.
+
+## 2026-12-15: Invite links are shown once
+
+Only the token's hash is stored, so a database leak exposes no usable link. The cost: a lost link must be replaced by a new invite.
+
+## 2026-12-15: Nobody can grant more access than they hold
+
+Non-owners can assign only roles whose permissions they have themselves.
+
+## 2026-12-14: One account per phone number
+
+People sign in with a phone number and password. One account can join many events.
+
+## 2026-12-13: The event is the tenant
+
+Data is separated by `eventId` in one shared database.
+
+## 2026-12-13: Ownership is not a role
+
+The owner passes every permission check and can only be replaced by a transfer.
+
+# Open questions
+
+- Should every member see everyone's phone number? Today the committee page shows them all, even to the lowest role.
