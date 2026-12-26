@@ -16,7 +16,7 @@ Target: $ARGUMENTS. With no slice given, take the first one that is not done.
 6. If the plan turns out to be wrong in a way that changes data, access or scope, stop and ask. Handle smaller surprises and note them.
 7. Check it:
    - `npx tsc --noEmit`, `npm run lint`, and `npm test` if that script exists.
-   - Try the slice in the browser at http://localhost:4100, including one failure and one "not allowed" case.
+   - Try the slice in the browser at http://localhost:4100, including one failure and one "not allowed" case. Check new screens at phone width (375px) too.
    - Use throwaway test records and delete only those afterwards.
 8. Tick only the acceptance checks you saw pass. Mark the slice `done` when all its checks pass.
 9. Commit following the git rules in `../CLAUDE.md`. Don't push.
