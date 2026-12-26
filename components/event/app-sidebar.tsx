@@ -17,7 +17,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { EventSwitcher } from "@/components/event/event-switcher"
 import { NavUser } from "@/components/event/nav-user"
-import { EVENT_NAV, activeNavItem, eventHref } from "@/components/event/nav"
+import { EVENT_NAV, activeNavItem, eventHref, visibleNav } from "@/components/event/nav"
 
 type EventSummary = { id: string; name: string; slug: string; roleName: string }
 
@@ -25,10 +25,12 @@ export function AppSidebar({
   current,
   events,
   user,
+  member,
 }: {
   current: EventSummary
   events: EventSummary[]
   user: { name: string | null; phone: string }
+  member: { isOwner: boolean; permissions: string[] }
 }) {
   const pathname = usePathname()
   const active = activeNavItem(pathname, current.slug)
@@ -42,7 +44,7 @@ export function AppSidebar({
         <SidebarGroup>
           <SidebarGroupLabel>Event</SidebarGroupLabel>
           <SidebarMenu>
-            {EVENT_NAV.map((item) => (
+            {visibleNav(member).map((item) => (
               <SidebarMenuItem key={item.title}>
                 <SidebarMenuButton
                   isActive={item === active}
@@ -82,7 +84,8 @@ export function AppSidebarSkeleton() {
         <SidebarGroup>
           <SidebarGroupLabel>Event</SidebarGroupLabel>
           <SidebarMenu>
-            {EVENT_NAV.map((item) => (
+            {/* The role isn't known yet, so show only what every member can see. */}
+            {EVENT_NAV.filter((item) => !item.permission).map((item) => (
               <SidebarMenuItem key={item.title}>
                 <SidebarMenuButton disabled>
                   <item.icon />
