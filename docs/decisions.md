@@ -4,6 +4,18 @@ Newest first. Add an entry when a choice would be expensive to reverse, or when 
 
 Entries dated before 2026-12-26 were reconstructed from code comments and commits.
 
+## 2026-12-26: Secretaries cannot invite Committee members
+
+The Committee role can see contributions and the Secretary role cannot, so the rule that nobody grants more access than they hold applies. The owner or Chairperson invites Committee members. From ticket [002](tickets/002-safety-net.md).
+
+## 2026-12-26: Test access rules against a real database
+
+From ticket [002](tickets/002-safety-net.md):
+
+- Vitest runs the real rules and actions against Postgres, because the risk is in the queries. There are no browser tests yet.
+- Tests use a separate `myknot_test` database in the same container, and refuse any database whose name does not end in `_test`.
+- `npm run check` runs before each commit. There is no git hook, because work is committed one file at a time.
+
 ## 2026-12-26: How contributors and pledges work
 
 From ticket [001](tickets/001-contributors.md):
