@@ -46,8 +46,6 @@ Outcome: real events can use it safely. Includes phone verification by code (OTP
 
 ## Unscheduled
 
-- On phones, event pages log a hydration error and redraw the sidebar. `useIsMobile` switches to the phone layout before the streamed sidebar has loaded, so it no longer matches what the server sent. Pages still work.
-- The committee table is too wide for phones. Use the same layout as the contributors table.
 - Upgrading to Prisma 8, which also clears the current `npm audit` warnings.
 - Members leaving, being removed, or changing role. The data model supports this; there is no screen. When building it, also fix `app/page.tsx`: someone who loses access to their active event is sent to onboarding even if they belong to other events.
 - Transferring ownership of an event.
