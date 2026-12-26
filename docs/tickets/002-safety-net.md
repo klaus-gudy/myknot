@@ -87,15 +87,15 @@ Access:
 - [x] An inviter cannot use a role, or revoke an invite, from another event
 
 Invites and sessions:
-- [ ] An invite that is expired, revoked, declined or already used cannot be accepted
-- [ ] An account with a different phone cannot accept or decline an invite
-- [ ] Accepting gives the invited role and creates only one membership
-- [ ] Inviting the same number again makes the older link stop working
-- [ ] Login works with the right password and fails the same way for a wrong password and an unknown number
-- [ ] An expired session does not count as signed in
+- [x] An invite that is expired, revoked, declined or already used cannot be accepted
+- [x] An account with a different phone cannot accept or decline an invite
+- [x] Accepting gives the invited role and creates only one membership
+- [x] Inviting the same number again makes the older link stop working
+- [x] Login works with the right password and fails the same way for a wrong password and an unknown number
+- [x] An expired session does not count as signed in
 
 Proof:
-- [ ] Breaking the membership, permission and phone checks, one at a time, makes a test fail each time
+- [x] Breaking the membership, permission and phone checks, one at a time, makes a test fail each time
 
 ## Slices
 
@@ -120,7 +120,7 @@ These have no screens. Each one leaves a command that catches more than before.
 - **Result:** nobody joins or signs in who shouldn't.
 - **Touches:** `tests/`
 - **Checks:** all of Invites and sessions, and Proof
-- **Status:** planned
+- **Status:** done (2026-12-27)
 
 ## Build notes
 
@@ -138,3 +138,10 @@ Slice 2:
 - `signInAs` and `signOut` in `tests/helpers.ts` run actions as a chosen user with a real session. The stand-ins are in `tests/setup/next.ts`.
 - Six rules in `app/actions/invitations.ts` were broken one at a time: membership, permission, role limit, role's event, invite's event, and the whole check on revoke. Each made a test fail.
 - No bugs found, and no application code changed.
+
+Slice 3:
+
+- **Bug found and fixed.** If an invite was revoked at the moment it was accepted, no access was given, but the person was sent to an event they could not open, and it was saved as their active event. They now go to the invite page, which says what happened. The change is in `acceptInvitation`.
+- The first version of these tests missed the one-time claim on an invite. A test that holds a revoke open while accepting now covers it.
+- Rules broken one at a time, each caught: membership, permission, phone, invite state, expiry, one-time claim, replacing older links, session expiry, password, and ending the session on logout.
+- Login (wrong and right password), logout and joining by invite were also checked in the browser.
