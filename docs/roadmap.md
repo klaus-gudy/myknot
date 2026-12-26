@@ -1,6 +1,6 @@
 # Roadmap
 
-**Now:** Phase 1 is done. Next is phase 2, whose ticket is approved: `/build-slice 001 1`.
+**Now:** Phase 2, slice 1 of 3 is done. Next: `/build-slice 001 2`.
 
 Status words: `planned`, `in progress`, `done`. A phase is done only when every line under "Done when" has been checked in the running app or by a test. The order after phase 2 is a proposal.
 
@@ -22,7 +22,7 @@ Done when:
 - [x] A test shows a non-member cannot load an event
 - [x] Tests cover expired, revoked, reused and wrong-number invites
 
-## Phase 2: Contributors (planned)
+## Phase 2: Contributors (in progress)
 
 Outcome: the committee can list who is supporting the event and what each person pledged.
 
@@ -49,3 +49,4 @@ Outcome: real events can use it safely. Includes phone verification by code (OTP
 - Upgrading to Prisma 8, which also clears the current `npm audit` warnings.
 - Members leaving, being removed, or changing role. The data model supports this; there is no screen. When building it, also fix `app/page.tsx`: someone who loses access to their active event is sent to onboarding even if they belong to other events.
 - Transferring ownership of an event.
+- A friendlier "not found" page with a way back. Today it is the plain Next.js one.
