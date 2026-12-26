@@ -71,11 +71,11 @@ Recording payments, balances, reminders, importing from a spreadsheet, exporting
 - [x] A Treasurer adds a contributor with a pledge and sees it in the list and the total
 - [x] An invalid name, phone or amount shows an error and keeps what was typed
 - [x] The same phone, typed in a different format, is refused within one event and allowed in another
-- [ ] A Treasurer can edit and delete a contributor, and the total updates
+- [x] A Treasurer can edit and delete a contributor, and the total updates
 - [x] A Committee member sees the list but no add, edit or delete buttons
 - [x] A Committee member cannot add a contributor by calling the action directly
 - [ ] A Member sees no link or figures and gets a 404 on the page
-- [ ] Nobody can edit or delete another event's contributor by using its id
+- [x] Nobody can edit or delete another event's contributor by using its id
 
 ## Slices
 
@@ -93,7 +93,7 @@ Phase 1 comes first, so the "cannot" checks can be automated tests.
 - **Result:** mistakes can be corrected.
 - **Touches:** the same action file, row actions, a delete confirmation
 - **Checks:** 4, 8, and 5 again for the new buttons
-- **Status:** planned
+- **Status:** done (2026-12-27)
 
 ### Slice 3: Dashboard
 
@@ -106,9 +106,17 @@ Phase 1 comes first, so the "cannot" checks can be automated tests.
 
 Slice 1:
 
-- Check 5 is ticked for the add button. Slice 2 must check it again for edit and delete.
 - Check 7 stays open. The link and page parts pass, but the dashboard still shows every member a fixed "Contributors 0" and the "Add contributors" step until slice 3.
 - The 404 for people without access is Next.js's standard page, the same as for non-members. The page has already started streaming, so the HTTP status is 200, but no contributor data is sent.
 - `createdById` becomes empty if that user is deleted, so the contributor is kept.
 - Amounts go up to TZS 1,000,000,000 each. Commas are accepted only as thousands separators.
 - Running servers must be restarted after a migration, or they keep the old database client.
+
+Slice 2:
+
+- Check 5 was checked again: a Committee member sees no add, edit or delete buttons.
+- Editing someone who was just deleted shows a message instead of failing silently. Deleting them twice is harmless.
+- Edit and delete refuse an id that is not text. Otherwise a crafted request could send a database query in its place and change every contributor in the event at once.
+- `revokeInvitation` does not have that id check. A crafted request there could only revoke pending invites in the sender's own event, which they are already allowed to do.
+- Two people editing the same contributor at once: the last save wins.
+- Deleting is permanent and leaves no history. Phase 3 must stop it for anyone who has paid, as noted under Risks.
