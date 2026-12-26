@@ -1,0 +1,40 @@
+# Product
+
+> Drafted from the code on 2026-12-26. Lines marked **(assumed)** have not been confirmed by the owner.
+
+## What it is
+
+myknot helps a committee plan an event together in one place. The first use is weddings in Tanzania **(assumed)**, from the example event name and the default phone country.
+
+## Who uses it
+
+| Person | What they need |
+|---|---|
+| Owner | Create the event, bring in the committee, keep control |
+| Chairperson | See and manage everything |
+| Secretary | Invite and manage members, organize tasks |
+| Treasurer | Record contributions and manage the budget |
+| Committee | Handle tasks and see contributions |
+| Member | See the event |
+
+The owner is a fact about the event, not a role. The rest are default roles.
+
+## Terms
+
+Use these words in the interface, the code and the tickets.
+
+| Term | Meaning |
+|---|---|
+| Event | The thing being planned. All data belongs to one event |
+| Member | A user who has joined an event, with one role in it |
+| Contributor | A person supporting the event with money. May have no account **(assumed)** |
+| Pledge | The amount a contributor has promised |
+| Payment | Money actually received from a contributor |
+| Balance | Pledge minus payments |
+
+## Out of scope for now (assumed)
+
+- Moving money. myknot records payments; it does not collect them.
+- Guest lists, seating and RSVPs.
+- Vendor marketplace.
+- Native mobile apps.
