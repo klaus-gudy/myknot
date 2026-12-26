@@ -1,6 +1,6 @@
 # 002: Safety net
 
-- **Status:** draft
+- **Status:** approved (2026-12-26)
 - **Phase:** 1
 - **Created:** 2026-12-26
 
@@ -45,14 +45,14 @@ Assumed, to confirm in slice 1:
 
 | # | Question | Recommendation | Why | Answer |
 |---|---|---|---|---|
-| 1 | What kind of tests? | Vitest, running the real rules and actions against a real Postgres. No browser tests yet | The risk is in the queries, so a fake database would hide it. Browser tests are slower; pages are still checked by hand in each slice | |
-| 2 | Where does the test database live? | A second database, `myknot_test`, in the existing container | Nothing new to start. It never touches development data | |
-| 3 | Should a Secretary be able to invite Committee members? | Keep today's rule: no | Allowing it means letting the Secretary see contributions, or weakening "nobody grants more than they hold". Both go against recorded decisions. The owner or Chairperson can invite them | |
-| 4 | What makes the tests run? | One `npm run check` command, run before commits as `CLAUDE.md` already requires. No git hook | Work is committed one file at a time, so a hook would run everything on every commit. The cost: a commit made without running it is not stopped. CI can come with launch | |
+| 1 | What kind of tests? | Vitest, running the real rules and actions against a real Postgres. No browser tests yet | The risk is in the queries, so a fake database would hide it. Browser tests are slower; pages are still checked by hand in each slice | As recommended |
+| 2 | Where does the test database live? | A second database, `myknot_test`, in the existing container | Nothing new to start. It never touches development data | As recommended |
+| 3 | Should a Secretary be able to invite Committee members? | Keep today's rule: no | Allowing it means letting the Secretary see contributions, or weakening "nobody grants more than they hold". Both go against recorded decisions. The owner or Chairperson can invite them | As recommended |
+| 4 | What makes the tests run? | One `npm run check` command, run before commits as `CLAUDE.md` already requires. No git hook | Work is committed one file at a time, so a hook would run everything on every commit. The cost: a commit made without running it is not stopped. CI can come with launch | As recommended |
 
 ## Proposed change
 
-Assumes the recommendations above.
+Follows the answers above.
 
 - **Data:** no schema change. A test setup creates `myknot_test`, applies the migrations and empties the tables between tests.
 - **Permissions:** no change. Tests describe the rules as they are.
