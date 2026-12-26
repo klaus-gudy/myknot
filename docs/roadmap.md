@@ -1,6 +1,6 @@
 # Roadmap
 
-**Now:** All 3 slices of phase 1 are built. Next: `/close-phase 1`. The contributors ticket (phase 2) is approved and waits for phase 1.
+**Now:** Phase 1 is done. Next is phase 2, whose ticket is approved: `/build-slice 001 1`.
 
 Status words: `planned`, `in progress`, `done`. A phase is done only when every line under "Done when" has been checked in the running app or by a test. The order after phase 2 is a proposal.
 
@@ -10,7 +10,7 @@ Accounts, events, default roles, invitations, dashboard and committee pages.
 
 Login with an existing account was checked on 2026-12-27.
 
-## Phase 1: Safety net (in progress)
+## Phase 1: Safety net (done)
 
 Outcome: a broken access check is caught before it is committed.
 
@@ -47,5 +47,5 @@ Outcome: real events can use it safely. Includes phone verification by code (OTP
 ## Unscheduled
 
 - Upgrading to Prisma 8, which also clears the current `npm audit` warnings.
-- Members leaving, being removed, or changing role. The data model supports this; there is no screen.
+- Members leaving, being removed, or changing role. The data model supports this; there is no screen. When building it, also fix `app/page.tsx`: someone who loses access to their active event is sent to onboarding even if they belong to other events.
 - Transferring ownership of an event.
