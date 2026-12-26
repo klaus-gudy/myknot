@@ -1,0 +1,35 @@
+# Architecture
+
+How the code works today. Update it when a ticket changes one of these facts.
+
+## Tenancy
+
+An `Event` is the tenant. A `User` is one global identity, found by phone, who joins events through `Membership`. Event-owned tables carry an `eventId`. The schema is `prisma/schema.prisma`.
+
+## Access checks
+
+| Layer | File | What it does |
+|---|---|---|
+| Proxy | `proxy.ts` | Sends visitors with no session cookie to login. A convenience, not security |
+| Page | `lib/event-context.ts` | `getEventContext(slug)`: valid session and active membership, or login / 404. Cached per request |
+| Action | `app/actions/*.ts` | Each action checks session, membership and permission itself |
+
+Permission keys live in `lib/permissions.ts`. Roles store a list of them per event, copied from `DEFAULT_ROLES` when the event is created. So **changing `DEFAULT_ROLES` does not change existing events**; that needs a data migration.
+
+The owner passes every `can` check. Others can only assign roles whose permissions they hold (`canAssignRole`).
+
+Only `members.invite` is enforced so far. The other keys are defined for features that are not built.
+
+## Sessions and invitations
+
+- Session cookies and invite links are random tokens. The database keeps only their SHA-256 hash (`lib/auth/tokens.ts`). Sessions last 30 days, invites 7.
+- An invite is for one phone number. Accepting needs the link and an account with that number. Phone ownership is not otherwise verified yet.
+- Inviting the same number again revokes the earlier pending link.
+- `Session.activeEventId` remembers the last event opened.
+
+## Interface
+
+- Event pages live in `app/e/[slug]/` and share a layout with the sidebar. Navigation items are in `components/event/nav.ts`.
+- `cacheComponents` is on, so request-time data is read inside a `Suspense` boundary. Pages follow one shape: a sync page component, a `Suspense` with `PageSkeleton`, and an async component that does the work.
+- Forms use server actions with `useActionState`. Expected mistakes come back as field errors with the typed values; broken access throws.
+- `components/ui/` holds shadcn components. Feature components sit in a folder per feature.
