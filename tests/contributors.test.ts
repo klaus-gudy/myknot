@@ -1,5 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { createContributor } from "@/app/actions/contributors";
+import {
+  createContributor,
+  deleteContributor,
+  updateContributor,
+} from "@/app/actions/contributors";
 import { visibleNav } from "@/components/event/nav";
 import { listContributors } from "@/lib/contributors";
 import { requireEventPermission } from "@/lib/event-context";
@@ -9,11 +13,25 @@ import { addMember, createEvent, redirectOf, signInAs, signOut } from "./helpers
 
 type Values = { name?: string; phone?: string; pledge?: string };
 
-/** Calls the action the way a request would, with no help from the interface. */
-function add(event: { slug: string }, values: Values) {
+function formWith(values: Values) {
   const form = new FormData();
   for (const [key, value] of Object.entries({ name: "Asha Juma", ...values })) form.set(key, value);
-  return createContributor(event.slug, undefined, form);
+  return form;
+}
+
+/** These call the actions the way a request would, with no help from the interface. */
+const add = (event: { slug: string }, values: Values) =>
+  createContributor(event.slug, undefined, formWith(values));
+const edit = (event: { slug: string }, id: string, values: Values) =>
+  updateContributor(event.slug, id, undefined, formWith(values));
+
+/** An event with one contributor, Asha, who pledged 50,000. */
+async function eventWithAsha(name?: string) {
+  const { event, owner } = await createEvent(name);
+  const asha = await prisma.contributor.create({
+    data: { eventId: event.id, name: "Asha Juma", phone: "+255712345678", pledgeAmount: 50_000 },
+  });
+  return { event, owner, asha };
 }
 
 describe("adding a contributor", () => {
@@ -102,6 +120,97 @@ describe("adding a contributor", () => {
     signOut();
     expect(await redirectOf(add(event, {}))).toBe("/login");
     expect(await prisma.contributor.count()).toBe(0);
+  });
+});
+
+describe("editing and deleting a contributor", () => {
+  test("a Treasurer can edit, and the total follows", async () => {
+    const { event, asha } = await eventWithAsha();
+    await signInAs(await addMember(event, "Treasurer"));
+
+    const values = { name: "Asha J.", phone: "0713 000 111", pledge: "80,000" };
+    expect(await edit(event, asha.id, values)).toEqual({ status: "saved" });
+    expect(await listContributors(event.id)).toEqual({
+      contributors: [{ id: asha.id, name: "Asha J.", phone: "+255713000111", pledgeAmount: 80_000 }],
+      totalPledged: 80_000,
+    });
+  });
+
+  test("saving without changing the phone is not a duplicate", async () => {
+    const { event, owner, asha } = await eventWithAsha();
+    await signInAs(owner);
+    expect(await edit(event, asha.id, { phone: "+255712345678", pledge: "1" })).toEqual({ status: "saved" });
+  });
+
+  test("a phone already used by someone else, or a bad amount, changes nothing", async () => {
+    const { event, owner, asha } = await eventWithAsha();
+    await signInAs(owner);
+    await add(event, { name: "Baraka", phone: "0713 000 111" });
+
+    expect(await edit(event, asha.id, { phone: "0713000111" })).toMatchObject({
+      fieldErrors: { phone: expect.stringContaining("already on the list") },
+    });
+    expect(await edit(event, asha.id, { pledge: "-1" })).toMatchObject({
+      fieldErrors: { pledge: expect.any(String) },
+      values: { pledge: "-1" },
+    });
+    expect(await prisma.contributor.findUnique({ where: { id: asha.id } })).toEqual(asha);
+  });
+
+  test("a Treasurer can delete, and only that person goes", async () => {
+    const { event, asha } = await eventWithAsha();
+    await signInAs(await addMember(event, "Treasurer"));
+    await add(event, { name: "Baraka", pledge: "25,000" });
+
+    await deleteContributor(event.slug, asha.id);
+    const { contributors, totalPledged } = await listContributors(event.id);
+    expect(contributors.map((c) => c.name)).toEqual(["Baraka"]);
+    expect(totalPledged).toBe(25_000);
+  });
+
+  test("editing someone who was just deleted says so; deleting them again is harmless", async () => {
+    const { event, owner, asha } = await eventWithAsha();
+    await signInAs(owner);
+    await deleteContributor(event.slug, asha.id);
+
+    expect(await edit(event, asha.id, {})).toMatchObject({
+      status: "error",
+      formError: expect.stringContaining("no longer on the list"),
+    });
+    await deleteContributor(event.slug, asha.id);
+    expect(await prisma.contributor.count()).toBe(0);
+  });
+
+  test.each(["Committee", "Secretary", "Member"])("a %s can do neither", async (roleName) => {
+    const { event, asha } = await eventWithAsha();
+    await signInAs(await addMember(event, roleName));
+
+    await expect(edit(event, asha.id, { name: "Changed" })).rejects.toThrow("Not allowed");
+    await expect(deleteContributor(event.slug, asha.id)).rejects.toThrow("Not allowed");
+    expect(await prisma.contributor.findUnique({ where: { id: asha.id } })).toEqual(asha);
+  });
+
+  test("the owner of another event can do neither, through either event", async () => {
+    const { event, asha } = await eventWithAsha("First");
+    const other = await createEvent("Second");
+    await signInAs(other.owner);
+
+    await expect(edit(event, asha.id, { name: "Changed" })).rejects.toThrow("Not a member");
+    await expect(deleteContributor(event.slug, asha.id)).rejects.toThrow("Not a member");
+    // Allowed in their own event, but the id belongs to another one.
+    expect(await edit(other.event, asha.id, { name: "Changed" })).toMatchObject({ status: "error" });
+    await deleteContributor(other.event.slug, asha.id);
+    expect(await prisma.contributor.findUnique({ where: { id: asha.id } })).toEqual(asha);
+  });
+
+  test("a query object sent in place of an id is refused", async () => {
+    const { event, owner, asha } = await eventWithAsha();
+    await signInAs(owner);
+    const everyone = { not: "" } as unknown as string;
+
+    await expect(edit(event, everyone, { name: "Changed" })).rejects.toThrow("Invalid contributor id");
+    await expect(deleteContributor(event.slug, everyone)).rejects.toThrow("Invalid contributor id");
+    expect(await prisma.contributor.findUnique({ where: { id: asha.id } })).toEqual(asha);
   });
 });
 
