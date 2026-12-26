@@ -13,6 +13,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  useSidebar,
 } from "@/components/ui/sidebar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EventSwitcher } from "@/components/event/event-switcher"
@@ -33,6 +34,7 @@ export function AppSidebar({
   member: { isOwner: boolean; permissions: string[] }
 }) {
   const pathname = usePathname()
+  const { setOpenMobile } = useSidebar()
   const active = activeNavItem(pathname, current.slug)
 
   return (
@@ -49,6 +51,8 @@ export function AppSidebar({
                 <SidebarMenuButton
                   isActive={item === active}
                   tooltip={item.title}
+                  // On phones the menu covers the page it just opened.
+                  onClick={() => setOpenMobile(false)}
                   render={<Link href={eventHref(current.slug, item.segment)} />}
                 >
                   <item.icon />
