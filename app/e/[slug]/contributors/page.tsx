@@ -72,7 +72,7 @@ async function Contributors({ params }: { params: PageProps<"/e/[slug]/contribut
                 <TableHeader>
                   <TableRow>
                     <TableHead>Name</TableHead>
-                    <TableHead>Phone</TableHead>
+                    <TableHead className="hidden sm:table-cell">Phone</TableHead>
                     <TableHead className="text-right">Pledge</TableHead>
                     {canRecord && (
                       <TableHead className="w-0">
@@ -84,8 +84,18 @@ async function Contributors({ params }: { params: PageProps<"/e/[slug]/contribut
                 <TableBody>
                   {contributors.map((c) => (
                     <TableRow key={c.id}>
-                      <TableCell className="font-medium">{c.name}</TableCell>
-                      <TableCell className="text-muted-foreground tabular-nums">{c.phone ?? "—"}</TableCell>
+                      <TableCell className="font-medium wrap-anywhere whitespace-normal">
+                        {c.name}
+                        {/* On phones the number sits under the name, so the pledge and menu fit. */}
+                        {c.phone && (
+                          <span className="block font-normal text-muted-foreground tabular-nums sm:hidden">
+                            {c.phone}
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">
+                        {c.phone ?? "—"}
+                      </TableCell>
                       <TableCell className="text-right tabular-nums">
                         {c.pledgeAmount > 0 ? (
                           formatAmount(c.pledgeAmount)
