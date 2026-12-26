@@ -1,0 +1,58 @@
+import { describe, expect, test } from "vitest";
+import { getDashboardFigures } from "@/lib/dashboard";
+import { getEventContext } from "@/lib/event-context";
+import { MAX_AMOUNT } from "@/lib/money";
+import { prisma } from "@/lib/prisma";
+import { addMember, createEvent, signInAs } from "./helpers";
+
+/** The figures the signed-in user would get on this event's dashboard. */
+async function figuresFor(user: { id: string }, slug: string) {
+  await signInAs(user);
+  const { event, membership, isOwner } = await getEventContext(slug);
+  return getDashboardFigures(event.id, { isOwner, permissions: membership.role.permissions });
+}
+
+const pledge = (event: { id: string }, ...amounts: number[]) =>
+  prisma.contributor.createMany({
+    data: amounts.map((pledgeAmount, i) => ({ eventId: event.id, name: `Person ${i}`, pledgeAmount })),
+  });
+
+describe("dashboard figures", () => {
+  test("count only this event's contributors and pledges", async () => {
+    const { event, owner } = await createEvent("First");
+    const other = await createEvent("Second");
+    await pledge(event, 50_000, 25_000, 0);
+    await pledge(other.event, 999);
+
+    expect(await figuresFor(owner, event.slug)).toEqual({
+      memberCount: 1,
+      roleCount: 5,
+      contributions: { count: 3, totalPledged: 75_000 },
+    });
+  });
+
+  test("are zero before anyone is added", async () => {
+    const { event, owner } = await createEvent();
+    expect((await figuresFor(owner, event.slug)).contributions).toEqual({ count: 0, totalPledged: 0 });
+  });
+
+  test("add up correctly past the size of one stored amount", async () => {
+    const { event, owner } = await createEvent();
+    await pledge(event, ...Array<number>(5).fill(MAX_AMOUNT));
+    expect((await figuresFor(owner, event.slug)).contributions?.totalPledged).toBe(5 * MAX_AMOUNT);
+  });
+
+  test.each(["Chairperson", "Treasurer", "Committee"])("a %s sees contributions", async (roleName) => {
+    const { event } = await createEvent();
+    await pledge(event, 50_000);
+    const figures = await figuresFor(await addMember(event, roleName), event.slug);
+    expect(figures.contributions).toEqual({ count: 1, totalPledged: 50_000 });
+  });
+
+  test.each(["Secretary", "Member"])("a %s gets no contribution figures", async (roleName) => {
+    const { event } = await createEvent();
+    await pledge(event, 50_000);
+    const figures = await figuresFor(await addMember(event, roleName), event.slug);
+    expect(figures).toEqual({ memberCount: 2, roleCount: 5, contributions: null });
+  });
+});
