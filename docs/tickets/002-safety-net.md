@@ -1,6 +1,6 @@
 # 002: Safety net
 
-- **Status:** in progress (approved 2026-12-26)
+- **Status:** done (2026-12-27, approved 2026-12-26)
 - **Phase:** 1
 - **Created:** 2026-12-26
 
@@ -145,3 +145,10 @@ Slice 3:
 - The first version of these tests missed the one-time claim on an invite. A test that holds a revoke open while accepting now covers it.
 - Rules broken one at a time, each caught: membership, permission, phone, invite state, expiry, one-time claim, replacing older links, session expiry, password, and ending the session on logout.
 - Login (wrong and right password), logout and joining by invite were also checked in the browser.
+
+Closing review (2026-12-27):
+
+- Every acceptance check was verified again from a fresh clone, with the test database deleted first.
+- Every database call in `app/` and `lib/` was read. Event data is limited to one event, or to the signed-in user's own memberships and invites. Every action checks the access it needs.
+- The one application change, in `acceptInvitation`, was not planned in the slices. It is the bug fix described under slice 3.
+- Left over: the home page redirect for people who leave an event. It is under "Unscheduled" in the roadmap.
