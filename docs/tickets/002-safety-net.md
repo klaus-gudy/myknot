@@ -1,6 +1,6 @@
 # 002: Safety net
 
-- **Status:** approved (2026-12-26)
+- **Status:** in progress (approved 2026-12-26)
 - **Phase:** 1
 - **Created:** 2026-12-26
 
@@ -74,14 +74,14 @@ Browser tests, component tests, CI, coverage targets, and tests for contributors
 ## Acceptance checks
 
 Tooling:
-- [ ] `npm test` passes from a fresh checkout with the database container running
-- [ ] The setup refuses a database whose name does not end in `_test`
-- [ ] Row counts in the development database are the same before and after a run
-- [ ] `npm run check` fails when types, lint or a test fails
+- [x] `npm test` passes from a fresh checkout with the database container running
+- [x] The setup refuses a database whose name does not end in `_test`
+- [x] Row counts in the development database are the same before and after a run
+- [x] `npm run check` fails when types, lint or a test fails
 
 Access:
-- [ ] `can` and `canAssignRole` match the table above for every default role and the owner
-- [ ] A non-member, a suspended member and a member who left cannot load an event
+- [x] `can` and `canAssignRole` match the table above for every default role and the owner
+- [x] A non-member, a suspended member and a member who left cannot load an event
 - [ ] A Treasurer, a Committee member and a Member cannot create or revoke an invite by calling the action directly
 - [ ] A Secretary cannot create an invite for a Chairperson
 - [ ] An inviter cannot use a role, or revoke an invite, from another event
@@ -106,7 +106,7 @@ These have no screens. Each one leaves a command that catches more than before.
 - **Result:** `npm test` runs safely and covers the role rules and event membership.
 - **Touches:** `package.json`, a Vitest config, a `tests/` folder with the setup and helpers, `CLAUDE.md`
 - **Checks:** all of Tooling, and the first two of Access
-- **Status:** planned
+- **Status:** done (2026-12-27)
 
 ### Slice 2: Invitation permissions
 
@@ -124,4 +124,11 @@ These have no screens. Each one leaves a command that catches more than before.
 
 ## Build notes
 
-None yet.
+Slice 1:
+
+- The assumption holds: server actions run in Vitest with only cookies and `revalidatePath` replaced. Checked with a temporary test of `createInvitation` and `getEventContext`; slice 2 can use the same approach.
+- `npm run check` also runs `next typegen` first. Without it, type checking fails on a fresh checkout because `PageProps` is generated.
+- `TEST_DATABASE_URL` can point tests at another server. The same `_test` guard applies.
+- Removing the status, user and role checks one at a time each made a test fail. The Proof check stays open until the invite checks are covered too.
+- Vite prints a notice about a future config loader. It is harmless today.
+- `npm audit` reports 4 high severity problems, all through the `prisma` command-line package. The offered fix is the major upgrade to Prisma 8, which is outside this ticket.
