@@ -27,7 +27,7 @@ Use these words in the interface, the code and the tickets.
 |---|---|
 | Event | The thing being planned. All data belongs to one event |
 | Member | A user who has joined an event, with one role in it |
-| Contributor | A person supporting the event with money. May have no account **(assumed)** |
+| Contributor | A person supporting the event with money. Needs no account |
 | Pledge | The amount a contributor has promised |
 | Payment | Money actually received from a contributor |
 | Balance | Pledge minus payments |
