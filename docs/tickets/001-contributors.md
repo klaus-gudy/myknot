@@ -1,6 +1,6 @@
 # 001: Contributors and pledges
 
-- **Status:** in progress (approved 2026-12-26)
+- **Status:** done (2026-12-27, approved 2026-12-26)
 - **Phase:** 2
 - **Created:** 2026-12-26
 
@@ -125,3 +125,10 @@ Slice 3:
 - The figures come from `lib/dashboard.ts`, which does not query contributions for members who may not see them. The total pledged is shown under the count.
 - The "Add contributors" step is a link only for members who can record. A Committee member sees it as progress; Secretaries and Members don't see it.
 - The older "Invite your committee" step is still shown and linked for members who cannot invite. It is under "Unscheduled" in the roadmap.
+
+Closing review (2026-12-27):
+
+- Every acceptance check was verified again: by the tests from a fresh clone with a new test database, and in the browser as Treasurer, Committee and Member.
+- All five contributor queries are limited to one event, and all three actions check session, membership and permission.
+- **Found and fixed:** on a phone, the pledge was cut off and the edit and delete menu was off-screen. The number now sits under the name on small screens, and long names wrap.
+- Found, not caused by this ticket: a loading error in the sidebar on phones, and the committee table being too wide for them. Both are under "Unscheduled" in the roadmap.
