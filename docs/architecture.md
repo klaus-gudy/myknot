@@ -33,3 +33,10 @@ Only `members.invite` is enforced so far. The other keys are defined for feature
 - `cacheComponents` is on, so request-time data is read inside a `Suspense` boundary. Pages follow one shape: a sync page component, a `Suspense` with `PageSkeleton`, and an async component that does the work.
 - Forms use server actions with `useActionState`. Expected mistakes come back as field errors with the typed values; broken access throws.
 - `components/ui/` holds shadcn components. Feature components sit in a folder per feature.
+
+## Tests
+
+- Tests in `tests/` call the real rules and server actions against a separate Postgres database. `tests/setup/database-url.ts` refuses any database whose name does not end in `_test`.
+- Only cookies and `revalidatePath` are replaced (`tests/setup/next.ts`). Tables are emptied before each test, and test files run one at a time.
+- `tests/helpers.ts` creates users, events and members, and signs in as any of them.
+- Pages are not tested automatically, because Vitest does not support async server components. Check them in the browser.
