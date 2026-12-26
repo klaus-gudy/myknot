@@ -73,6 +73,12 @@ function requireId(id: unknown): string {
   return id;
 }
 
+/** The list and the dashboard both show contributor figures. */
+function revalidateContributorPages(slug: string) {
+  revalidatePath(`/e/${slug}/contributors`);
+  revalidatePath(`/e/${slug}`);
+}
+
 export async function createContributor(
   slug: string,
   _state: ContributorFormState,
@@ -92,7 +98,7 @@ export async function createContributor(
     throw error;
   }
 
-  revalidatePath(`/e/${slug}/contributors`);
+  revalidateContributorPages(slug);
   return { status: "saved" };
 }
 
@@ -123,7 +129,7 @@ export async function updateContributor(
     throw error;
   }
 
-  revalidatePath(`/e/${slug}/contributors`);
+  revalidateContributorPages(slug);
   return { status: "saved" };
 }
 
@@ -131,5 +137,5 @@ export async function updateContributor(
 export async function deleteContributor(slug: string, contributorId: string) {
   const { event } = await requireRecorder(slug);
   await prisma.contributor.deleteMany({ where: { id: requireId(contributorId), eventId: event.id } });
-  revalidatePath(`/e/${slug}/contributors`);
+  revalidateContributorPages(slug);
 }
