@@ -71,7 +71,7 @@ export async function pageOfContributors(
 }
 
 /** Text holding what was typed, whatever its case. % and _ are wildcards to the database, not text. */
-export function holds(text: string) {
+function holds(text: string) {
   return { contains: text.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" as const };
 }
 
