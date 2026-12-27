@@ -60,8 +60,8 @@ export const PERMISSION_CHOICES: { permission: Permission; label: string; descri
   },
   {
     permission: "roles.manage",
-    label: "Give extra permissions",
-    description: "Give other members permissions this person has too.",
+    label: "Manage permissions",
+    description: "Change what a role allows, or what one member may do. Never more than their own.",
   },
 ];
 
@@ -99,11 +99,21 @@ export function compareRoles(a: { name: string }, b: { name: string }): number {
   return rank(a.name) - rank(b.name) || a.name.localeCompare(b.name);
 }
 
+/** Whether the member holds every permission that differs, so may make this change. */
+export function canChange(member: MemberContext, before: string[], after: string[]): boolean {
+  const changed = [...before.filter((p) => !after.includes(p)), ...after.filter((p) => !before.includes(p))];
+  return changed.every((p) => can(member, p as Permission));
+}
+
+/** Permissions in plain words. */
+export function permissionLabels(permissions: string[]): string[] {
+  const held = PERMISSION_CHOICES.filter((choice) => permissions.includes(choice.permission));
+  // One that comes with another goes without saying.
+  return held.filter((choice) => !held.some((h) => h.comesWith === choice.permission)).map((choice) => choice.label);
+}
+
 /** The permissions a member has only because they were given to them, in plain words. */
 export function extraPermissionLabels(rolePermissions: string[], extraPermissions: string[]): string[] {
   const fromRole = combinePermissions(rolePermissions);
-  const extra = extraPermissions.filter((p) => !fromRole.includes(p));
-  // One that comes with another goes without saying.
-  const implied = PERMISSION_CHOICES.filter((p) => extra.includes(p.permission)).map((p) => p.comesWith);
-  return PERMISSION_CHOICES.filter((p) => extra.includes(p.permission) && !implied.includes(p.permission)).map((p) => p.label);
+  return permissionLabels(extraPermissions.filter((p) => !fromRole.includes(p)));
 }
