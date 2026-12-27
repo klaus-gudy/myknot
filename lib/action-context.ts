@@ -50,9 +50,10 @@ export function requireChoices(chosen: unknown): string[] {
   return chosen;
 }
 
-/** The list, the dashboard and the contributor's own page all show their figures. */
+/** The lists, the dashboard and the contributor's own page all show their figures. */
 export function revalidateContributorPages(slug: string, contributorId?: string) {
   if (contributorId) revalidatePath(`/e/${slug}/contributors/${contributorId}`);
   revalidatePath(`/e/${slug}/contributors`);
+  revalidatePath(`/e/${slug}/payments`);
   revalidatePath(`/e/${slug}`);
 }
