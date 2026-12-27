@@ -108,10 +108,10 @@ Assumed, not confirmed:
 ## Acceptance checks
 
 Pledges:
-- [ ] 1. A pledge through a link shows at once under that member, and counts in every total. There is nothing to accept or decline
-- [ ] 2. A phone already on the list gets the new amount and keeps its name and member. The person's page lists what was sent and when
-- [ ] 3. The form answers the same for a known and an unknown phone. The same form sent twice adds one person
-- [ ] 4. Pledges that were waiting are contributors after the migration, and no contributor is lost or doubled
+- [x] 1. A pledge through a link shows at once under that member, and counts in every total. There is nothing to accept or decline
+- [x] 2. A phone already on the list gets the new amount and keeps its name and member. The person's page lists what was sent and when
+- [x] 3. The form answers the same for a known and an unknown phone. The same form sent twice adds one person
+- [x] 4. Pledges that were waiting are contributors after the migration, and no contributor is lost or doubled
 
 Payments:
 - [ ] 5. Recording asks only for the amount. The time is saved by itself, and the same form sent twice saves one payment
@@ -140,14 +140,14 @@ Everywhere:
 - **Result:** a pledge through a link is a contributor right away, with its history.
 - **Touches:** a migration, `submitPledge`, removing accept and decline, the contributors page, a contributor's page, the demo data.
 - **Checks:** 1 to 4.
-- **Status:** in progress
+- **Status:** done (2026-12-28)
 
 ### Slice 2: A payment is one number
 
 - **Result:** recording asks for the amount only, and the list begins with who paid.
 - **Touches:** a migration, the payment form, the payments list, a contributor's page, the demo data.
 - **Checks:** 5 to 7.
-- **Status:** planned
+- **Status:** in progress
 
 ### Slice 3: Status badges and the invitations tab
 
@@ -185,3 +185,9 @@ The owner will be asleep. Once this ticket is approved, all five slices are buil
 ## Build notes
 
 Filled in while building: surprises, and changes from the plan.
+
+Slice 1:
+- The migration was tried on a copy first, with a phone waiting twice and a declined pledge. All 421 contributors kept their name, member and pledge; the waiting ones were added once each.
+- The history shows the name typed on the form too. If it isn't theirs, someone else sent it.
+- Pledges declined before stay in the database without a contributor, and show nowhere.
+- The demo event was made again for the new shape. A pledge the owner had sent to it was sent again.
