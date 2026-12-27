@@ -6,6 +6,7 @@ import { WaitingPledges } from "@/components/pledges/waiting-pledges";
 import { LinkTabs } from "@/components/link-tabs";
 import { MembersTable } from "@/components/contributors/members-table";
 import { buttonVariants } from "@/components/ui/button";
+import { ImportDialog } from "@/components/contributors/import-dialog";
 import { AddContributorDialog } from "@/components/contributors/add-contributor-dialog";
 import { ContributorActions } from "@/components/contributors/contributor-actions";
 import { PageHeading, TablePageSkeleton } from "@/components/event/page-heading";
@@ -64,6 +65,7 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
         {collects && (
           <MyLinkDialog slug={event.slug} eventName={event.name} code={await findOwnLinkCode(event.id, me.userId)} />
         )}
+        {editable && <ImportDialog slug={event.slug} />}
         {editable && <AddContributorDialog slug={event.slug} />}
       </div>
     </div>
@@ -118,7 +120,7 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
             <h2 className="font-medium">{isMine ? "No people of your own yet" : "No contributors yet"}</h2>
             <p className="max-w-sm text-sm text-muted-foreground">
               {isMine
-                ? "Send your people your link to pledge themselves, or add them here."
+                ? "Send your people your link to pledge themselves, import a list you have, or add them one by one."
                 : filter
                   ? "Nobody here right now."
                   : editable
