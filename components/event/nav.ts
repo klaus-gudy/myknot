@@ -1,4 +1,4 @@
-import { HandCoins, LayoutDashboard, UsersRound, type LucideIcon } from "lucide-react"
+import { HandCoins, LayoutDashboard, Receipt, UsersRound, type LucideIcon } from "lucide-react"
 import { can, type Permission } from "@/lib/permissions"
 
 export type EventNavItem = {
@@ -13,6 +13,7 @@ export type EventNavItem = {
 export const EVENT_NAV: EventNavItem[] = [
   { title: "Dashboard", segment: "", icon: LayoutDashboard },
   { title: "Contributors", segment: "contributors", icon: HandCoins, anyOf: ["contributions.view", "contributions.collect"] },
+  { title: "Payments", segment: "payments", icon: Receipt, anyOf: ["contributions.view", "contributions.collect"] },
   { title: "Committee", segment: "committee", icon: UsersRound },
 ]
 
