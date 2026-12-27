@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AddContributorDialog } from "@/components/contributors/add-contributor-dialog";
 import { ContributorActions } from "@/components/contributors/contributor-actions";
+import { Figure } from "@/components/contributors/figure";
 import { PageHeading, PageSkeleton } from "@/components/event/page-heading";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -30,12 +31,12 @@ async function Contributors({ params }: { params: PageProps<"/e/[slug]/contribut
   const { slug } = await params;
   const { event, me } = await requireEventPermission(slug, "contributions.view");
   const canRecord = can(me, "contributions.record");
-  const { contributors, totalPledged } = await listContributors(event.id);
+  const { contributors, totalPledged, totalReceived, totalOwed } = await listContributors(event.id);
 
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <PageHeading title="Contributors" description="People supporting this event and what they've pledged." />
+        <PageHeading title="Contributors" description="People supporting this event and what they've pledged and paid." />
         {canRecord && <AddContributorDialog slug={event.slug} />}
       </div>
 
@@ -55,12 +56,11 @@ async function Contributors({ params }: { params: PageProps<"/e/[slug]/contribut
         </Card>
       ) : (
         <>
-          <Card className="sm:max-w-xs">
-            <CardHeader>
-              <CardDescription>Total pledged</CardDescription>
-              <CardTitle className="text-3xl tabular-nums">{formatAmount(totalPledged)}</CardTitle>
-            </CardHeader>
-          </Card>
+          <div className="grid gap-4 lg:grid-cols-3">
+            <Figure label="Total pledged" value={formatAmount(totalPledged)} />
+            <Figure label="Received" value={formatAmount(totalReceived)} />
+            <Figure label="Still expected" value={formatAmount(totalOwed)} />
+          </div>
           <Card>
             <CardHeader>
               <CardTitle>Contributors</CardTitle>
@@ -75,6 +75,7 @@ async function Contributors({ params }: { params: PageProps<"/e/[slug]/contribut
                     <TableHead>Name</TableHead>
                     <TableHead className="hidden sm:table-cell">Phone</TableHead>
                     <TableHead className="text-right">Pledge</TableHead>
+                    <TableHead className="hidden text-right lg:table-cell">Balance</TableHead>
                     {canRecord && (
                       <TableHead className="w-0">
                         <span className="sr-only">Actions</span>
@@ -94,7 +95,7 @@ async function Contributors({ params }: { params: PageProps<"/e/[slug]/contribut
                         </Link>
                         {/* On phones the number sits under the name, so the pledge and menu fit. */}
                         {c.phone && (
-                          <span className="block font-normal text-muted-foreground tabular-nums sm:hidden">
+                          <span className="block font-normal whitespace-nowrap text-muted-foreground tabular-nums sm:hidden">
                             {c.phone}
                           </span>
                         )}
@@ -108,6 +109,10 @@ async function Contributors({ params }: { params: PageProps<"/e/[slug]/contribut
                         ) : (
                           <span className="text-muted-foreground">Not yet</span>
                         )}
+                        <span className="block whitespace-normal text-muted-foreground lg:hidden">{balanceText(c)}</span>
+                      </TableCell>
+                      <TableCell className="hidden text-right text-muted-foreground tabular-nums lg:table-cell">
+                        {balanceText(c) ?? "—"}
                       </TableCell>
                       {canRecord && (
                         <TableCell>
@@ -124,4 +129,11 @@ async function Contributors({ params }: { params: PageProps<"/e/[slug]/contribut
       )}
     </>
   );
+}
+
+/** Where someone stands, or null if they have neither pledged nor paid. */
+function balanceText({ pledgeAmount, owed, extra }: { pledgeAmount: number; owed: number; extra: number }) {
+  if (owed > 0) return `${formatAmount(owed)} owed`;
+  if (extra > 0) return `${formatAmount(extra)} extra`;
+  return pledgeAmount > 0 ? "Paid in full" : null;
 }
