@@ -1,9 +1,8 @@
 import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
 import { Figure } from "@/components/contributors/figure";
-import { PageHeading, PageSkeleton } from "@/components/event/page-heading";
+import { EventLink } from "@/components/event/page-area";
+import { PageHeading } from "@/components/event/page-heading";
 import { PaymentAmount, RecordedBy, VoidButton } from "@/components/payments/payment-parts";
 import { RecordPaymentDialog } from "@/components/payments/record-payment-dialog";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,15 +25,10 @@ import { formatPhone } from "@/lib/phone";
 
 type Props = PageProps<"/e/[slug]/contributors/[contributorId]">;
 
-export default function ContributorPage({ params }: Props) {
-  return (
-    <Suspense fallback={<PageSkeleton />}>
-      <ContributorDetails params={params} />
-    </Suspense>
-  );
-}
+// The page before stays until this one is ready: see components/event/page-area.tsx.
+export const instant = false;
 
-async function ContributorDetails({ params }: { params: Props["params"] }) {
+export default async function ContributorPage({ params }: Props) {
   const { slug, contributorId } = await params;
   const { event, me, scope } = await requireContributorView(slug);
   const found = await getContributorWithPayments(event.id, scope, contributorId);
@@ -47,13 +41,13 @@ async function ContributorDetails({ params }: { params: Props["params"] }) {
   return (
     <>
       <div className="grid gap-4">
-        <Link
+        <EventLink
           href={`/e/${event.slug}/contributors${showsCollector && contributor.collectorId !== me.userId ? "?view=everyone" : ""}`}
           className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-4" />
           Contributors
-        </Link>
+        </EventLink>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0 wrap-anywhere">
             <PageHeading
