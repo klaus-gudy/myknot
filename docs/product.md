@@ -30,7 +30,8 @@ Use these words in the interface, the code and the tickets.
 | Contributor | A person supporting the event with money. Needs no account |
 | Pledge | The amount a contributor has promised |
 | Payment | Money actually received from a contributor |
-| Balance | Pledge minus payments |
+| Void | Mark a wrong payment as not counting. It stays visible |
+| Balance | Pledge minus payments that are not voided |
 
 ## Out of scope for now (assumed)
 
