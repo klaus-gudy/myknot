@@ -25,17 +25,16 @@ model User {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  ownedEvents       Event[]         @relation("EventOwner")
-  memberships       Membership[]    @relation("MembershipUser")
-  membersInvited    Membership[]    @relation("MembershipInvitedBy")
-  invitesSent       Invitation[]    @relation("InvitationInvitedBy")
-  invitesAccepted   Invitation[]    @relation("InvitationAcceptedBy")
-  contributorsAdded Contributor[]   @relation("ContributorCreatedBy")
-  collectsFrom      Contributor[]   @relation("ContributorCollector")
-  paymentsRecorded  Payment[]       @relation("PaymentRecordedBy")
-  paymentsVoided    Payment[]       @relation("PaymentVoidedBy")
+  ownedEvents       Event[]       @relation("EventOwner")
+  memberships       Membership[]  @relation("MembershipUser")
+  membersInvited    Membership[]  @relation("MembershipInvitedBy")
+  invitesSent       Invitation[]  @relation("InvitationInvitedBy")
+  invitesAccepted   Invitation[]  @relation("InvitationAcceptedBy")
+  contributorsAdded Contributor[] @relation("ContributorCreatedBy")
+  collectsFrom      Contributor[] @relation("ContributorCollector")
+  paymentsRecorded  Payment[]     @relation("PaymentRecordedBy")
+  paymentsVoided    Payment[]     @relation("PaymentVoidedBy")
   pledgeLinks       PledgeLink[]
-  pledgesDecided    PledgeRequest[] @relation("PledgeRequestDecidedBy")
   sessions          Session[]
 }
 
@@ -156,10 +155,12 @@ model Contributor {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  event     Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  createdBy User?     @relation("ContributorCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  collector User?     @relation("ContributorCollector", fields: [collectorId], references: [id], onDelete: SetNull)
-  payments  Payment[]
+  event          Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  createdBy      User?           @relation("ContributorCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  collector      User?           @relation("ContributorCollector", fields: [collectorId], references: [id], onDelete: SetNull)
+  payments       Payment[]
+  // What was sent for them through pledge links.
+  pledgeRequests PledgeRequest[]
 
   // Also keeps one person from being counted twice. Rows without a phone are exempt.
   @@unique([eventId, phone])
@@ -218,32 +219,24 @@ model PledgeLink {
   @@index([eventId, userId])
 }
 
-enum PledgeRequestStatus {
-  WAITING
-  ACCEPTED
-  DECLINED
-}
-
-// What someone typed on a pledge link. Kept apart from contributors, so a
-// stranger can never change a real record: it counts for nothing until accepted.
+// What someone typed on a pledge link. The contributor's own record holds the
+// pledge; this is the history of what was sent. A stranger could have sent it.
 model PledgeRequest {
-  id          String              @id @default(cuid())
-  eventId     String
-  linkId      String
-  name        String
-  phone       String // normalized E.164
-  amount      Int // whole Tanzanian shillings; the database refuses less than 1
-  status      PledgeRequestStatus @default(WAITING)
-  createdAt   DateTime            @default(now())
-  decidedAt   DateTime?
-  decidedById String?
+  id            String   @id @default(cuid())
+  eventId       String
+  linkId        String
+  contributorId String? // null = deleted since, or declined when that was possible
+  name          String
+  phone         String // normalized E.164
+  amount        Int // whole Tanzanian shillings; the database refuses less than 1
+  createdAt     DateTime @default(now())
 
-  event     Event      @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  link      PledgeLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
-  decidedBy User?      @relation("PledgeRequestDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  event       Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  link        PledgeLink   @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  contributor Contributor? @relation(fields: [contributorId], references: [id], onDelete: SetNull)
 
-  @@index([eventId, status])
-  @@index([linkId, status])
+  @@index([eventId])
+  @@index([contributorId])
   @@index([linkId, createdAt])
 }
 
