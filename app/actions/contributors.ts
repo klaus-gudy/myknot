@@ -1,6 +1,6 @@
 "use server";
 
-import { requireContributorEditor, requireId, requireRecorder, revalidateContributorPages } from "@/lib/action-context";
+import { contributionsChanged, requireContributorEditor, requireId, requireRecorder } from "@/lib/action-context";
 import { listCollectors } from "@/lib/collectors";
 import { collectorOfNew, contributorsIn, visibleContributors } from "@/lib/contributor-access";
 import { checkContributor, type ContributorValues } from "@/lib/contributor-input";
@@ -76,7 +76,7 @@ export async function createContributor(
     throw error;
   }
 
-  revalidateContributorPages(slug);
+  contributionsChanged(event.id);
   return { status: "saved" };
 }
 
@@ -109,7 +109,7 @@ export async function updateContributor(
     throw error;
   }
 
-  revalidateContributorPages(slug, id);
+  contributionsChanged(event.id);
   return { status: "saved" };
 }
 
@@ -132,7 +132,7 @@ export async function deleteContributor(
     }
     throw error;
   }
-  revalidateContributorPages(slug, id);
+  contributionsChanged(event.id);
 }
 
 /**
@@ -156,5 +156,5 @@ export async function moveContributor(
     data: { collectorId: to },
   });
   if (moved.count === 0) return { error: "This contributor is no longer on the list. Someone may have deleted them." };
-  revalidateContributorPages(slug, id);
+  contributionsChanged(event.id);
 }
