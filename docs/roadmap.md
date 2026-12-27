@@ -1,6 +1,6 @@
 # Roadmap
 
-**Now:** Phase 3 is done. Phase 4 is in progress: all 6 slices of ticket [004](tickets/004-collecting-pledges.md) are built. Next: `/close-phase 4`.
+**Now:** Phase 4 is done. Next: phase 5, Budget. Start with `/analyze-ticket`.
 
 Status words: `planned`, `in progress`, `done`. A phase is done only when every line under "Done when" has been checked in the running app or by a test. The order after phase 2 is a proposal.
 
@@ -34,7 +34,7 @@ Outcome: the treasurer records money received, and balances are correct. Must al
 
 Ticket: [003-payments](tickets/003-payments.md). Its acceptance checks are the finish line.
 
-## Phase 4: Collecting pledges (in progress)
+## Phase 4: Collecting pledges (done)
 
 Outcome: each member collects pledges from their own people through their own link, overseers see the whole picture, and permissions can be given to a role or to one person.
 
@@ -50,7 +50,7 @@ Outcome: committee work has an owner and a due date.
 
 ## Phase 7: Launch (planned)
 
-Outcome: real events can use it safely. Includes phone verification by code (OTP), password reset, event settings, creating and deleting roles, login rate limiting, backups and deployment.
+Outcome: real events can use it safely. Includes phone verification by code (OTP), password reset, event settings, creating and deleting roles, login rate limiting, limits per visitor on pledge links, backups and deployment.
 
 ## Unscheduled
 
