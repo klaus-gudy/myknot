@@ -7,6 +7,7 @@ export const PERMISSIONS = [
   "members.manage",
   "roles.manage",
   "tasks.manage",
+  "contributions.collect",
   "contributions.view",
   "contributions.record",
   "budget.manage",
@@ -26,9 +27,15 @@ export const DEFAULT_ROLES: DefaultRole[] = [
   },
   {
     name: "Treasurer",
-    permissions: ["event.view", "contributions.view", "contributions.record", "budget.manage"],
+    permissions: [
+      "event.view",
+      "contributions.collect",
+      "contributions.view",
+      "contributions.record",
+      "budget.manage",
+    ],
   },
-  { name: "Committee", permissions: ["event.view", "tasks.manage", "contributions.view"] },
+  { name: "Committee", permissions: ["event.view", "tasks.manage", "contributions.collect"] },
   { name: "Member", permissions: ["event.view"], isDefault: true },
 ];
 
@@ -48,14 +55,19 @@ export const PERMISSION_CHOICES: { permission: Permission; label: string; descri
     description: "Send invite links, and cancel ones not used yet.",
   },
   {
+    permission: "contributions.collect",
+    label: "Collect from their own people",
+    description: "Add contributors of their own, and see what those pledged and paid. Not anyone else's.",
+  },
+  {
     permission: "contributions.view",
-    label: "See contributions",
+    label: "See everyone's contributions",
     description: "Every contributor, what they pledged and what they paid.",
   },
   {
     permission: "contributions.record",
     label: "Handle contributions and money",
-    description: "Add and edit contributors, and record or void payments.",
+    description: "Add and edit any contributor, and record or void payments.",
     comesWith: COMES_WITH["contributions.record"],
   },
   {
