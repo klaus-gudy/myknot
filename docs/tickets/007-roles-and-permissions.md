@@ -1,6 +1,6 @@
 # 007: Roles have their own page, and a member can have several
 
-- **Status:** draft
+- **Status:** approved (2026-12-28), waiting for ticket 006
 - **Phase:** 4d
 - **Created:** 2026-12-28
 
@@ -59,13 +59,13 @@ Assumed, not confirmed:
 
 | # | Question | Recommendation | Why | Answer |
 |---|---|---|---|---|
-| 1 | You asked for permissions in the access token, working after logging out and in. Keep that? | No. Keep reading them on every request, so a change works at once and nobody logs in again | In a token, someone whose access to money is removed keeps it until they log out, up to 30 days. One login also covers several events, each with other permissions. Today's way gives what you asked for, sooner | |
-| 2 | Who sees the Roles menu? | A new permission, "See roles". By default only Chairperson has it, and the owner always. "Manage permissions" includes it | What was asked. Everyone else loses the Roles tab they have today, but still sees each member's role names on Committee | |
-| 3 | Who may change a member's roles? | Those with `members.manage`, shown as "Manage members' roles". Only roles whose permissions they hold themselves, for adding and for removing. Never their own | Giving out roles is a different job from deciding what a role allows. **Secretaries hold this already, so they gain it:** they could give or remove Secretary and Member, nothing higher | |
-| 4 | Must a member have at least one role? | Yes | "No role" would mean the same as the Member role, and be one more case to handle everywhere | |
-| 5 | Can an invite carry several roles? | No, one. Add more after they join | Keeps inviting short. It can be added later without undoing anything | |
-| 6 | Does this include creating, renaming and deleting roles? | Yes, as the last slice, moved here from phase 7 | A Roles page where no role can be added feels unfinished, and several roles per person makes small roles useful, such as "Cashier" | |
-| 7 | Split permissions further, such as one just for voiding payments or importing? | Not now | Voiding was decided on 2026-12-27. With this page, a new permission later is one line and one check | |
+| 1 | You asked for permissions in the access token, working after logging out and in. Keep that? | No. Keep reading them on every request, so a change works at once and nobody logs in again | In a token, someone whose access to money is removed keeps it until they log out, up to 30 days. One login also covers several events, each with other permissions. Today's way gives what you asked for, sooner | As recommended |
+| 2 | Who sees the Roles menu? | A new permission, "See roles". By default only Chairperson has it, and the owner always. "Manage permissions" includes it | What was asked. Everyone else loses the Roles tab they have today, but still sees each member's role names on Committee | As recommended |
+| 3 | Who may change a member's roles? | Those with `members.manage`, shown as "Manage members' roles". Only roles whose permissions they hold themselves, for adding and for removing. Never their own | Giving out roles is a different job from deciding what a role allows. **Secretaries hold this already, so they gain it:** they could give or remove Secretary and Member, nothing higher | As recommended |
+| 4 | Must a member have at least one role? | Yes | "No role" would mean the same as the Member role, and be one more case to handle everywhere | As recommended |
+| 5 | Can an invite carry several roles? | No, one. Add more after they join | Keeps inviting short. It can be added later without undoing anything | As recommended |
+| 6 | Does this include creating, renaming and deleting roles? | Yes, as the last slice, moved here from phase 7 | A Roles page where no role can be added feels unfinished, and several roles per person makes small roles useful, such as "Cashier" | As recommended |
+| 7 | Split permissions further, such as one just for voiding payments or importing? | Not now | Voiding was decided on 2026-12-27. With this page, a new permission later is one line and one check | As recommended |
 
 ## Proposed change
 
@@ -163,7 +163,7 @@ All of them wait for ticket 006.
 
 - **Result:** a committee can shape its own roles.
 - **Touches:** `app/actions/roles.ts`, the Roles pages.
-- **Checks:** 12 and 13. Only if decision 6 is yes.
+- **Checks:** 12 and 13.
 - **Status:** planned
 
 14 and 15 are checked in every slice.
