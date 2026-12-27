@@ -144,11 +144,11 @@ Permissions:
 - [x] Someone who left and rejoins has no extra permissions
 
 Own side:
-- [ ] A collector cannot see, search, count, open, edit or delete another member's contributor
-- [ ] A collector's dashboard shows only their own figures
-- [ ] A collector cannot record or void a payment
+- [x] A collector cannot see, search, count, open, edit or delete another member's contributor
+- [x] A collector's dashboard shows only their own figures
+- [x] A collector cannot record or void a payment
 - [ ] The By member totals equal the dashboard totals, including "Not assigned"
-- [ ] Existing events get the new defaults, and a role someone changed is left alone
+- [x] Existing events get the new defaults, and a role someone changed is left alone
 
 Links:
 - [ ] Someone without an account can pledge on a phone, and it reaches the right member
@@ -183,7 +183,7 @@ Import:
 - **Result:** collectors see and manage only their own contributors.
 - **Touches:** `Contributor.collectorId`, the new permission, the default roles and their migration, every contributor and payment query, dashboard.
 - **Checks:** every "own side" check except By member.
-- **Status:** planned
+- **Status:** done (2026-12-27)
 
 ### Slice 4: The bigger picture
 
@@ -223,3 +223,11 @@ Slice 2:
 - The Roles tab lists what each role allows, for everyone in the event.
 - Permissions not offered on screen, like `budget.manage`, are kept when a role is saved. Saving also puts the list in the order of `PERMISSIONS`, so slice 3's migration must compare permissions without looking at their order.
 - Member counts on the Roles tab now leave out people who left.
+
+Slice 3:
+- Whoever adds a contributor becomes their collector, if they collect. Someone who only handles money adds them as "Not assigned". Contributors from before this slice are not assigned either, until slice 4 can move them.
+- Seeing everyone and changing everyone are separate: a collector who is also allowed to see everyone still changes only their own people.
+- The queries take the scope as a required argument, so leaving it out does not compile.
+- When a phone is taken by someone the collector can't see, they are told it is already in the event, not by whom. One person per event makes this unavoidable.
+- The permission windows ran off short phone screens with five choices, so they scroll now.
+- "See contributions" is now called "See everyone's contributions".
