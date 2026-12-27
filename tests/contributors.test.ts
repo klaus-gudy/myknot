@@ -131,8 +131,20 @@ describe("editing and deleting a contributor", () => {
     const values = { name: "Asha J.", phone: "0713 000 111", pledge: "80,000" };
     expect(await edit(event, asha.id, values)).toEqual({ status: "saved" });
     expect(await listContributors(event.id)).toEqual({
-      contributors: [{ id: asha.id, name: "Asha J.", phone: "+255713000111", pledgeAmount: 80_000 }],
+      contributors: [
+        {
+          id: asha.id,
+          name: "Asha J.",
+          phone: "+255713000111",
+          pledgeAmount: 80_000,
+          paid: 0,
+          owed: 80_000,
+          extra: 0,
+        },
+      ],
       totalPledged: 80_000,
+      totalReceived: 0,
+      totalOwed: 80_000,
     });
   });
 
