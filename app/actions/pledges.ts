@@ -1,16 +1,10 @@
 "use server";
 
-import {
-  requireContributorEditor,
-  requireId,
-  requirePermission,
-  revalidateContributorPages,
-} from "@/lib/action-context";
-import { contributorsIn } from "@/lib/contributor-access";
+import { requirePermission, revalidateContributorPages } from "@/lib/action-context";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { AMOUNT_ERROR, parseAmount } from "@/lib/money";
 import { PHONE_ERROR, normalizePhone } from "@/lib/phone";
-import { MAX_PER_HOUR, MAX_WAITING, findWorkingLink, generateLinkCode, pledgesIn } from "@/lib/pledges";
+import { MAX_PER_HOUR, findWorkingLink, generateLinkCode } from "@/lib/pledges";
 import { prisma } from "@/lib/prisma";
 
 const requireCollector = (slug: string) => requirePermission(slug, "contributions.collect", "collect contributions");
@@ -34,7 +28,7 @@ export async function createPledgeLink(slug: string) {
   revalidateContributorPages(slug);
 }
 
-/** Turns off the signed-in member's own link. Pledges already waiting stay. */
+/** Turns off the signed-in member's own link. Pledges already sent stay. */
 export async function turnOffPledgeLink(slug: string) {
   const { session, event } = await requireCollector(slug);
   await prisma.pledgeLink.updateMany({
@@ -72,9 +66,10 @@ function readPledgeForm(formData: FormData) {
 }
 
 /**
- * Anyone can call this, without an account. It only ever adds a waiting pledge,
- * and answers the same whether or not the phone is known, so it can't be used
- * to find out who is contributing. Never look up contributors here.
+ * Anyone can call this, without an account. The person becomes a contributor of
+ * the link's member at once. If their phone is already in the event, only their
+ * pledge changes. The answer is the same either way, so it can't be used to find
+ * out who is contributing: never let it depend on what was found.
  */
 export async function submitPledge(
   code: string,
@@ -91,105 +86,41 @@ export async function submitPledge(
   if (formData.get("extra")) return { status: "sent" };
   if (!data) return { status: "error", fieldErrors, values };
 
-  return prisma.$transaction(async (tx): Promise<PledgeFormState> => {
-    // One pledge at a time per link, so a flood can't slip past the limits, and
+  const { eventId, eventSlug, userId } = link;
+  const person = { eventId, phone: data.phone };
+  const result = await prisma.$transaction(async (tx) => {
+    // One pledge at a time per link, so a flood can't slip past the limit, and
     // none can arrive after the link was turned off.
     const working = await tx.$queryRaw<unknown[]>`
       SELECT 1 FROM "PledgeLink" WHERE "id" = ${link.id} AND "offAt" IS NULL FOR UPDATE`;
-    if (working.length === 0) return linkOff;
+    if (working.length === 0) return { refused: linkOff };
 
     const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
-    const waiting = await tx.pledgeRequest.count({ where: { linkId: link.id, status: "WAITING" } });
-    const recent = await tx.pledgeRequest.count({ where: { linkId: link.id, createdAt: { gt: hourAgo } } });
-    if (waiting >= MAX_WAITING || recent >= MAX_PER_HOUR) {
-      return failed("This link is getting a lot of pledges right now. Please try again later.");
+    if ((await tx.pledgeRequest.count({ where: { linkId: link.id, createdAt: { gt: hourAgo } } })) >= MAX_PER_HOUR) {
+      return { refused: failed("This link is getting a lot of pledges right now. Please try again later.") };
     }
 
-    // The same form sent twice, by a double tap or a lost connection.
-    const same = { ...data, eventId: link.eventId, linkId: link.id };
-    if ((await tx.pledgeRequest.count({ where: { ...same, status: "WAITING" } })) === 0) {
-      await tx.pledgeRequest.create({ data: same });
-    }
-    return { status: "sent" };
-  });
-}
-
-/** Stops a transaction, undoing it, with something to tell the member. */
-class Refused extends Error {}
-const ALREADY_HANDLED = "This pledge was already accepted or declined.";
-
-/**
- * Turns a waiting pledge into a contributor of the member whose link it came
- * through, or returns why not. If the phone is already on the list, changes that
- * person's pledge instead; they stay with the member they have.
- *
- * `seen` is the pledge they had on screen, or null if they were not on the list.
- * If that changed since, nothing is saved, so nobody replaces an amount they
- * haven't seen.
- */
-export async function acceptPledge(
-  slug: string,
-  requestId: string,
-  seen: number | null,
-): Promise<{ error: string } | undefined> {
-  const { session, event, scope } = await requireContributorEditor(slug);
-  const id = requireId(requestId, "pledge");
-  if (seen !== null && !Number.isInteger(seen)) throw new Error("Invalid pledge amount");
-
-  let refused: string | undefined;
-  try {
-    await prisma.$transaction(async (tx) => {
-      const waiting = { ...pledgesIn(event.id, scope), id, status: "WAITING" as const };
-      const request = await tx.pledgeRequest.findFirst({
-        where: waiting,
-        select: { name: true, phone: true, amount: true, link: { select: { userId: true } } },
-      });
-      // Claim it first, so two clicks can't both accept it.
-      const claimed = await tx.pledgeRequest.updateMany({
-        where: waiting,
-        data: { status: "ACCEPTED", decidedAt: new Date(), decidedById: session.userId },
-      });
-      if (!request || claimed.count === 0) throw new Refused(ALREADY_HANDLED);
-
-      const { name, phone, amount, link } = request;
-      if (seen === null) {
-        await tx.contributor.create({
-          data: {
-            eventId: event.id,
-            name,
-            phone,
-            pledgeAmount: amount,
-            createdById: session.userId,
-            collectorId: link.userId,
-          },
-        });
-        return;
-      }
-      const updated = await tx.contributor.updateMany({
-        where: { ...contributorsIn(event.id, scope), phone, pledgeAmount: seen },
-        data: { pledgeAmount: amount },
-      });
-      if (updated.count === 0) throw new Refused("Their pledge on the list just changed. Check the amounts and try again.");
+    // The database allows a phone once per event, so two links can't both add it.
+    const added = await tx.contributor.createMany({
+      data: [{ ...person, name: data.name, pledgeAmount: data.amount, collectorId: userId }],
+      skipDuplicates: true,
     });
-  } catch (error) {
-    if (error instanceof Refused) refused = error.message;
-    // The database decides, so a person can't be added twice at the same moment.
-    else if (isDuplicate(error)) refused = "This number is already in the event, so it can't be added again.";
-    else throw error;
-  }
-
-  // Also when refused: what was on screen is out of date.
-  revalidateContributorPages(slug);
-  return refused ? { error: refused } : undefined;
-}
-
-/** Declines a waiting pledge. The person who sent it isn't told. */
-export async function declinePledge(slug: string, requestId: string): Promise<{ error: string } | undefined> {
-  const { session, event, scope } = await requireContributorEditor(slug);
-  const declined = await prisma.pledgeRequest.updateMany({
-    where: { ...pledgesIn(event.id, scope), id: requireId(requestId, "pledge"), status: "WAITING" },
-    data: { status: "DECLINED", decidedAt: new Date(), decidedById: session.userId },
+    if (added.count === 0) {
+      await tx.contributor.updateMany({ where: person, data: { pledgeAmount: data.amount } });
+    }
+    const { id, pledgeRequests } = await tx.contributor.findUniqueOrThrow({
+      where: { eventId_phone: person },
+      select: { id: true, pledgeRequests: { orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1 } },
+    });
+    // The same form sent twice, by a double tap or a lost connection, is one pledge.
+    const last = pledgeRequests[0];
+    if (last?.linkId !== link.id || last.amount !== data.amount || last.name !== data.name) {
+      await tx.pledgeRequest.create({ data: { ...data, eventId, linkId: link.id, contributorId: id } });
+    }
+    return { contributorId: id };
   });
-  revalidateContributorPages(slug);
-  return declined.count === 0 ? { error: ALREADY_HANDLED } : undefined;
+  if ("refused" in result) return result.refused;
+
+  revalidateContributorPages(eventSlug, result.contributorId);
+  return { status: "sent" };
 }
