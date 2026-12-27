@@ -1,5 +1,5 @@
-import Link from "next/link"
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { EventLink } from "@/components/event/page-area"
 
 type Props = { label: string; value: string; note?: string; link?: { href: string; label: string } }
 
@@ -11,13 +11,13 @@ export function Figure({ label, value, note, link }: Props) {
         <CardDescription>{label}</CardDescription>
         <CardTitle className="text-2xl tabular-nums">
           {link ? (
-            <Link
+            <EventLink
               href={link.href}
               aria-label={`${value}. ${link.label}`}
               className="underline-offset-4 outline-none after:absolute after:inset-0 after:rounded-xl hover:underline focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
             >
               {value}
-            </Link>
+            </EventLink>
           ) : (
             value
           )}
