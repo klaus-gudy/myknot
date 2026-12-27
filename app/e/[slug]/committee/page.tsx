@@ -1,6 +1,8 @@
+import { cn } from "cn";
 import { Suspense } from "react";
 import { PermissionsDialog } from "@/components/committee/permissions-dialog";
 import { InviteDialog } from "@/components/committee/invite-dialog";
+import { RolePermissionsDialog } from "@/components/committee/role-permissions-dialog";
 import { RevokeInviteButton } from "@/components/committee/revoke-invite-button";
 import { PageHeading, TablePageSkeleton } from "@/components/event/page-heading";
 import { Badge } from "@/components/ui/badge";
@@ -24,7 +26,7 @@ import { formatTime } from "@/lib/dates";
 import { getEventContext } from "@/lib/event-context";
 import { listPendingInvitations } from "@/lib/invitations";
 import { formatPhone } from "@/lib/phone";
-import { PERMISSIONS, can, canAssignRole, combinePermissions, compareRoles, extraPermissionLabels } from "@/lib/permissions";
+import { PERMISSIONS, can, canAssignRole, combinePermissions, compareRoles, extraPermissionLabels, permissionLabels } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 
 export default function CommitteePage({
@@ -43,9 +45,10 @@ async function Committee({
   params: PageProps<"/e/[slug]/committee">["params"];
 }) {
   const { slug } = await params;
-  const { session, event, me } = await getEventContext(slug);
+  const { session, event, membership, me } = await getEventContext(slug);
   const canInvite = can(me, "members.invite");
   const canManagePermissions = can(me, "roles.manage");
+  const mine = PERMISSIONS.filter((p) => can(me, p));
 
   const [members, roles] = await Promise.all([
     prisma.membership.findMany({
@@ -58,7 +61,7 @@ async function Committee({
     }),
     prisma.role.findMany({
       where: { eventId: event.id },
-      include: { _count: { select: { memberships: true } } },
+      include: { _count: { select: { memberships: { where: { status: "ACTIVE" } } } } },
     }),
   ]);
   roles.sort(compareRoles);
@@ -150,7 +153,7 @@ async function Committee({
                               member={{ id: m.id, name: m.user.name ?? formatPhone(m.user.phone), roleName: m.role.name }}
                               fromRole={combinePermissions(m.role.permissions)}
                               extra={m.extraPermissions}
-                              mine={PERMISSIONS.filter((p) => can(me, p))}
+                              mine={mine}
                             />
                           )}
                         </TableCell>
@@ -228,7 +231,9 @@ async function Committee({
                 <TableHeader>
                   <TableRow>
                     <TableHead>Role</TableHead>
+                    <TableHead className="hidden lg:table-cell">Permissions</TableHead>
                     <TableHead className="text-right">Members</TableHead>
+                    {canManagePermissions && <TableHead className="w-0"><span className="sr-only">Change</span></TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -239,10 +244,25 @@ async function Committee({
                           {role.name}
                           {role.isDefault && <Badge variant="outline">Default</Badge>}
                         </span>
+                        <PermissionList permissions={role.permissions} className="font-normal lg:hidden" />
+                      </TableCell>
+                      <TableCell className="hidden whitespace-normal lg:table-cell">
+                        <PermissionList permissions={role.permissions} />
                       </TableCell>
                       <TableCell className="text-right text-muted-foreground tabular-nums">
                         {role._count.memberships}
                       </TableCell>
+                      {canManagePermissions && (
+                        <TableCell className="text-right">
+                          <RolePermissionsDialog
+                            slug={event.slug}
+                            role={{ id: role.id, name: role.name, memberCount: role._count.memberships }}
+                            current={combinePermissions(role.permissions)}
+                            mine={mine}
+                            isOwnRole={!me.isOwner && role.id === membership.roleId}
+                          />
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))}
                 </TableBody>
@@ -252,5 +272,18 @@ async function Committee({
         </TabsContent>
       </Tabs>
     </>
+  );
+}
+
+/** What a role allows. Everyone in the event may see this, as they can see roles. */
+function PermissionList({ permissions, className }: { permissions: string[]; className?: string }) {
+  const labels = permissionLabels(permissions);
+  return (
+    <span className={cn("block text-muted-foreground", className)}>
+      {labels.length === 0 && "See the event only"}
+      {labels.map((label) => (
+        <span key={label} className="block">{label}</span>
+      ))}
+    </span>
   );
 }
