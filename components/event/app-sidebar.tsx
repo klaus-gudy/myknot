@@ -89,7 +89,7 @@ export function AppSidebarSkeleton() {
           <SidebarGroupLabel>Event</SidebarGroupLabel>
           <SidebarMenu>
             {/* The role isn't known yet, so show only what every member can see. */}
-            {EVENT_NAV.filter((item) => !item.permission).map((item) => (
+            {EVENT_NAV.filter((item) => !item.anyOf).map((item) => (
               <SidebarMenuItem key={item.title}>
                 <SidebarMenuButton disabled>
                   <item.icon />
