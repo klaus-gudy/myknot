@@ -4,6 +4,16 @@ Newest first. Add an entry when a choice would be expensive to reverse, or when 
 
 Entries dated before 2026-12-26 were reconstructed from code comments and commits.
 
+## 2026-12-27: How payments work
+
+From ticket [003](tickets/003-payments.md):
+
+- A payment is never edited or deleted. A wrong one is voided with a reason, stays visible, and counts for nothing. The money record has to be trusted.
+- Anyone with `contributions.record` can record and void. There is no separate permission for voiding.
+- Someone can pay more than they pledged, or without a pledge. The extra is shown, and never reduces what others still owe.
+- A contributor with any payment, even a voided one, cannot be deleted.
+- Balances are calculated from payments, never stored.
+
 ## 2026-12-26: Secretaries cannot invite Committee members
 
 The Committee role can see contributions and the Secretary role cannot, so the rule that nobody grants more access than they hold applies. The owner or Chairperson invites Committee members. From ticket [002](tickets/002-safety-net.md).
