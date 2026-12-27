@@ -17,7 +17,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatDay, formatTime } from "@/lib/dates";
-import { requireEventPermission } from "@/lib/event-context";
+import { requireContributorView } from "@/lib/event-context";
 import { formatAmount } from "@/lib/money";
 import { PAYMENT_METHOD_LABELS } from "@/lib/payment-methods";
 import { getContributorWithPayments } from "@/lib/payments";
@@ -37,8 +37,8 @@ export default function ContributorPage({ params }: Props) {
 
 async function ContributorDetails({ params }: { params: Props["params"] }) {
   const { slug, contributorId } = await params;
-  const { event, me } = await requireEventPermission(slug, "contributions.view");
-  const found = await getContributorWithPayments(event.id, contributorId);
+  const { event, me, scope } = await requireContributorView(slug);
+  const found = await getContributorWithPayments(event.id, scope, contributorId);
   if (!found) notFound();
   const { contributor, payments, paid, owed, extra } = found;
   const canRecord = can(me, "contributions.record");
@@ -52,7 +52,7 @@ async function ContributorDetails({ params }: { params: Props["params"] }) {
           className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-4" />
-          All contributors
+          {scope === "everyone" ? "All contributors" : "Your people"}
         </Link>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0 wrap-anywhere">
