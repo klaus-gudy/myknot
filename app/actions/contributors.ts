@@ -1,6 +1,7 @@
 "use server";
 
-import { requireContributorEditor, requireId, revalidateContributorPages } from "@/lib/action-context";
+import { requireContributorEditor, requireId, requireRecorder, revalidateContributorPages } from "@/lib/action-context";
+import { listCollectors } from "@/lib/collectors";
 import { contributorsIn, visibleContributors } from "@/lib/contributor-access";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { MAX_AMOUNT, formatAmount, parseAmount } from "@/lib/money";
@@ -150,5 +151,29 @@ export async function deleteContributor(
     }
     throw error;
   }
+  revalidateContributorPages(slug, id);
+}
+
+/**
+ * Makes a contributor another member's person, or nobody's (null), or returns
+ * why not. Only for those who handle money: it decides who sees the person.
+ */
+export async function moveContributor(
+  slug: string,
+  contributorId: string,
+  collectorId: string | null,
+): Promise<{ error: string } | undefined> {
+  const { event } = await requireRecorder(slug);
+  const id = requireId(contributorId, "contributor");
+  const to = collectorId === null ? null : requireId(collectorId, "member");
+
+  if (to && !(await listCollectors(event.id)).some((member) => member.userId === to)) {
+    return { error: "This member can't collect contributions. Someone may have just changed that." };
+  }
+  const moved = await prisma.contributor.updateMany({
+    where: { ...contributorsIn(event.id, "everyone"), id },
+    data: { collectorId: to },
+  });
+  if (moved.count === 0) return { error: "This contributor is no longer on the list. Someone may have deleted them." };
   revalidateContributorPages(slug, id);
 }
