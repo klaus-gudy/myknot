@@ -1,22 +1,23 @@
+import { visibleContributors, type ContributorScope } from "@/lib/contributor-access";
 import { listContributors } from "@/lib/contributors";
-import { can } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 
 /**
- * The figures on an event's dashboard. `contributions` is null, and never
- * queried, for members who may not see contributions.
+ * The figures on an event's dashboard. `contributions` covers only the people
+ * this member may see. It is null, and never queried, if that is nobody.
  */
-export async function getDashboardFigures(eventId: string, member: Parameters<typeof can>[0]) {
+export async function getDashboardFigures(eventId: string, member: Parameters<typeof visibleContributors>[0]) {
+  const scope = visibleContributors(member);
   const [memberCount, roleCount, contributions] = await Promise.all([
     prisma.membership.count({ where: { eventId, status: "ACTIVE" } }),
     prisma.role.count({ where: { eventId } }),
-    can(member, "contributions.view") ? contributionFigures(eventId) : null,
+    scope && contributionFigures(eventId, scope),
   ]);
   return { memberCount, roleCount, contributions };
 }
 
-async function contributionFigures(eventId: string) {
+async function contributionFigures(eventId: string, scope: ContributorScope) {
   // The same totals as the contributors page, so the two can't disagree.
-  const { contributors, totalPledged, totalReceived, totalOwed } = await listContributors(eventId);
-  return { count: contributors.length, totalPledged, totalReceived, totalOwed };
+  const { contributors, totalPledged, totalReceived, totalOwed } = await listContributors(eventId, scope);
+  return { onlyOwn: scope !== "everyone", count: contributors.length, totalPledged, totalReceived, totalOwed };
 }
