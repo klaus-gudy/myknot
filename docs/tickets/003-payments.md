@@ -94,9 +94,9 @@ Collecting money, matching M-Pesa messages, receipts, reminders, refunds, import
 - [x] 7. Nobody can see, record or void a payment through another event
 - [x] 8. A Treasurer voids a payment with a reason. It stays visible, crossed out, with who and why, and the balance goes back up
 - [x] 9. A payment cannot be voided twice or without a reason
-- [ ] 10. Paying more than pledged shows the extra, and does not lower what others still owe in the event total
-- [ ] 11. The list and dashboard show the right received and still expected amounts, leaving out voided payments
-- [ ] 12. Every new or changed screen fits at phone width (375px)
+- [x] 10. Paying more than pledged shows the extra, and does not lower what others still owe in the event total
+- [x] 11. The list and dashboard show the right received and still expected amounts, leaving out voided payments
+- [x] 12. Every new or changed screen fits at phone width (375px)
 
 ## Slices
 
@@ -119,7 +119,7 @@ Collecting money, matching M-Pesa messages, receipts, reminders, refunds, import
 - **Result:** the list and dashboard show what was received and what is still expected.
 - **Touches:** `lib/contributors.ts`, `lib/dashboard.ts`, the contributors page, the dashboard
 - **Checks:** 10, 11, 12, and 6 again for the new figures
-- **Status:** planned
+- **Status:** done (2026-12-27)
 
 ## Build notes
 
@@ -142,3 +142,10 @@ Slice 2:
 - If someone else voided the payment first, the dialog stays open and says so, while the list behind it refreshes.
 - If a form is sent again after its payment was voided, it no longer reports "saved", because nothing counts.
 - The day a payment was voided is stored but not shown.
+
+Slice 3:
+
+- The contributors page and the dashboard take their totals from the same function, `listContributors`, so they can't disagree. It loads every contributor and payment in the event, which is fine for hundreds of people.
+- Check 6 was checked again: Secretaries and Members get none of the new figures, in the page or its source.
+- Recording or voiding a payment now refreshes the list and the dashboard as well as the contributor's page.
+- The dashboard keeps members and roles in one row and the money figures in another.
