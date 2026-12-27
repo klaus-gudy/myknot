@@ -138,9 +138,9 @@ One function works out a member's permissions (role plus extras) and replaces th
 
 Permissions:
 - [x] An extra permission works on every screen and action, and the member's role name does not change
-- [ ] Changing a role changes everyone with that role, and nobody else
+- [x] Changing a role changes everyone with that role, and nobody else
 - [x] A non-owner cannot give a permission they lack, or change their own extras
-- [ ] A Secretary cannot open role editing or call its actions
+- [x] A Secretary cannot open role editing or call its actions
 - [x] Someone who left and rejoins has no extra permissions
 
 Own side:
@@ -176,7 +176,7 @@ Import:
 - **Result:** editing a role changes everyone who has it.
 - **Touches:** a role action, Roles tab.
 - **Checks:** role change, limits, Secretary refused.
-- **Status:** planned
+- **Status:** done (2026-12-27)
 
 ### Slice 3: My people
 
@@ -214,5 +214,12 @@ Slice 1:
 - A permission someone lacks can be neither given nor taken away. The plan only said "given".
 - "Handle contributions and money" brings "See contributions" with it wherever permissions are read, not only on the screen. So a role or person can never end up able to record but not see.
 - A personal permission that the role also covers is kept, and hidden behind the role. It shows again if the role loses it.
-- Each permission offered is listed in `PERMISSION_CHOICES` in `lib/permissions.ts`. Slice 2 should reuse it for roles and rename "Give extra permissions", which will then also change roles.
+- Each permission offered is listed in `PERMISSION_CHOICES` in `lib/permissions.ts`.
 - Everyone in the event can see who has extra permissions, as they can already see roles.
+
+Slice 2:
+- The owner asked to call these permissions, not powers. Renamed in screens, code and docs, including slice 1.
+- Roles and members share one checklist, `components/committee/permissions-checklist.tsx`.
+- The Roles tab lists what each role allows, for everyone in the event.
+- Permissions not offered on screen, like `budget.manage`, are kept when a role is saved. Saving also puts the list in the order of `PERMISSIONS`, so slice 3's migration must compare permissions without looking at their order.
+- Member counts on the Roles tab now leave out people who left.
