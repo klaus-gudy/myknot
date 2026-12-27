@@ -2,60 +2,18 @@
 
 import { requireId, requireRecorder, revalidateContributorPages } from "@/lib/action-context";
 import { pageOfContributors } from "@/lib/contributors";
-import { formatDay, parseDay, todayInTanzania } from "@/lib/dates";
+import { formatTime } from "@/lib/dates";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { cleanSearch } from "@/lib/list-params";
 import { AMOUNT_ERROR, formatAmount, parseAmount } from "@/lib/money";
 import { pledgeStanding } from "@/lib/payment-list";
-import { isPaymentMethod } from "@/lib/payment-methods";
 import { formatPhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 
-type PaymentValues = { amount: string; receivedOn: string; method: string; reference: string };
 export type PaymentFormState =
-  | {
-      status: "error";
-      fieldErrors: Partial<PaymentValues>;
-      formError?: string;
-      values: PaymentValues;
-    }
+  | { status: "error"; amount: string; amountError?: string; formError?: string }
   | { status: "saved" }
   | undefined;
-
-const MAX_REFERENCE = 60;
-// Catches a half-typed year such as 0026.
-const EARLIEST_DAY = "2000-01-01";
-
-/** Validates the payment form. Only the reference may be left empty. */
-function readPaymentForm(formData: FormData) {
-  const text = (name: string) => String(formData.get(name) ?? "").trim();
-  const values: PaymentValues = {
-    amount: text("amount"),
-    receivedOn: text("receivedOn"),
-    method: text("method"),
-    reference: text("reference"),
-  };
-  const fieldErrors: Partial<PaymentValues> = {};
-
-  const amount = parseAmount(values.amount);
-  if (!amount) fieldErrors.amount = AMOUNT_ERROR;
-  const receivedOn = parseDay(values.receivedOn);
-  if (!receivedOn || values.receivedOn < EARLIEST_DAY) {
-    fieldErrors.receivedOn = "Enter the day the money arrived.";
-  } else if (values.receivedOn > todayInTanzania()) {
-    fieldErrors.receivedOn = "This day is in the future.";
-  }
-  const method = isPaymentMethod(values.method) ? values.method : null;
-  if (!method) fieldErrors.method = "Choose how the money arrived.";
-  if (values.reference.length > MAX_REFERENCE) {
-    fieldErrors.reference = `Use at most ${MAX_REFERENCE} characters.`;
-  }
-
-  if (Object.keys(fieldErrors).length > 0 || !amount || !receivedOn || !method) {
-    return { values, fieldErrors, data: null };
-  }
-  return { values, fieldErrors, data: { amount, receivedOn, method, reference: values.reference || null } };
-}
 
 /** Someone a payment can be recorded for. `standing` is where their pledge stands, in words. */
 export type Payer = { id: string; name: string; phone: string | null; standing: string; owed: number };
@@ -85,7 +43,7 @@ export async function searchPayers(slug: string, search: string): Promise<FoundP
 const CONTRIBUTOR_GONE = "This contributor is no longer on the list. Someone may have deleted them.";
 
 /**
- * Records money received. `submissionId` is made when the form opens: sending
+ * Records money received: only the amount is asked, and the time is now. `submissionId` is made when the form opens: sending
  * the same form again, after a double tap or a lost connection, saves nothing new.
  */
 export async function recordPayment(
@@ -99,9 +57,10 @@ export async function recordPayment(
   const contributor = { id: requireId(contributorId, "contributor"), eventId: event.id };
   const submission = { eventId: event.id, submissionId: requireId(submissionId, "submission") };
 
-  const { values, fieldErrors, data } = readPaymentForm(formData);
-  if (!data) return { status: "error", fieldErrors, values };
-  const failed = (formError: string): PaymentFormState => ({ status: "error", fieldErrors: {}, formError, values });
+  const typed = String(formData.get("amount") ?? "").trim();
+  const amount = parseAmount(typed);
+  if (!amount) return { status: "error", amount: typed, amountError: AMOUNT_ERROR };
+  const failed = (formError: string): PaymentFormState => ({ status: "error", amount: typed, formError });
 
   if (!(await prisma.contributor.findFirst({ where: contributor, select: { id: true } }))) {
     return failed(CONTRIBUTOR_GONE);
@@ -109,7 +68,7 @@ export async function recordPayment(
 
   try {
     await prisma.payment.create({
-      data: { ...data, ...submission, contributorId: contributor.id, recordedById: session.userId },
+      data: { ...submission, amount, contributorId: contributor.id, recordedById: session.userId },
     });
   } catch (error) {
     if (!(error instanceof Prisma.PrismaClientKnownRequestError)) throw error;
@@ -119,16 +78,9 @@ export async function recordPayment(
 
     // This form was saved before. If it was changed since, saying "saved" would be wrong.
     const saved = await prisma.payment.findUniqueOrThrow({ where: { eventId_submissionId: submission } });
-    const same =
-      !saved.voidedAt &&
-      saved.contributorId === contributor.id &&
-      saved.amount === data.amount &&
-      saved.receivedOn.getTime() === data.receivedOn.getTime() &&
-      saved.method === data.method &&
-      saved.reference === data.reference;
-    if (!same) {
+    if (saved.voidedAt || saved.contributorId !== contributor.id || saved.amount !== amount) {
       return failed(
-        `This form already recorded ${formatAmount(saved.amount)} for ${formatDay(saved.receivedOn)}. Close it and check the payments before recording another.`,
+        `This form already recorded ${formatAmount(saved.amount)} on ${formatTime(saved.createdAt)}. Close it and check the payments before recording another.`,
       );
     }
   }
