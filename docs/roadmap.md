@@ -1,6 +1,6 @@
 # Roadmap
 
-**Now:** Phases 0 to 4b are done. Ticket [006](tickets/006-simpler-collecting.md) for phase 4c is being built. Budget comes after it.
+**Now:** Phases 0 to 4b are done. Ticket [006](tickets/006-simpler-collecting.md) for phase 4c is being built. Ticket [007](tickets/007-roles-and-permissions.md) for phase 4d is a draft, waiting for the owner's approval. Budget comes after them.
 
 Status words: `planned`, `in progress`, `done`. A phase is done only when every line under "Done when" has been checked in the running app or by a test. The order after phase 2 is a proposal.
 
@@ -51,6 +51,12 @@ Ticket: [005-payments-page](tickets/005-payments-page.md). Its acceptance checks
 Outcome: a pledge counts at once, a payment is one number, and each screen shows only what belongs there, quickly.
 
 Ticket: [006-simpler-collecting](tickets/006-simpler-collecting.md). Its acceptance checks are the finish line. Comes from the owner trying the app with a lot of data.
+
+## Phase 4d: Roles and permissions (planned)
+
+Outcome: roles have their own page where permissions are added and removed, and a member can have several roles.
+
+Ticket: [007-roles-and-permissions](tickets/007-roles-and-permissions.md). Its acceptance checks are the finish line. Built after 4c, because both change the Committee page.
 
 ## Phase 5: Budget (planned)
 
