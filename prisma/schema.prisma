@@ -167,25 +167,16 @@ model Contributor {
   @@index([eventId, collectorId])
 }
 
-enum PaymentMethod {
-  CASH
-  MOBILE_MONEY
-  BANK
-}
-
 // Money received from a contributor. Never edited or deleted: a wrong payment
 // is voided, stays visible, and counts for nothing.
 model Payment {
-  id            String        @id @default(cuid())
+  id            String    @id @default(cuid())
   eventId       String
   contributorId String
   amount        Int // whole Tanzanian shillings; the database refuses less than 1
-  receivedOn    DateTime      @db.Date // the day in Tanzania, without a time
-  method        PaymentMethod
-  reference     String? // e.g. the M-Pesa code
   submissionId  String // made when the form opens, so one form saves once
   recordedById  String?
-  createdAt     DateTime      @default(now())
+  createdAt     DateTime  @default(now())
   voidedAt      DateTime?
   voidedById    String?
   voidReason    String?
@@ -197,6 +188,7 @@ model Payment {
   voidedBy    User?       @relation("PaymentVoidedBy", fields: [voidedById], references: [id], onDelete: SetNull)
 
   @@unique([eventId, submissionId])
+  @@index([eventId, createdAt])
   @@index([contributorId])
 }
 
