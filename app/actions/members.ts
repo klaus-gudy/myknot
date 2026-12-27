@@ -1,8 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireId, requirePermission } from "@/lib/action-context";
-import { PERMISSION_CHOICES, can, combinePermissions, type Permission } from "@/lib/permissions";
+import { requireChoices, requireId, requirePermission } from "@/lib/action-context";
+import { canChange, combinePermissions } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -17,9 +17,7 @@ export async function setExtraPermissions(
 ): Promise<{ error: string } | undefined> {
   const { session, event, me } = await requirePermission(slug, "roles.manage", "give extra permissions");
   const id = requireId(membershipId, "member");
-  if (!Array.isArray(chosen) || !chosen.every((p) => PERMISSION_CHOICES.some((choice) => choice.permission === p))) {
-    throw new Error("Invalid permissions");
-  }
+  const choices = requireChoices(chosen);
 
   const member = await prisma.membership.findFirst({
     where: { id, eventId: event.id, status: "ACTIVE" },
@@ -35,10 +33,9 @@ export async function setExtraPermissions(
   // before the role had it is kept.
   const after = [
     ...before.filter((p) => fromRole.includes(p)),
-    ...combinePermissions(chosen).filter((p) => !fromRole.includes(p)),
+    ...combinePermissions(choices).filter((p) => !fromRole.includes(p)),
   ];
-  const changed = [...before.filter((p) => !after.includes(p)), ...after.filter((p) => !before.includes(p))];
-  if (!changed.every((p) => can(me, p as Permission))) {
+  if (!canChange(me, before, after)) {
     return { error: "You can only change permissions that you have yourself." };
   }
 
