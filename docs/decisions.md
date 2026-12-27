@@ -4,6 +4,16 @@ Newest first. Add an entry when a choice would be expensive to reverse, or when 
 
 Entries dated before 2026-12-26 were reconstructed from code comments and commits.
 
+## 2026-12-28: A member can have several roles, and permissions are never kept in the login
+
+From ticket [007](tickets/007-roles-and-permissions.md). Approved, not built yet:
+
+- Permissions are read from the database on every request, not put in an access token. A change works on the next click, and access that is taken away is gone at once instead of at the next login.
+- A member may do everything any of their roles allows, plus their extras. Everyone keeps at least one role. An invite carries one.
+- Seeing roles needs its own permission, `roles.view`. By default only the owner and Chairperson have it.
+- `members.manage` allows changing which roles a member has, but only roles whose permissions the giver holds, and never their own. Secretaries hold it, so they can give or remove Secretary and Member.
+- The list of permissions stays in the code, because a permission does nothing until code checks it. Which role holds which is set on screen.
+
 ## 2026-12-28: Pledges count at once, and a payment is only an amount
 
 From ticket [006](tickets/006-simpler-collecting.md), after the owner tried the app with 420 contributors:
