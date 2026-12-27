@@ -1,4 +1,4 @@
-# 004: Collecting pledges, and giving people extra powers
+# 004: Collecting pledges, and giving people extra permissions
 
 - **Status:** in progress (approved 2026-12-27)
 - **Phase:** 4
@@ -19,7 +19,7 @@ A committee raises money by each member asking their own people: family, colleag
 
 Checked in the code and the development database on 2026-12-27:
 
-- One role per member (`Membership.roleId`). Powers come only from `Role.permissions`, a list copied from `DEFAULT_ROLES` when the event is created (`lib/permissions.ts`).
+- One role per member (`Membership.roleId`). Permissions come only from `Role.permissions`, a list copied from `DEFAULT_ROLES` when the event is created (`lib/permissions.ts`).
 - Six places build "what may this person do" from the role by hand: `lib/action-context.ts`, `lib/event-context.ts`, `app/actions/invitations.ts`, and the event layout, dashboard and committee pages.
 - `contributions.view` and `contributions.record` mean **every** contributor in the event. There is no "only mine".
 - `Contributor.createdById` says who typed the row in, not whose person it is.
@@ -38,13 +38,13 @@ Assumed, not confirmed:
 
 ## The idea
 
-**A power is separate from a title.** What someone may do is their role's permissions plus any extra powers given to them personally:
+**A permission is separate from a title.** What someone may do is their role's permissions plus any extra permissions given to them personally:
 
 > Treasurer (role) + "Invite members" (extra, only for this person)
 
-Change the role, and everyone holding it changes. Give an extra power, and only that person changes; their title stays the same.
+Change the role, and everyone holding it changes. Give an extra permission, and only that person changes; their title stays the same.
 
-**Collecting is a power, not a role.** So it does not have to be the treasurer. There are three levels:
+**Collecting is a permission, not a role.** So it does not have to be the treasurer. There are three levels:
 
 | Level | Permission | Contributors they see | Can do |
 |---|---|---|---|
@@ -59,12 +59,12 @@ The owner and Chairperson have all three, so they hold the bigger picture. The t
 | # | Question | Recommendation | Why | Answer |
 |---|---|---|---|---|
 | 1 | Does the treasurer see everyone, or only their own people? | Everyone, but the page opens on "My people" | They record money from all sides. Opening on their own people avoids the confusion | As recommended |
-| 2 | Who gets a link by default? | Chairperson, Treasurer and Committee. Others get it as an extra power | These roles deal with contributions today. Secretary and Member stay out of money unless you say so | As recommended |
+| 2 | Who gets a link by default? | Chairperson, Treasurer and Committee. Others get it as an extra permission | These roles deal with contributions today. Secretary and Member stay out of money unless you say so | As recommended |
 | 3 | Should the Committee role stop seeing everyone's contributions? | Yes: only their own people. Applies to existing events too | Otherwise "only see your own side" is not true for the main people collecting. No current member has this role | As recommended |
-| 4 | Can a collector record money received? | No, only the treasurer level. The collector sees who has paid | One person answers for the cash. You can still give a collector the power, but then they see everyone | As recommended |
+| 4 | Can a collector record money received? | No, only the treasurer level. The collector sees who has paid | One person answers for the cash. You can still give a collector the permission, but then they see everyone | As recommended |
 | 5 | Does a pledge from the link count at once? | No: it waits until the collector accepts it | Anyone with the link can type any name and any amount. One tap keeps jokes and mistakes out of the totals | As recommended |
 | 6 | What if one person pledges through two members? | They stay with the first member, and the overseer can move them | Counting one person twice would make the totals wrong | As recommended |
-| 7 | Who can change roles and give extra powers? | The owner and anyone with `roles.manage` (the Chairperson). Nobody can give a power they lack, or change their own extras | Keeps the rule in `docs/decisions.md` that nobody grants more than they hold | As recommended |
+| 7 | Who can change roles and give extra permissions? | The owner and anyone with `roles.manage` (the Chairperson). Nobody can give a permission they lack, or change their own extras | Keeps the rule in `docs/decisions.md` that nobody grants more than they hold | As recommended |
 | 8 | Build this before Budget? | Yes | It decides how money comes in, and permissions get harder to change with every feature added | As recommended |
 
 ## Proposed change
@@ -80,7 +80,7 @@ Unlike an invite, the link's code is stored readable, so a member can copy it ag
 
 ### Permissions
 
-One function works out a member's powers (role plus extras) and replaces the six hand-built copies. A second one turns those powers into a filter: everyone, only mine, or nothing. Every contributor list, search, count, total, detail page and action uses that filter.
+One function works out a member's permissions (role plus extras) and replaces the six hand-built copies. A second one turns those permissions into a filter: everyone, only mine, or nothing. Every contributor list, search, count, total, detail page and action uses that filter.
 
 | Role | Today | After (new and existing events) |
 |---|---|---|
@@ -97,8 +97,8 @@ One function works out a member's powers (role plus extras) and replaces the six
 
 ### Screens
 
-- **Committee, Members tab:** "Extra powers" on each member, in plain words, showing which come from the role and which are personal. A badge marks members with extras.
-- **Committee, Roles tab:** edit what a role allows, with "This changes N members" before saving. Only powers that do something today are offered.
+- **Committee, Members tab:** "Permissions" on each member, in plain words, showing which come from the role and which are personal. A badge marks members with extras.
+- **Committee, Roles tab:** edit what a role allows, with "This changes N members" before saving. Only permissions that do something today are offered.
 - **Contributors:** collectors see only their people. Overseers get tabs: My people, Everyone, By member.
 - **By member:** a table with each member's people, pledged, received and still expected, plus a "Not assigned" row. Its totals equal the dashboard's.
 - **My link:** copy, send on WhatsApp, turn off, replace.
@@ -112,9 +112,9 @@ One function works out a member's powers (role plus extras) and replaces the six
 | Risk | Prevention |
 |---|---|
 | **A collector sees another member's people** through a list, search, count, total or typed address. The biggest risk, because every contributor query changes | One shared filter, and a test for each way in with two collectors side by side |
-| One of the six places is missed, so an extra power works on one screen and not another | One function, and no page or action reads `role.permissions` for access by itself |
-| Someone removed and invited back regains old extra powers | Joining again clears them, with a test |
-| Someone gives themselves more power | The server checks decision 7, for roles and extras |
+| One of the six places is missed, so an extra permission works on one screen and not another | One function, and no page or action reads `role.permissions` for access by itself |
+| Someone removed and invited back regains old extra permissions | Joining again clears them, with a test |
+| Someone gives themselves more access | The server checks decision 7, for roles and extras |
 | The Chairperson locks everyone out of role editing | You cannot remove `roles.manage` from your own role. The owner always passes |
 | Fake or joke pledges | They wait for acceptance. Each link has a limit on waiting pledges and on how many arrive per hour, plus a hidden field that catches simple bots |
 | The public page reveals who is contributing | It always gives the same thank you, even when the phone is already known |
@@ -128,7 +128,7 @@ One function works out a member's powers (role plus extras) and replaces the six
 
 - Paying online. The page collects promises, not money.
 - Tracking cash a collector holds before it reaches the treasurer.
-- Taking a power away from one person while their role still has it. Extras only add; move them to another role instead.
+- Taking a permission away from one person while their role still has it. Extras only add; move them to another role instead.
 - Creating, renaming or deleting roles (stays in phase 7).
 - Removing members (Unscheduled in the roadmap).
 - Messages or reminders to supporters, and checking their phone with a code.
@@ -136,12 +136,12 @@ One function works out a member's powers (role plus extras) and replaces the six
 
 ## Acceptance checks
 
-Powers:
-- [x] An extra power works on every screen and action, and the member's role name does not change
+Permissions:
+- [x] An extra permission works on every screen and action, and the member's role name does not change
 - [ ] Changing a role changes everyone with that role, and nobody else
-- [x] A non-owner cannot give a power they lack, or change their own extras
+- [x] A non-owner cannot give a permission they lack, or change their own extras
 - [ ] A Secretary cannot open role editing or call its actions
-- [x] Someone who left and rejoins has no extra powers
+- [x] Someone who left and rejoins has no extra permissions
 
 Own side:
 - [ ] A collector cannot see, search, count, open, edit or delete another member's contributor
@@ -164,9 +164,9 @@ Import:
 
 ## Slices
 
-### Slice 1: Extra powers for one person
+### Slice 1: Extra permissions for one person
 
-- **Result:** the owner gives one member a power, and their role stays the same.
+- **Result:** the owner gives one member a permission, and their role stays the same.
 - **Touches:** `Membership`, `lib/permissions.ts`, `lib/events.ts`, the six places above, rejoining, Members tab.
 - **Checks:** extras work everywhere, limits on giving, rejoining.
 - **Status:** done (2026-12-27)
@@ -211,8 +211,8 @@ Import:
 Filled in while building: surprises, and changes from the plan.
 
 Slice 1:
-- A power someone lacks can be neither given nor taken away. The plan only said "given".
+- A permission someone lacks can be neither given nor taken away. The plan only said "given".
 - "Handle contributions and money" brings "See contributions" with it wherever permissions are read, not only on the screen. So a role or person can never end up able to record but not see.
-- A personal power that the role also covers is kept, and hidden behind the role. It shows again if the role loses it.
-- Each power offered is listed in `POWERS` in `lib/permissions.ts`. Slice 2 should reuse it for roles and rename "Give extra powers", which will then also change roles.
-- Everyone in the event can see who has extra powers, as they can already see roles.
+- A personal permission that the role also covers is kept, and hidden behind the role. It shows again if the role loses it.
+- Each permission offered is listed in `PERMISSION_CHOICES` in `lib/permissions.ts`. Slice 2 should reuse it for roles and rename "Give extra permissions", which will then also change roles.
+- Everyone in the event can see who has extra permissions, as they can already see roles.
