@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CircleCheck, Circle } from "lucide-react";
 import { Suspense } from "react";
+import { CollectionsByMember } from "@/components/contributors/collections-by-member";
 import { Figure } from "@/components/contributors/figure";
 import { PageHeading, PageSkeleton } from "@/components/event/page-heading";
 import { buttonVariants } from "@/components/ui/button";
@@ -81,6 +82,19 @@ async function Dashboard({ params }: { params: PageProps<"/e/[slug]">["params"] 
             value={formatAmount(contributions.totalOwed)}
           />
         </div>
+      )}
+
+      {contributions?.byMember && (
+        <CollectionsByMember
+          path={`/e/${event.slug}/contributors`}
+          rows={contributions.byMember}
+          totals={{
+            people: contributions.count,
+            pledged: contributions.totalPledged,
+            received: contributions.totalReceived,
+            owed: contributions.totalOwed,
+          }}
+        />
       )}
 
       <Card>
