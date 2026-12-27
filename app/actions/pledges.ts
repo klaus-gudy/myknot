@@ -1,6 +1,7 @@
 "use server";
 
-import { requirePermission, revalidateContributorPages } from "@/lib/action-context";
+import { revalidatePath } from "next/cache";
+import { contributionsChanged, requirePermission } from "@/lib/action-context";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { AMOUNT_ERROR, parseAmount } from "@/lib/money";
 import { PHONE_ERROR, normalizePhone } from "@/lib/phone";
@@ -25,7 +26,7 @@ export async function createPledgeLink(slug: string) {
     // A second click made one at the same moment. The page shows that one.
     if (!isDuplicate(error)) throw error;
   }
-  revalidateContributorPages(slug);
+  revalidatePath(`/e/${slug}/contributors`);
 }
 
 /** Turns off the signed-in member's own link. Pledges already sent stay. */
@@ -35,7 +36,7 @@ export async function turnOffPledgeLink(slug: string) {
     where: { eventId: event.id, userId: session.userId, offAt: null },
     data: { offAt: new Date() },
   });
-  revalidateContributorPages(slug);
+  revalidatePath(`/e/${slug}/contributors`);
 }
 
 type PledgeValues = { name: string; phone: string; amount: string };
@@ -86,18 +87,18 @@ export async function submitPledge(
   if (formData.get("extra")) return { status: "sent" };
   if (!data) return { status: "error", fieldErrors, values };
 
-  const { eventId, eventSlug, userId } = link;
+  const { eventId, userId } = link;
   const person = { eventId, phone: data.phone };
-  const result = await prisma.$transaction(async (tx) => {
+  const refused = await prisma.$transaction(async (tx) => {
     // One pledge at a time per link, so a flood can't slip past the limit, and
     // none can arrive after the link was turned off.
     const working = await tx.$queryRaw<unknown[]>`
       SELECT 1 FROM "PledgeLink" WHERE "id" = ${link.id} AND "offAt" IS NULL FOR UPDATE`;
-    if (working.length === 0) return { refused: linkOff };
+    if (working.length === 0) return linkOff;
 
     const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
     if ((await tx.pledgeRequest.count({ where: { linkId: link.id, createdAt: { gt: hourAgo } } })) >= MAX_PER_HOUR) {
-      return { refused: failed("This link is getting a lot of pledges right now. Please try again later.") };
+      return failed("This link is getting a lot of pledges right now. Please try again later.");
     }
 
     // The database allows a phone once per event, so two links can't both add it.
@@ -117,10 +118,9 @@ export async function submitPledge(
     if (last?.linkId !== link.id || last.amount !== data.amount || last.name !== data.name) {
       await tx.pledgeRequest.create({ data: { ...data, eventId, linkId: link.id, contributorId: id } });
     }
-    return { contributorId: id };
   });
-  if ("refused" in result) return result.refused;
+  if (refused) return refused;
 
-  revalidateContributorPages(eventSlug, result.contributorId);
+  contributionsChanged(eventId);
   return { status: "sent" };
 }
