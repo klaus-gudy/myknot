@@ -13,6 +13,7 @@ const ROWS = {
     phone: true,
     pledgeAmount: true,
     collectorId: true,
+    collector: { select: { name: true, phone: true } },
     payments: { select: { amount: true, voidedAt: true } },
   },
   orderBy: [{ createdAt: "desc" }, { id: "desc" }],
