@@ -1,8 +1,10 @@
 "use server";
 
-import { requireId, requireRecorder, revalidateContributorPages } from "@/lib/action-context";
+import { requireContributorEditor, requireId, revalidateContributorPages } from "@/lib/action-context";
+import { contributorsIn, visibleContributors } from "@/lib/contributor-access";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { MAX_AMOUNT, formatAmount, parseAmount } from "@/lib/money";
+import { can } from "@/lib/permissions";
 import { PHONE_ERROR, normalizePhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 
@@ -50,24 +52,45 @@ function isDuplicatePhone(error: unknown) {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 }
 
-const DUPLICATE_PHONE = { phone: "A contributor with this number is already on the list." };
+/**
+ * What to say when the phone is taken. A person belongs to one member, so it may
+ * be someone the member can't see; then say so without telling whose they are.
+ */
+async function duplicatePhone(eventId: string, me: Parameters<typeof visibleContributors>[0], phone: string | null) {
+  const scope = visibleContributors(me);
+  const visible =
+    scope && (await prisma.contributor.count({ where: { ...contributorsIn(eventId, scope), phone } })) > 0;
+  return {
+    phone: visible
+      ? "A contributor with this number is already on the list."
+      : "This number is already in the event, but not with your people. Ask someone who sees everyone's contributions.",
+  };
+}
 
 export async function createContributor(
   slug: string,
   _state: ContributorFormState,
   formData: FormData,
 ): Promise<ContributorFormState> {
-  const { session, event } = await requireRecorder(slug);
+  const { session, event, me } = await requireContributorEditor(slug);
 
   const { values, fieldErrors, data } = readContributorForm(formData);
   if (!data) return { status: "error", fieldErrors, values };
 
   try {
     await prisma.contributor.create({
-      data: { ...data, eventId: event.id, createdById: session.userId },
+      data: {
+        ...data,
+        eventId: event.id,
+        createdById: session.userId,
+        // Whoever collects adds their own people. Others can assign them later.
+        collectorId: can(me, "contributions.collect") ? session.userId : null,
+      },
     });
   } catch (error) {
-    if (isDuplicatePhone(error)) return { status: "error", fieldErrors: DUPLICATE_PHONE, values };
+    if (isDuplicatePhone(error)) {
+      return { status: "error", fieldErrors: await duplicatePhone(event.id, me, data.phone), values };
+    }
     throw error;
   }
 
@@ -81,14 +104,14 @@ export async function updateContributor(
   _state: ContributorFormState,
   formData: FormData,
 ): Promise<ContributorFormState> {
-  const { event } = await requireRecorder(slug);
+  const { event, me, scope } = await requireContributorEditor(slug);
   const id = requireId(contributorId, "contributor");
 
   const { values, fieldErrors, data } = readContributorForm(formData);
   if (!data) return { status: "error", fieldErrors, values };
 
   try {
-    const updated = await prisma.contributor.updateMany({ where: { id, eventId: event.id }, data });
+    const updated = await prisma.contributor.updateMany({ where: { ...contributorsIn(event.id, scope), id }, data });
     if (updated.count === 0) {
       return {
         status: "error",
@@ -98,7 +121,9 @@ export async function updateContributor(
       };
     }
   } catch (error) {
-    if (isDuplicatePhone(error)) return { status: "error", fieldErrors: DUPLICATE_PHONE, values };
+    if (isDuplicatePhone(error)) {
+      return { status: "error", fieldErrors: await duplicatePhone(event.id, me, data.phone), values };
+    }
     throw error;
   }
 
@@ -108,17 +133,17 @@ export async function updateContributor(
 
 /**
  * Deletes a contributor, or returns why not. Does nothing if they are already
- * gone. The database refuses anyone with payments, so a payment being saved at
+ * gone, or not among those this member may change. The database refuses anyone with payments, so a payment being saved at
  * the same moment can't be lost.
  */
 export async function deleteContributor(
   slug: string,
   contributorId: string,
 ): Promise<{ error: string } | undefined> {
-  const { event } = await requireRecorder(slug);
+  const { event, scope } = await requireContributorEditor(slug);
   const id = requireId(contributorId, "contributor");
   try {
-    await prisma.contributor.deleteMany({ where: { id, eventId: event.id } });
+    await prisma.contributor.deleteMany({ where: { ...contributorsIn(event.id, scope), id } });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
       return { error: "They have payments recorded, so they can't be deleted. You can still edit their details." };
