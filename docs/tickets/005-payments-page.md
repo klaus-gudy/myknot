@@ -1,6 +1,6 @@
 # 005: A page for payments, tied to pledges
 
-- **Status:** approved (2026-12-27)
+- **Status:** in progress (approved 2026-12-27)
 - **Phase:** 4b
 - **Created:** 2026-12-27
 
@@ -92,15 +92,15 @@ Extra permissions count as everywhere else. This is the same for existing events
 ## Acceptance checks
 
 Payments page:
-- [ ] 1. A Treasurer sees every payment in the event once across the pages, latest first, with day, person, method, reference, who recorded it and amount
-- [ ] 2. Searching a name, a phone typed as 0…, 255… or +255…, or part of a reference finds the right payments
-- [ ] 3. A voided payment is crossed out with who and why, and is left out of every paid amount
-- [ ] 4. A collector cannot see, search or count payments from another member's people
-- [ ] 5. A Secretary or Member has no menu item and gets "not found", and no payment is in the page source
-- [ ] 6. Payments of another event never appear
+- [x] 1. A Treasurer sees every payment in the event once across the pages, latest first, with day, person, method, reference, who recorded it and amount
+- [x] 2. Searching a name, a phone typed as 0…, 255… or +255…, or part of a reference finds the right payments
+- [x] 3. A voided payment is crossed out with who and why, and is left out of every paid amount
+- [x] 4. A collector cannot see, search or count payments from another member's people
+- [x] 5. A Secretary or Member has no menu item and gets "not found", and no payment is in the page source
+- [x] 6. Payments of another event never appear
 
 Together with pledges:
-- [ ] 7. Each payment shows where the person's pledge stands now and links to them, also with no pledge or extra paid
+- [x] 7. Each payment shows where the person's pledge stands now and links to them, also with no pledge or extra paid
 - [ ] 8. The contributors list shows what each person paid, equal to their own page, and the dashboard's "Received" equals the total
 
 Recording:
@@ -118,7 +118,7 @@ Everywhere:
 - **Result:** all payments in one searchable list, each beside its pledge, with "Void" for those who may.
 - **Touches:** a paged query in `lib/payments.ts`, a new page, the menu, refreshing after changes, the dashboard link.
 - **Checks:** 1 to 7, the void part of 10, and 12.
-- **Status:** planned
+- **Status:** done (2026-12-27)
 
 ### Slice 2: Paid amounts and recording from both lists
 
@@ -130,3 +130,10 @@ Everywhere:
 ## Build notes
 
 Filled in while building: surprises, and changes from the plan.
+
+Slice 1:
+- Check 10 passed for voiding and check 12 for this slice. Both stay open because slice 2 adds to them.
+- The query is in `lib/payment-list.ts`, not `lib/payments.ts`, because it needs the contributors search, which already uses `lib/payments.ts`.
+- How a payment looks is shared with the person's page, in `components/payments/payment-parts.tsx`.
+- "Collected by" has its own column only on wide screens. On smaller ones it sits under the name.
+- Until slice 2, an empty page sends those who record money to Contributors.
