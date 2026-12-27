@@ -4,7 +4,7 @@ import { contributionsByMember, findCollector, listCollectors } from "@/lib/coll
 import { contributorTabs, contributorViewHref, readContributorView } from "@/lib/contributor-views";
 import { pageOfContributors } from "@/lib/contributors";
 import { getDashboardFigures } from "@/lib/dashboard";
-import { requireContributorView } from "@/lib/event-context";
+import { getEventContext, requireContributorView } from "@/lib/event-context";
 import { listHref, readListParams } from "@/lib/list-params";
 import type { Permission } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
@@ -86,6 +86,7 @@ describe("by member", () => {
       totalPledged: sum("pledged"),
       totalReceived: sum("received"),
       totalOwed: sum("owed"),
+      byMember: rows,
     });
     expect(totals).toMatchObject({ people: 3, totalPledged: 210_000, totalReceived: 80_000, totalOwed: 140_000 });
   });
@@ -105,6 +106,19 @@ describe("by member", () => {
     expect((await contributionsByMember(world.event.id)).totals.people).toBe(3);
     expect((await contributionsByMember(other.event.id)).totals.people).toBe(1);
   });
+});
+
+test("only those who see everyone get what each member brought in", async () => {
+  await giveExtra(world.member, "contributions.view");
+  const secretary = await addMember(world.event, "Secretary");
+  const forUser = async (user: User) => {
+    await signInAs(user);
+    const { me } = await getEventContext(world.event.slug);
+    return (await getDashboardFigures(world.event.id, me)).contributions;
+  };
+  for (const user of [world.owner, world.treasurer, world.member]) expect((await forUser(user))?.byMember).toHaveLength(5);
+  expect(await forUser(world.neema)).toMatchObject({ onlyOwn: true, count: 2, byMember: null });
+  expect(await forUser(secretary)).toBeNull();
 });
 
 describe("one member's people", () => {
@@ -193,9 +207,10 @@ describe("the tabs", () => {
   const onlySees = { isOwner: false, permissions: ["contributions.view"] as Permission[] };
 
   test("open on your own people if you collect, otherwise on everyone", () => {
-    expect(contributorTabs("/c", collects).map((t) => t.title)).toEqual(["My people", "Everyone", "By member"]);
-    expect(contributorTabs("/c", onlySees).map((t) => t.title)).toEqual(["Everyone", "By member"]);
-    for (const view of [undefined, "other", ["mine", "members"]]) {
+    expect(contributorTabs("/c", collects).map((t) => t.title)).toEqual(["My people", "Everyone"]);
+    expect(contributorTabs("/c", onlySees).map((t) => t.title)).toEqual(["Everyone"]);
+    // "members" was a tab once, so someone may still have its address.
+    for (const view of [undefined, "other", "members", ["mine", "everyone"]]) {
       expect(readContributorView({ view }, collects)).toEqual({ tab: "mine" });
       expect(readContributorView({ view }, onlySees)).toEqual({ tab: "everyone" });
     }
