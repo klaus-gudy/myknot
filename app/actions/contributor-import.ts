@@ -1,6 +1,6 @@
 "use server";
 
-import { requireContributorEditor, revalidateContributorPages } from "@/lib/action-context";
+import { contributionsChanged, requireContributorEditor } from "@/lib/action-context";
 import { collectorOfNew, visibleContributors } from "@/lib/contributor-access";
 import { planImport, readImport, type PlannedRow } from "@/lib/contributor-import";
 import { prisma } from "@/lib/prisma";
@@ -49,6 +49,6 @@ export async function importContributors(slug: string, text: string): Promise<Im
     return count;
   });
 
-  revalidateContributorPages(slug);
+  contributionsChanged(event.id);
   return { added, left: list.rows.length - added };
 }
