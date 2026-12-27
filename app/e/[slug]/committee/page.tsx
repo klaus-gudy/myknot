@@ -65,7 +65,7 @@ async function Committee({
     }),
   ]);
   roles.sort(compareRoles);
-  const invitations = canInvite ? await listPendingInvitations(event.id) : [];
+  const invitations = canInvite ? await listPendingInvitations(event.id) : null;
   const assignableRoles = roles.filter((role) =>
     canAssignRole(me, role.permissions),
   );
@@ -98,9 +98,15 @@ async function Committee({
         <TabsList>
           <TabsTrigger value="members" className="px-3">Members</TabsTrigger>
           <TabsTrigger value="roles" className="px-3">Roles</TabsTrigger>
+          {invitations && (
+            <TabsTrigger value="invitations" className="px-3">
+              Invitations
+              {invitations.length > 0 && <span className="text-muted-foreground tabular-nums">{invitations.length}</span>}
+            </TabsTrigger>
+          )}
         </TabsList>
 
-        <TabsContent value="members" className="grid gap-6">
+        <TabsContent value="members">
           <Card>
             <CardHeader>
               <CardTitle>Members</CardTitle>
@@ -166,60 +172,6 @@ async function Committee({
               </Table>
             </CardContent>
           </Card>
-
-          {invitations.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Pending invitations</CardTitle>
-                <CardDescription>
-                  Waiting for these people to accept their link.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Phone</TableHead>
-                      <TableHead>Role</TableHead>
-                      <TableHead className="hidden lg:table-cell">Invited by</TableHead>
-                      <TableHead className="hidden lg:table-cell">Expires</TableHead>
-                      <TableHead className="w-0" />
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {invitations.map((invite) => (
-                      <TableRow key={invite.id}>
-                        <TableCell className="tabular-nums">
-                          {formatPhone(invite.phone)}
-                          <span className="block wrap-anywhere whitespace-normal text-muted-foreground lg:hidden">
-                            By {invite.invitedBy.name ?? "—"}
-                          </span>
-                        </TableCell>
-                        <TableCell className="whitespace-normal">
-                          {invite.role?.name ?? defaultRole?.name}
-                          <span className="block text-muted-foreground lg:hidden">
-                            Expires {formatTime(invite.expiresAt)}
-                          </span>
-                        </TableCell>
-                        <TableCell className="hidden text-muted-foreground lg:table-cell">
-                          {invite.invitedBy.name ?? "—"}
-                        </TableCell>
-                        <TableCell className="hidden text-muted-foreground lg:table-cell">
-                          {formatTime(invite.expiresAt)}
-                        </TableCell>
-                        <TableCell>
-                          <RevokeInviteButton
-                            slug={event.slug}
-                            invitationId={invite.id}
-                          />
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          )}
         </TabsContent>
 
         <TabsContent value="roles">
@@ -272,6 +224,63 @@ async function Committee({
             </CardContent>
           </Card>
         </TabsContent>
+
+        {invitations && (
+          <TabsContent value="invitations">
+            <Card>
+              <CardHeader>
+                <CardTitle>Invitations</CardTitle>
+                <CardDescription>
+                  {invitations.length === 0
+                    ? "No invites waiting."
+                    : "Waiting for these people to accept their link."}
+                </CardDescription>
+              </CardHeader>
+              {invitations.length > 0 && (
+                <CardContent>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Phone</TableHead>
+                        <TableHead>Role</TableHead>
+                        <TableHead className="hidden lg:table-cell">Invited by</TableHead>
+                        <TableHead className="hidden lg:table-cell">Expires</TableHead>
+                        <TableHead className="w-0"><span className="sr-only">Cancel</span></TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {invitations.map((invite) => (
+                        <TableRow key={invite.id}>
+                          <TableCell className="tabular-nums">
+                            {formatPhone(invite.phone)}
+                            <span className="block wrap-anywhere whitespace-normal text-muted-foreground lg:hidden">
+                              By {invite.invitedBy.name ?? "—"}
+                            </span>
+                          </TableCell>
+                          <TableCell className="whitespace-normal">
+                            {invite.role?.name ?? defaultRole?.name}
+                            <span className="block text-muted-foreground lg:hidden">
+                              Expires {formatTime(invite.expiresAt)}
+                            </span>
+                          </TableCell>
+                          <TableCell className="hidden text-muted-foreground lg:table-cell">
+                            {invite.invitedBy.name ?? "—"}
+                          </TableCell>
+                          <TableCell className="hidden text-muted-foreground lg:table-cell">
+                            {formatTime(invite.expiresAt)}
+                          </TableCell>
+                          <TableCell>
+                            <RevokeInviteButton slug={event.slug} invitationId={invite.id} />
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </CardContent>
+              )}
+            </Card>
+          </TabsContent>
+        )}
       </Tabs>
     </>
   );
