@@ -2,7 +2,8 @@
 
 import { useActionState, useState } from "react"
 import { Plus } from "lucide-react"
-import { recordPayment, type PaymentFormState } from "@/app/actions/payments"
+import { recordPayment, type Payer, type PaymentFormState } from "@/app/actions/payments"
+import { PayerDetails, PersonPicker } from "@/components/payments/person-picker"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -25,50 +26,76 @@ import {
 import { todayInTanzania } from "@/lib/dates"
 import { PAYMENT_METHOD_LABELS } from "@/lib/payment-methods"
 
-type Contributor = { id: string; name: string }
-
-export function RecordPaymentDialog({ slug, contributor }: { slug: string; contributor: Contributor }) {
+/** The "Record payment" button and its dialog. Without a person, that is chosen first. */
+export function RecordPaymentDialog({ slug, person }: { slug: string; person?: Payer }) {
   const [open, setOpen] = useState(false)
-  // Made on each opening: a fresh form, and an id that lets it be saved only once.
-  const [form, setForm] = useState({ submissionId: "", today: "" })
+  // A fresh form every time the dialog opens.
+  const [formKey, setFormKey] = useState(0)
 
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
         setOpen(next)
-        if (next) setForm({ submissionId: crypto.randomUUID(), today: todayInTanzania() })
+        if (next) setFormKey((k) => k + 1)
       }}
     >
       <DialogTrigger render={<Button />}>
         <Plus />
         Record payment
       </DialogTrigger>
-      <DialogContent className="sm:max-w-md">
-        <PaymentForm
-          key={form.submissionId}
-          contributorName={contributor.name}
-          today={form.today}
-          save={recordPayment.bind(null, slug, contributor.id, form.submissionId)}
-          onSaved={() => setOpen(false)}
-        />
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
+        <RecordPaymentSteps key={formKey} slug={slug} person={person} onSaved={() => setOpen(false)} />
       </DialogContent>
     </Dialog>
+  )
+}
+
+/**
+ * What the dialog shows: whom the money came from, then the payment. Put it
+ * inside a DialogContent, so that it starts only when the dialog opens, and
+ * give it a new key each time.
+ */
+export function RecordPaymentSteps({
+  slug,
+  person,
+  onSaved,
+}: {
+  slug: string
+  person?: Payer
+  onSaved: () => void
+}) {
+  const [chosen, setChosen] = useState(person)
+  // One id for as long as the dialog is open, so it can save only one payment.
+  const [form] = useState(() => ({ submissionId: crypto.randomUUID(), today: todayInTanzania() }))
+
+  if (!chosen) return <PersonPicker slug={slug} onChoose={setChosen} />
+  return (
+    <PaymentForm
+      person={chosen}
+      today={form.today}
+      save={recordPayment.bind(null, slug, chosen.id, form.submissionId)}
+      onSaved={onSaved}
+      onChange={person ? undefined : () => setChosen(undefined)}
+    />
   )
 }
 
 const methodItems = Object.entries(PAYMENT_METHOD_LABELS).map(([value, label]) => ({ value, label }))
 
 function PaymentForm({
-  contributorName,
+  person,
   today,
   save,
   onSaved,
+  onChange,
 }: {
-  contributorName: string
+  person: Payer
   today: string
   save: (state: PaymentFormState, formData: FormData) => Promise<PaymentFormState>
   onSaved: () => void
+  /** Goes back to choosing the person. Left out when there is nothing to choose. */
+  onChange?: () => void
 }) {
   const [state, action, pending] = useActionState<PaymentFormState, FormData>(
     async (previous, formData) => {
@@ -88,8 +115,18 @@ function PaymentForm({
     <form action={action}>
       <DialogHeader>
         <DialogTitle>Record a payment</DialogTitle>
-        <DialogDescription>Money already received from {contributorName}.</DialogDescription>
+        <DialogDescription>Money already received from:</DialogDescription>
       </DialogHeader>
+      <div className="mt-4 flex items-start justify-between gap-3 rounded-lg border bg-muted/50 px-3 py-2">
+        <div className="min-w-0">
+          <PayerDetails person={person} />
+        </div>
+        {onChange && (
+          <Button type="button" variant="outline" size="sm" disabled={pending} onClick={onChange}>
+            Change
+          </Button>
+        )}
+      </div>
       <FieldGroup className="my-6">
         <Field data-invalid={errors.amount ? true : undefined}>
           <FieldLabel htmlFor="payment-amount">Amount in shillings (TZS)</FieldLabel>
