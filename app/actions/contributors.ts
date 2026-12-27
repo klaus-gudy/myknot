@@ -1,7 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-import { requireId, requireRecorder } from "@/lib/action-context";
+import { requireId, requireRecorder, revalidateContributorPages } from "@/lib/action-context";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { MAX_AMOUNT, formatAmount, parseAmount } from "@/lib/money";
 import { normalizePhone } from "@/lib/phone";
@@ -52,13 +51,6 @@ function isDuplicatePhone(error: unknown) {
 }
 
 const DUPLICATE_PHONE = { phone: "A contributor with this number is already on the list." };
-
-/** The list, the dashboard and the contributor's own page all show their figures. */
-function revalidateContributorPages(slug: string, contributorId?: string) {
-  if (contributorId) revalidatePath(`/e/${slug}/contributors/${contributorId}`);
-  revalidatePath(`/e/${slug}/contributors`);
-  revalidatePath(`/e/${slug}`);
-}
 
 export async function createContributor(
   slug: string,
