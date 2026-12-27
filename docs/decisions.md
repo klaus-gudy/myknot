@@ -4,6 +4,16 @@ Newest first. Add an entry when a choice would be expensive to reverse, or when 
 
 Entries dated before 2026-12-26 were reconstructed from code comments and commits.
 
+## 2026-12-28: Pledges count at once, and a payment is only an amount
+
+From ticket [006](tickets/006-simpler-collecting.md), after the owner tried the app with 420 contributors:
+
+- A pledge sent through a link counts at once. This replaces the 2026-12-27 rule that a member accepts it first. The price: false pledges are possible, and are corrected afterwards. Every pledge sent is kept on the person's page.
+- If the phone is already on the list, the new amount replaces the pledge. The name and the member stay.
+- A payment is an amount, who recorded it and when. There is no day received, method or reference.
+- "By member" is a report, so it lives on the dashboard.
+- Contribution data may be cached per event. Who someone is and what they may see is never cached.
+
 ## 2026-12-27: Payments have their own page, beside the pledges they go towards
 
 From ticket [005](tickets/005-payments-page.md). Approved, not built yet:
