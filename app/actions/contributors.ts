@@ -1,12 +1,9 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { getSession } from "@/lib/auth/session";
-import { getEventForMember } from "@/lib/events";
+import { requireId, requireRecorder } from "@/lib/action-context";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { MAX_AMOUNT, formatAmount, parseAmount } from "@/lib/money";
-import { can } from "@/lib/permissions";
 import { normalizePhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 
@@ -20,17 +17,6 @@ export type ContributorFormState =
     }
   | { status: "saved" }
   | undefined;
-
-/** Loads the signed-in user's membership in the event and checks they may record contributions. */
-async function requireRecorder(slug: string) {
-  const session = await getSession();
-  if (!session) redirect("/login");
-  const access = await getEventForMember(slug, session.userId);
-  if (!access) throw new Error("Not a member of this event");
-  const me = { isOwner: access.isOwner, permissions: access.membership.role.permissions };
-  if (!can(me, "contributions.record")) throw new Error("Not allowed to record contributions");
-  return { session, event: access.event };
-}
 
 /** Validates the contributor form. A blank phone or pledge is allowed. */
 function readContributorForm(formData: FormData) {
@@ -66,12 +52,6 @@ function isDuplicatePhone(error: unknown) {
 }
 
 const DUPLICATE_PHONE = { phone: "A contributor with this number is already on the list." };
-
-/** Arguments come from the browser, where a query object could be sent instead of an id. */
-function requireId(id: unknown): string {
-  if (typeof id !== "string" || !id) throw new Error("Invalid contributor id");
-  return id;
-}
 
 /** The list and the dashboard both show contributor figures. */
 function revalidateContributorPages(slug: string) {
@@ -109,7 +89,7 @@ export async function updateContributor(
   formData: FormData,
 ): Promise<ContributorFormState> {
   const { event } = await requireRecorder(slug);
-  const id = requireId(contributorId);
+  const id = requireId(contributorId, "contributor");
 
   const { values, fieldErrors, data } = readContributorForm(formData);
   if (!data) return { status: "error", fieldErrors, values };
@@ -136,6 +116,8 @@ export async function updateContributor(
 /** Deletes a contributor. Does nothing if they are already gone. */
 export async function deleteContributor(slug: string, contributorId: string) {
   const { event } = await requireRecorder(slug);
-  await prisma.contributor.deleteMany({ where: { id: requireId(contributorId), eventId: event.id } });
+  await prisma.contributor.deleteMany({
+    where: { id: requireId(contributorId, "contributor"), eventId: event.id },
+  });
   revalidateContributorPages(slug);
 }
