@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CircleCheck, Circle } from "lucide-react";
 import { Suspense } from "react";
+import { Figure } from "@/components/contributors/figure";
 import { PageHeading, PageSkeleton } from "@/components/event/page-heading";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,7 +9,6 @@ import { getDashboardFigures } from "@/lib/dashboard";
 import { getEventContext } from "@/lib/event-context";
 import { formatAmount } from "@/lib/money";
 import { can } from "@/lib/permissions";
-import { cn } from "@/lib/utils";
 
 export default function DashboardPage({ params }: PageProps<"/e/[slug]">) {
   return (
@@ -50,7 +50,7 @@ async function Dashboard({ params }: { params: PageProps<"/e/[slug]">["params"] 
         }
       />
 
-      <div className={cn("grid gap-4", contributions ? "md:grid-cols-3" : "md:grid-cols-2")}>
+      <div className="grid grid-cols-2 gap-4">
         <Card>
           <CardHeader>
             <CardDescription>Committee members</CardDescription>
@@ -63,18 +63,19 @@ async function Dashboard({ params }: { params: PageProps<"/e/[slug]">["params"] 
             <CardTitle className="text-3xl tabular-nums">{roleCount}</CardTitle>
           </CardHeader>
         </Card>
-        {contributions && (
-          <Card>
-            <CardHeader>
-              <CardDescription>Contributors</CardDescription>
-              <CardTitle className="text-3xl tabular-nums">{contributions.count}</CardTitle>
-              <CardDescription className="tabular-nums">
-                {formatAmount(contributions.totalPledged)} pledged
-              </CardDescription>
-            </CardHeader>
-          </Card>
-        )}
       </div>
+
+      {contributions && (
+        <div className="grid gap-4 lg:grid-cols-3">
+          <Figure
+            label="Contributors"
+            value={String(contributions.count)}
+            note={`${formatAmount(contributions.totalPledged)} pledged`}
+          />
+          <Figure label="Received" value={formatAmount(contributions.totalReceived)} />
+          <Figure label="Still expected" value={formatAmount(contributions.totalOwed)} />
+        </div>
+      )}
 
       <Card>
         <CardHeader>
