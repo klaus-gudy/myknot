@@ -5,6 +5,7 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { setActiveEvent } from "@/lib/auth/session";
 import { getEventContext } from "@/lib/event-context";
 import { listUserEvents } from "@/lib/events";
+import { formatPhone } from "@/lib/phone";
 
 export default function EventLayout({ children, params }: LayoutProps<"/e/[slug]">) {
   return (
@@ -33,7 +34,7 @@ async function EventSidebar({ params }: { params: LayoutProps<"/e/[slug]">["para
     <AppSidebar
       current={{ id: event.id, name: event.name, slug: event.slug, roleName: membership.role.name }}
       events={events}
-      user={{ name: session.user.name, phone: session.user.phone }}
+      user={{ name: session.user.name, phone: formatPhone(session.user.phone) }}
       member={{ isOwner, permissions: membership.role.permissions }}
     />
   );
