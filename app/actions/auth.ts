@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { normalizePhone } from "@/lib/phone";
+import { PHONE_ERROR, normalizePhone } from "@/lib/phone";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { createSession, destroySession } from "@/lib/auth/session";
 import { isWellFormedToken } from "@/lib/auth/tokens";
@@ -31,7 +31,7 @@ export async function signup(_state: AuthFormState, formData: FormData): Promise
   const fieldErrors: NonNullable<AuthFormState>["fieldErrors"] = {};
   if (name.length < 2) fieldErrors.name = "Enter your name.";
   const phone = normalizePhone(rawPhone);
-  if (!phone) fieldErrors.phone = "Enter a valid phone number.";
+  if (!phone) fieldErrors.phone = PHONE_ERROR;
   if (password.length < MIN_PASSWORD_LENGTH) {
     fieldErrors.password = `Use at least ${MIN_PASSWORD_LENGTH} characters.`;
   }
