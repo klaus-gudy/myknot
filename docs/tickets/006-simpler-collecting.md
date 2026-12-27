@@ -130,8 +130,8 @@ Speed:
 - [ ] 14. `npm run preview` runs the real build, and every page opens within 0.2 s after the first time
 
 Everywhere:
-- [ ] 15. Collectors, Secretaries and Members see and do no more than before
-- [ ] 16. Every changed screen fits at phone width (375px)
+- [x] 15. Collectors, Secretaries and Members see and do no more than before
+- [x] 16. Every changed screen fits at phone width (375px)
 
 ## Slices
 
@@ -168,7 +168,7 @@ Everywhere:
 - **Result:** pages open quickly, and still show every change.
 - **Touches:** `lib/contributors.ts`, `lib/payment-list.ts`, `lib/dashboard.ts`, what every action clears, `next.config.ts`, `package.json`.
 - **Checks:** 11 to 14.
-- **Status:** in progress
+- **Status:** built (2026-12-28). Check 14 waits for the owner: see the build notes
 
 15 and 16 are checked in every slice.
 
