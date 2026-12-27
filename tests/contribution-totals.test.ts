@@ -20,8 +20,6 @@ function person(event: { id: string }, name: string, pledgeAmount: number, ...pa
         create: payments.map(({ amount, voided }) => ({
           eventId: event.id,
           amount,
-          receivedOn: new Date("2026-12-01"),
-          method: "CASH" as const,
           submissionId: crypto.randomUUID(),
           voidedAt: voided ? new Date() : null,
         })),
@@ -95,9 +93,7 @@ test("recording and voiding refresh the contributor's page, both lists and the d
   const refreshed = () => vi.mocked(revalidatePath).mock.calls.map(([path]) => path).sort();
 
   const form = new FormData();
-  for (const [key, value] of Object.entries({ amount: "20,000", receivedOn: "2026-12-01", method: "CASH" })) {
-    form.set(key, value);
-  }
+  form.set("amount", "20,000");
   await recordPayment(event.slug, asha.id, "form-1", undefined, form);
   expect(refreshed()).toEqual(pages);
 
