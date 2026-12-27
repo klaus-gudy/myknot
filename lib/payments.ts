@@ -1,3 +1,5 @@
+import { cacheLife, cacheTag } from "next/cache";
+import { CONTRIBUTIONS_LIFE, contributionsTag } from "@/lib/contribution-cache";
 import { contributorsIn, type ContributorScope } from "@/lib/contributor-access";
 import { prisma } from "@/lib/prisma";
 
@@ -24,10 +26,13 @@ export function pledgeStatus(pledged: number, paid: number): PledgeStatus {
 
 /**
  * One contributor of the event with their payments, latest first, what those
- * add up to, and the last pledges sent for them through a link. Null if they are not in this event, or outside the scope from
- * `visibleContributors`.
+ * add up to, and the last pledges sent for them through a link. Null if they are
+ * not in this event, or outside the scope from `visibleContributors`.
  */
 export async function getContributorWithPayments(eventId: string, scope: ContributorScope, contributorId: string) {
+  "use cache";
+  cacheTag(contributionsTag(eventId));
+  cacheLife(CONTRIBUTIONS_LIFE);
   const contributor = await prisma.contributor.findFirst({
     where: { ...contributorsIn(eventId, scope), id: contributorId },
     select: {
