@@ -1,27 +1,32 @@
+import type { Prisma } from "@/lib/generated/prisma/client";
+import type { ListParams } from "@/lib/list-params";
 import { balanceOf, sumPaid } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 
+/** What a list needs to know about each contributor, newest first. */
+const ROWS = {
+  select: {
+    id: true,
+    name: true,
+    phone: true,
+    pledgeAmount: true,
+    payments: { select: { amount: true, voidedAt: true } },
+  },
+  orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+} satisfies Prisma.ContributorFindManyArgs;
+
+function withBalance({ payments, ...person }: Prisma.ContributorGetPayload<{ select: typeof ROWS.select }>) {
+  const paid = sumPaid(payments);
+  return { ...person, paid, ...balanceOf(person.pledgeAmount, paid) };
+}
+
 /**
- * An event's contributors, newest first, with what each has paid and still
+ * All of an event's contributors, newest first, with what each has paid and still
  * owes, and the event's totals. Callers must check `contributions.view` before
  * calling this.
  */
 export async function listContributors(eventId: string) {
-  const rows = await prisma.contributor.findMany({
-    where: { eventId },
-    select: {
-      id: true,
-      name: true,
-      phone: true,
-      pledgeAmount: true,
-      payments: { select: { amount: true, voidedAt: true } },
-    },
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-  });
-  const contributors = rows.map(({ payments, ...person }) => {
-    const paid = sumPaid(payments);
-    return { ...person, paid, ...balanceOf(person.pledgeAmount, paid) };
-  });
+  const contributors = (await prisma.contributor.findMany({ where: { eventId }, ...ROWS })).map(withBalance);
 
   const total = (amountOf: (c: (typeof contributors)[number]) => number) =>
     contributors.reduce((sum, c) => sum + amountOf(c), 0);
@@ -32,4 +37,37 @@ export async function listContributors(eventId: string) {
     // Not pledged minus received: one person's extra must not hide what another owes.
     totalOwed: total((c) => c.owed),
   };
+}
+
+/**
+ * One page of an event's contributors, newest first. `matches` counts those
+ * found by the search and `total` everyone. A page past the end becomes the
+ * last one. Callers must check `contributions.view` before calling this.
+ */
+export async function pageOfContributors(eventId: string, { search, page, pageSize }: ListParams) {
+  const where = { eventId, ...matching(search) };
+  const [total, matches] = await Promise.all([
+    prisma.contributor.count({ where: { eventId } }),
+    prisma.contributor.count({ where }),
+  ]);
+  const pageCount = Math.max(1, Math.ceil(matches / pageSize));
+  const shown = Math.min(page, pageCount);
+  const rows = await prisma.contributor.findMany({
+    where,
+    ...ROWS,
+    skip: (shown - 1) * pageSize,
+    take: pageSize,
+  });
+  return { contributors: rows.map(withBalance), total, matches, page: shown, pageCount };
+}
+
+/** Finds names holding every word typed, in any order, or phones holding the digits typed. */
+function matching(search: string): Prisma.ContributorWhereInput {
+  // % and _ are wildcards to the database, not text.
+  const holds = (text: string) => ({ contains: text.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" as const });
+  const byName = { AND: search.split(" ").filter(Boolean).map((word) => ({ name: holds(word) })) };
+  // Part of a number can't be normalized like a whole one. Dropping the leading
+  // zero is enough for "0712 345" to find +255712345678.
+  const digits = /^[+\d\s()-]+$/.test(search) ? search.replace(/\D/g, "").replace(/^0+/, "") : "";
+  return digits ? { OR: [byName, { phone: { contains: digits } }] } : byName;
 }
