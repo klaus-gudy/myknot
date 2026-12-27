@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { AppSidebar, AppSidebarSkeleton } from "@/components/event/app-sidebar";
 import { EventHeader } from "@/components/event/event-header";
+import { PageArea, PageOpening } from "@/components/event/page-area";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { setActiveEvent } from "@/lib/auth/session";
 import { getEventContext } from "@/lib/event-context";
@@ -10,13 +11,17 @@ import { formatPhone } from "@/lib/phone";
 export default function EventLayout({ children, params }: LayoutProps<"/e/[slug]">) {
   return (
     <SidebarProvider>
-      <Suspense fallback={<AppSidebarSkeleton />}>
-        <EventSidebar params={params} />
-      </Suspense>
-      <SidebarInset>
-        <EventHeader />
-        <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">{children}</div>
-      </SidebarInset>
+      <PageOpening>
+        <Suspense fallback={<AppSidebarSkeleton />}>
+          <EventSidebar params={params} />
+        </Suspense>
+        <SidebarInset>
+          <EventHeader />
+          <div className="flex-1 p-4 md:p-6">
+            <PageArea>{children}</PageArea>
+          </div>
+        </SidebarInset>
+      </PageOpening>
     </SidebarProvider>
   );
 }
