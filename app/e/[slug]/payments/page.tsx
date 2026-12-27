@@ -1,7 +1,6 @@
 import { Receipt } from "lucide-react";
-import Link from "next/link";
-import { Suspense } from "react";
-import { PageHeading, TablePageSkeleton } from "@/components/event/page-heading";
+import { EventLink } from "@/components/event/page-area";
+import { PageHeading } from "@/components/event/page-heading";
 import { ListFooter } from "@/components/list-footer";
 import { ListSearch } from "@/components/list-search";
 import { PaymentAmount, RecordedBy, VoidButton } from "@/components/payments/payment-parts";
@@ -17,15 +16,10 @@ import { formatPhone } from "@/lib/phone";
 
 type Props = PageProps<"/e/[slug]/payments">;
 
-export default function PaymentsPage({ params, searchParams }: Props) {
-  return (
-    <Suspense fallback={<TablePageSkeleton />}>
-      <Payments params={params} searchParams={searchParams} />
-    </Suspense>
-  );
-}
+// The page before stays until this one is ready: see components/event/page-area.tsx.
+export const instant = false;
 
-async function Payments({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
+export default async function PaymentsPage({ params, searchParams }: Props) {
   const { slug } = await params;
   const { event, me, scope } = await requireContributorView(slug);
   const onlyOwn = scope !== "everyone";
@@ -114,12 +108,12 @@ async function Payments({ params, searchParams }: Pick<Props, "params" | "search
                   return (
                     <TableRow key={p.id}>
                       <TableCell className="w-full wrap-anywhere whitespace-normal lg:w-auto">
-                        <Link
+                        <EventLink
                           href={`${contributorsPath}/${contributor.id}`}
                           className="font-medium underline-offset-4 hover:underline"
                         >
                           {contributor.name}
-                        </Link>
+                        </EventLink>
                         {/* Without room for every column, the rest sits under the name and the amount. */}
                         <div className="lg:hidden">
                           {phone && <span className="block text-muted-foreground tabular-nums">{phone}</span>}
