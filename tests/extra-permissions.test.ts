@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { createContributor } from "@/app/actions/contributors";
 import { acceptInvitation, createInvitation } from "@/app/actions/invitations";
-import { setExtraPowers } from "@/app/actions/members";
+import { setExtraPermissions } from "@/app/actions/members";
 import { visibleNav } from "@/components/event/nav";
 import { getDashboardFigures } from "@/lib/dashboard";
 import { requireEventPermission } from "@/lib/event-context";
 import { getEventForMember } from "@/lib/events";
-import { can, combinePermissions, extraPowerLabels, type Permission } from "@/lib/permissions";
+import { can, combinePermissions, extraPermissionLabels, type Permission } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { addMember, createEvent, redirectOf, signInAs, signOut } from "./helpers";
 
@@ -21,9 +21,9 @@ const membership = (event: Event, user: User) =>
 
 const extrasOf = async (event: Event, user: User) => (await membership(event, user)).extraPermissions.sort();
 
-/** Saves the powers the way a request would, as whoever is signed in. */
-const give = async (event: Event, user: User, ...powers: Permission[]) =>
-  setExtraPowers(event.slug, (await membership(event, user)).id, powers);
+/** Saves the permissions the way a request would, as whoever is signed in. */
+const give = async (event: Event, user: User, ...permissions: Permission[]) =>
+  setExtraPermissions(event.slug, (await membership(event, user)).id, permissions);
 
 const put = (event: Event, user: User, ...extraPermissions: Permission[]) =>
   prisma.membership.updateMany({ where: { eventId: event.id, userId: user.id }, data: { extraPermissions } });
@@ -44,7 +44,7 @@ async function setup() {
   return { event, owner, member };
 }
 
-describe("an extra power", () => {
+describe("an extra permission", () => {
   test("works in actions, pages, the menu and the dashboard, and the role stays the same", async () => {
     const { event, member } = await setup();
     const colleague = await addMember(event, "Member");
@@ -113,7 +113,7 @@ describe("an extra power", () => {
   });
 });
 
-describe("giving powers", () => {
+describe("giving permissions", () => {
   test("a Chairperson can", async () => {
     const { event, member } = await setup();
     await signInAs(await addMember(event, "Chairperson"));
@@ -128,7 +128,7 @@ describe("giving powers", () => {
     expect(await extrasOf(event, member)).toEqual([]);
   });
 
-  test("nobody can change their own, not even through an extra power", async () => {
+  test("nobody can change their own, not even through an extra permission", async () => {
     const { event, member } = await setup();
     await put(event, member, "roles.manage");
     await signInAs(member);
@@ -136,7 +136,7 @@ describe("giving powers", () => {
     expect(await extrasOf(event, member)).toEqual(["roles.manage"]);
   });
 
-  test("a power they lack can be neither given nor taken away", async () => {
+  test("a permission they lack can be neither given nor taken away", async () => {
     const { event, member } = await setup();
     const giver = await addMember(event, "Secretary");
     await put(event, giver, "roles.manage");
@@ -162,7 +162,7 @@ describe("giving powers", () => {
     expect(await extrasOf(event, treasurer)).toEqual(["contributions.view"]);
   });
 
-  test("refuses the owner, people who left, other events, outsiders and made-up powers", async () => {
+  test("refuses the owner, people who left, other events, outsiders and made-up permissions", async () => {
     const { event, owner, member } = await setup();
     const chair = await addMember(event, "Chairperson");
     await signInAs(chair);
@@ -171,11 +171,11 @@ describe("giving powers", () => {
     await expect(give(event, member, "money.print" as Permission)).rejects.toThrow("Invalid");
     // Real, but nothing uses it yet, so it isn't offered.
     await expect(give(event, member, "budget.manage")).rejects.toThrow("Invalid");
-    await expect(setExtraPowers(event.slug, { not: "" } as never, [])).rejects.toThrow("Invalid");
+    await expect(setExtraPermissions(event.slug, { not: "" } as never, [])).rejects.toThrow("Invalid");
 
     const other = await createEvent("Other");
     const theirs = await membership(other.event, other.owner);
-    expect(await setExtraPowers(event.slug, theirs.id, ["members.invite"])).toEqual({
+    expect(await setExtraPermissions(event.slug, theirs.id, ["members.invite"])).toEqual({
       error: expect.stringContaining("no longer a member"),
     });
 
@@ -192,8 +192,8 @@ describe("giving powers", () => {
 
 test("handling money always comes with seeing contributions", () => {
   expect(can({ isOwner: false, permissions: combinePermissions(["contributions.record"]) }, "contributions.view")).toBe(true);
-  expect(extraPowerLabels(["event.view"], ["contributions.record", "contributions.view"])).toEqual([
+  expect(extraPermissionLabels(["event.view"], ["contributions.record", "contributions.view"])).toEqual([
     "Handle contributions and money",
   ]);
-  expect(extraPowerLabels(["contributions.view"], ["contributions.view"])).toEqual([]);
+  expect(extraPermissionLabels(["contributions.view"], ["contributions.view"])).toEqual([]);
 });
