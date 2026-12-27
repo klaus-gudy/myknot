@@ -47,7 +47,7 @@ export function PermissionsDialog(props: Props) {
         <KeyRound />
         <span className="hidden lg:inline">Permissions</span>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
         <PermissionsForm key={formKey} {...props} onDone={() => setOpen(false)} />
       </DialogContent>
     </Dialog>
