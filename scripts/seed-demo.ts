@@ -1,0 +1,201 @@
+// Fills the local development database with one large event to try the app on.
+//
+//   npm run db:demo              creates it, or stops if it is already there
+//   npm run db:demo -- --reset   deletes that one event and makes a fresh one
+//
+// Every person below is made up. All of them log in with DEMO_PASSWORD, which
+// is only good for a database on your own computer: the script refuses others.
+import "dotenv/config";
+import { randomUUID } from "node:crypto";
+import { hashPassword } from "@/lib/auth/password";
+import { parseDay, todayInTanzania } from "@/lib/dates";
+import { createEventWithOwner } from "@/lib/events";
+import type { PaymentMethod } from "@/lib/generated/prisma/client";
+import type { Permission } from "@/lib/permissions";
+import { generateLinkCode } from "@/lib/pledges";
+import { prisma } from "@/lib/prisma";
+
+const DEMO_PASSWORD = "karibu-demo-2026";
+const EVENT = { name: "Demo Wedding", slug: "demo-wedding" };
+
+type Member = { phone: string; name: string; role: string; collects?: number; extra?: Permission[] };
+
+// `collects` is their share of the contributors. The first one owns the event.
+const COMMITTEE: Member[] = [
+  { phone: "+255700900001", name: "Amina Mushi", role: "Chairperson", collects: 2 },
+  { phone: "+255700900002", name: "Peter Kimaro", role: "Secretary" },
+  { phone: "+255700900003", name: "Grace Mrema", role: "Treasurer", collects: 2 },
+  { phone: "+255700900004", name: "Neema Lyimo", role: "Committee", collects: 6 },
+  { phone: "+255700900005", name: "Juma Rashidi", role: "Committee", collects: 4 },
+  // Sees everyone's contributions, given to them on top of their role.
+  { phone: "+255700900006", name: "Halima Said", role: "Committee", collects: 3, extra: ["contributions.view"] },
+  { phone: "+255700900007", name: "Baraka Mollel", role: "Committee", collects: 3 },
+  // Has nobody yet, to see how it feels to start.
+  { phone: "+255700900008", name: "Zawadi Komba", role: "Committee" },
+  { phone: "+255700900009", name: "Daudi Massawe", role: "Member" },
+  { phone: "+255700900010", name: "Rehema Swai", role: "Member" },
+];
+
+const CONTRIBUTORS = 420;
+const DAYS = 60;
+
+const FIRST_NAMES =
+  "Abdallah Agnes Aisha Ally Anna Asha Athumani Beatrice Bakari Catherine Charles Christina David Doreen Elia Elizabeth Emmanuel Esther Fatuma Frank George Gloria Hamisi Happiness Hassan Ibrahim Irene Jackson Janeth Joseph Joyce Khadija Lucas Magreth Mariam Mohamed Mwajuma Omari Paulo Pendo Ramadhani Rose Salma Samweli Sarah Stella Tatu Victor Winfrida Yusuf".split(" ");
+const LAST_NAMES =
+  "Ali Bakari Chuwa Haule Hamisi Juma Kahama Kapinga Kessy Kileo Kisanga Kombo Lema Lukumay Macha Magesa Makundi Malisa Marwa Masanja Mbise Mbwana Minja Mkude Mlay Mosha Mshana Msuya Mtui Mwakyusa Mwinyi Nassoro Ndosi Ngowi Nyerere Omari Pallangyo Salum Sanga Shayo Shirima Swai Tarimo Temba Urassa".split(" ");
+
+// The same numbers every run, so the event always looks alike.
+let state = 20261228;
+function random(): number {
+  state = (state + 0x6d2b79f5) | 0;
+  let t = Math.imul(state ^ (state >>> 15), 1 | state);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const chance = (share: number) => random() < share;
+const between = (min: number, max: number) => min + Math.floor(random() * (max - min + 1));
+const pick = <T>(items: T[]): T => items[between(0, items.length - 1)];
+const personName = () => `${pick(FIRST_NAMES)} ${pick(LAST_NAMES)}`;
+
+const now = Date.now();
+/** A moment between then and now. */
+const since = (moment: number) => new Date(moment + random() * (now - moment));
+
+function assertLocalDatabase() {
+  const url = new URL(process.env.DATABASE_URL ?? "");
+  if (process.env.NODE_ENV === "production" || !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) {
+    throw new Error(`Refusing to add demo data: "${url.hostname}" is not a database on this computer.`);
+  }
+}
+
+async function main() {
+  assertLocalDatabase();
+
+  const existing = await prisma.event.findUnique({ where: { slug: EVENT.slug }, include: { owner: true } });
+  if (existing && existing.owner.phone !== COMMITTEE[0].phone) {
+    throw new Error(`"${EVENT.slug}" belongs to someone else. Nothing was changed.`);
+  }
+  if (existing && !process.argv.includes("--reset")) {
+    console.log("The demo event is already there. Add `-- --reset` to replace it with a fresh one.");
+    return;
+  }
+  if (existing) await prisma.event.delete({ where: { id: existing.id } });
+
+  // Accounts that exist are used as they are, so a changed password survives.
+  const passwordHash = await hashPassword(DEMO_PASSWORD);
+  const users = new Map<string, string>();
+  for (const { phone, name } of COMMITTEE) {
+    const user = await prisma.user.upsert({ where: { phone }, update: {}, create: { phone, name, passwordHash } });
+    users.set(phone, user.id);
+  }
+  const idOf = (member: Member) => users.get(member.phone)!;
+  const [chairperson, , treasurer] = COMMITTEE;
+
+  const start = now - DAYS * 24 * 60 * 60 * 1000;
+  const event = await createEventWithOwner(idOf(chairperson), EVENT.name);
+  await prisma.event.update({ where: { id: event.id }, data: { slug: EVENT.slug, createdAt: new Date(start) } });
+  const eventId = event.id;
+  const roleId = (name: string) => event.roles.find((role) => role.name === name)!.id;
+
+  await prisma.membership.updateMany({ where: { eventId }, data: { joinedAt: new Date(start) } });
+  await prisma.membership.createMany({
+    data: COMMITTEE.slice(1).map((m, i) => ({
+      eventId,
+      userId: idOf(m),
+      roleId: roleId(m.role),
+      extraPermissions: m.extra ?? [],
+      invitedById: idOf(chairperson),
+      joinedAt: new Date(start + (i + 1) * 5 * 60 * 60 * 1000),
+    })),
+  });
+  await prisma.invitation.createMany({
+    data: ["+255700900021", "+255700900022"].map((phone) => ({
+      eventId,
+      phone,
+      roleId: roleId("Committee"),
+      // Nobody holds the token of these, so they can be seen but not used.
+      tokenHash: `demo-${randomUUID()}`,
+      invitedById: idOf(chairperson),
+      expiresAt: new Date(now + 5 * 24 * 60 * 60 * 1000),
+    })),
+  });
+
+  const collectors = COMMITTEE.flatMap((m) => Array<string>(m.collects ?? 0).fill(idOf(m)));
+  const contributors = await prisma.contributor.createManyAndReturn({
+    data: Array.from({ length: CONTRIBUTORS }, (_, i) => {
+      const collectorId = chance(0.06) ? null : pick(collectors);
+      return {
+        eventId,
+        name: personName(),
+        phone: chance(0.08) ? null : `+2557001${String(i * 113).padStart(5, "0")}`,
+        pledgeAmount: chance(0.1) ? 0 : pick([10, 20, 20, 30, 50, 50, 50, 100, 100, 100, 150, 200, 300, 500, 1000]) * 1000,
+        collectorId,
+        createdById: collectorId ?? idOf(treasurer),
+        createdAt: since(start),
+      };
+    }),
+    select: { id: true, phone: true, pledgeAmount: true, createdAt: true },
+  });
+
+  const payments = contributors.flatMap((c) => {
+    // Without a pledge, a few still give. The rest paid nothing, all of it, a bit extra, or in parts.
+    const kind = random();
+    const pledge = c.pledgeAmount;
+    let amounts: number[] = [];
+    if (pledge === 0) amounts = kind < 0.3 ? [pick([5, 10, 20]) * 1000] : [];
+    else if (kind < 0.28) amounts = [pledge];
+    else if (kind < 0.32) amounts = [pledge + 10_000];
+    else if (kind < 0.62) amounts = Array<number>(between(1, 3)).fill(Math.round(pledge / 4 / 1000) * 1000);
+
+    let from = c.createdAt.getTime();
+    return amounts.map((amount) => {
+      const createdAt = since(from);
+      from = createdAt.getTime();
+      const method = pick<PaymentMethod>(["MOBILE_MONEY", "MOBILE_MONEY", "MOBILE_MONEY", "CASH", "BANK"]);
+      const code = randomUUID().replaceAll("-", "").toUpperCase();
+      const voided = chance(0.03);
+      return {
+        eventId,
+        contributorId: c.id,
+        amount,
+        receivedOn: parseDay(todayInTanzania(createdAt))!,
+        method,
+        reference: method === "CASH" ? null : method === "BANK" ? `SLIP-${code.slice(0, 6)}` : `D${code.slice(0, 9)}`,
+        submissionId: randomUUID(),
+        recordedById: idOf(chance(0.85) ? treasurer : chairperson),
+        createdAt,
+        voidedAt: voided ? since(from) : null,
+        voidedById: voided ? idOf(treasurer) : null,
+        voidReason: voided ? pick(["Wrong amount", "Recorded twice", "Wrong person"]) : null,
+      };
+    });
+  });
+  await prisma.payment.createMany({ data: payments });
+
+  const linked = COMMITTEE.filter((m) => m.collects);
+  const links = await prisma.pledgeLink.createManyAndReturn({
+    data: linked.map((m) => ({ eventId, userId: idOf(m), code: generateLinkCode(), createdAt: new Date(start) })),
+  });
+  const known = contributors.find((c) => c.phone)!;
+  await prisma.pledgeRequest.createMany({
+    data: Array.from({ length: 24 }, (_, i) => ({
+      eventId,
+      linkId: links[i % links.length].id,
+      name: personName(),
+      // The first comes from someone already on the list.
+      phone: i === 0 ? known.phone! : `+2557002${String(i * 113).padStart(5, "0")}`,
+      amount: pick([20, 50, 100, 200]) * 1000,
+      createdAt: since(now - 4 * 24 * 60 * 60 * 1000),
+    })),
+  });
+
+  console.log(`Created "${EVENT.name}": ${COMMITTEE.length} members, ${contributors.length} contributors, ${payments.length} payments.`);
+  console.log("The accounts and their password are at the top of scripts/seed-demo.ts.");
+}
+
+main()
+  .catch((error) => {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());
