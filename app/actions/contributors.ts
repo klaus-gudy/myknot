@@ -53,8 +53,9 @@ function isDuplicatePhone(error: unknown) {
 
 const DUPLICATE_PHONE = { phone: "A contributor with this number is already on the list." };
 
-/** The list and the dashboard both show contributor figures. */
-function revalidateContributorPages(slug: string) {
+/** The list, the dashboard and the contributor's own page all show their figures. */
+function revalidateContributorPages(slug: string, contributorId?: string) {
+  if (contributorId) revalidatePath(`/e/${slug}/contributors/${contributorId}`);
   revalidatePath(`/e/${slug}/contributors`);
   revalidatePath(`/e/${slug}`);
 }
@@ -109,7 +110,7 @@ export async function updateContributor(
     throw error;
   }
 
-  revalidateContributorPages(slug);
+  revalidateContributorPages(slug, id);
   return { status: "saved" };
 }
 
@@ -132,5 +133,5 @@ export async function deleteContributor(
     }
     throw error;
   }
-  revalidateContributorPages(slug);
+  revalidateContributorPages(slug, id);
 }
