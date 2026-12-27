@@ -27,6 +27,7 @@ Use these words in the interface, the code and the tickets.
 |---|---|
 | Event | The thing being planned. All data belongs to one event |
 | Member | A user who has joined an event, with one role in it |
+| Permission | Something a member may do. Comes from their role, or is given to one person as an extra. Never call these "powers" |
 | Contributor | A person supporting the event with money. Needs no account |
 | Pledge | The amount a contributor has promised |
 | Payment | Money actually received from a contributor |
