@@ -52,6 +52,6 @@ Outcome: real events can use it safely. Includes phone verification by code (OTP
 - Members leaving, being removed, or changing role. The data model supports this; there is no screen. When building it, also fix `app/page.tsx`: someone who loses access to their active event is sent to onboarding even if they belong to other events.
 - Transferring ownership of an event.
 - The dashboard step "Invite your committee" is shown and linked for members who cannot invite. Hide it for them.
-- `npm run dev` prints the arguments of server actions in the terminal. For accepting or declining an invite, that includes the invite token, which must never be logged. Passwords are not printed. Turn it off with `logging.serverFunctions` in `next.config.ts`.
+- Invite links carry the token in the address. Before launch, make sure the production server or proxy does not write those addresses to its access logs.
 - "Record payment" needs HTTPS or localhost, because it uses `crypto.randomUUID`. It won't open on a phone that visits a plain `http://` address.
 - A friendlier "not found" page with a way back. Today it is the plain Next.js one.
