@@ -21,6 +21,8 @@ export function formatAmount(amount: number): string {
   return `TZS ${amountFormat.format(amount)}`;
 }
 
+export const AMOUNT_ERROR = `Enter a whole amount like 50,000, up to ${formatAmount(MAX_AMOUNT)}.`;
+
 /** 50000 → "50,000", ready to edit in a form. Zero is left empty. */
 export function amountInputValue(amount: number): string {
   return amount > 0 ? amountFormat.format(amount) : "";
