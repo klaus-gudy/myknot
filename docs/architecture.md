@@ -51,6 +51,7 @@ Enforced so far: `members.invite`, `roles.manage`, `contributions.collect`, `con
 - Paid amounts and balances are calculated in `lib/payments.ts`, never stored. Voided payments are left out.
 - Event totals come from `listContributors` in `lib/contributors.ts` and show only on the dashboard. "Still expected" adds up what each person owes, so one person's extra never hides another's debt.
 - The Payments page takes its list from `pageOfPayments` in `lib/payment-list.ts`, limited to contributors in the same scope as the contributors page. `pledgeStanding` says beside each payment where the pledge stands now.
+- `RecordPaymentSteps` in `components/payments/` is the one form for recording, used on three screens. Without a person it starts with `PersonPicker`, whose search (`searchPayers`) is only for those who may record.
 - Each opened form has a `submissionId`, unique per event, so sending it twice saves one payment.
 - The database refuses to delete a contributor who has payments, and refuses amounts below 1.
 - `receivedOn` is a day without a time. `lib/dates.ts` decides what "today" is in Tanzania, wherever the server runs. Moments, like when a payment was recorded, are shown with a time in Tanzania by `formatTime`.
