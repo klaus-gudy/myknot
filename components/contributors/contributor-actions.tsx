@@ -1,8 +1,9 @@
 "use client"
 
 import { useState, useTransition } from "react"
-import { MoreHorizontal, Pencil, Trash2 } from "lucide-react"
+import { ArrowRightLeft, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
 import { deleteContributor, updateContributor } from "@/app/actions/contributors"
+import { MoveContributorForm } from "@/components/contributors/move-contributor-form"
 import { ContributorForm } from "@/components/contributors/contributor-form"
 import { Button } from "@/components/ui/button"
 import {
@@ -22,10 +23,26 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { amountInputValue, formatAmount } from "@/lib/money"
 
-type Contributor = { id: string; name: string; phone: string | null; pledgeAmount: number }
+type Contributor = {
+  id: string
+  name: string
+  phone: string | null
+  pledgeAmount: number
+  collectorId: string | null
+}
 
-/** The menu at the end of a contributor's row: edit, or delete after confirming. */
-export function ContributorActions({ slug, contributor }: { slug: string; contributor: Contributor }) {
+/** The menu at the end of a contributor's row: edit, move to another member, or delete after confirming. */
+export function ContributorActions({
+  slug,
+  contributor,
+  collectors,
+}: {
+  slug: string
+  contributor: Contributor
+  /** The members this person can move to. Left out for those who may not move people. */
+  collectors?: { userId: string; name: string }[]
+}) {
+  const [moving, setMoving] = useState(false)
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   // A fresh form (and action state) every time the dialog opens.
@@ -51,6 +68,17 @@ export function ContributorActions({ slug, contributor }: { slug: string; contri
             <Pencil />
             Edit
           </DropdownMenuItem>
+          {collectors && (
+            <DropdownMenuItem
+              onClick={() => {
+                setFormKey((k) => k + 1)
+                setMoving(true)
+              }}
+            >
+              <ArrowRightLeft />
+              Move
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem variant="destructive" onClick={() => {
               setDeleteError(undefined)
               setDeleting(true)
@@ -79,6 +107,20 @@ export function ContributorActions({ slug, contributor }: { slug: string; contri
           />
         </DialogContent>
       </Dialog>
+
+      {collectors && (
+        <Dialog open={moving} onOpenChange={setMoving}>
+          <DialogContent className="sm:max-w-md">
+            <MoveContributorForm
+              key={formKey}
+              slug={slug}
+              contributor={contributor}
+              collectors={collectors}
+              onDone={() => setMoving(false)}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
 
       <Dialog open={deleting} onOpenChange={setDeleting}>
         <DialogContent className="sm:max-w-md">
