@@ -15,7 +15,7 @@ export function balanceOf(pledged: number, paid: number) {
 }
 
 /**
- * One contributor of the event with their payments, latest day first, what those
+ * One contributor of the event with their payments, latest first, what those
  * add up to, and the last pledges sent for them through a link. Null if they are not in this event, or outside the scope from
  * `visibleContributors`.
  */
@@ -33,16 +33,13 @@ export async function getContributorWithPayments(eventId: string, scope: Contrib
         select: {
           id: true,
           amount: true,
-          receivedOn: true,
           createdAt: true,
-          method: true,
-          reference: true,
           voidedAt: true,
           voidReason: true,
           voidedBy: { select: { name: true } },
           recordedBy: { select: { name: true } },
         },
-        orderBy: [{ receivedOn: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       },
       pledgeRequests: {
         select: { id: true, name: true, amount: true, createdAt: true },
