@@ -121,7 +121,7 @@ Payments:
 Screens:
 - [x] 8. Every contributor has the right badge in its own column: owed, fully paid, or no pledge
 - [x] 9. Invitations have their own tab, which someone who cannot invite does not see
-- [ ] 10. The dashboard shows collections by member, adding up to its own totals. A collector, Secretary or Member cannot see it, nor find it in the page source
+- [x] 10. The dashboard shows collections by member, adding up to its own totals. A collector, Secretary or Member cannot see it, nor find it in the page source
 
 Speed:
 - [ ] 11. Opening a list or the dashboard again asks the database nothing about contributions, and any change shows on the next page
@@ -161,14 +161,14 @@ Everywhere:
 - **Result:** the dashboard shows how collecting goes for each member.
 - **Touches:** the dashboard, the tabs of the contributors page.
 - **Checks:** 10.
-- **Status:** in progress
+- **Status:** done (2026-12-28)
 
 ### Slice 5: Speed
 
 - **Result:** pages open quickly, and still show every change.
 - **Touches:** `lib/contributors.ts`, `lib/payment-list.ts`, `lib/dashboard.ts`, what every action clears, `next.config.ts`, `package.json`.
 - **Checks:** 11 to 14.
-- **Status:** planned
+- **Status:** in progress
 
 15 and 16 are checked in every slice.
 
@@ -202,3 +202,9 @@ Slice 3:
 - On a phone the badge sits under the name. There is no room there for a column.
 - The Balance column shows a dash for someone who paid exactly; the badge says the rest.
 - Someone who may not invite has neither the tab nor the invited numbers in the page source.
+
+Slice 4:
+- The share is of the pledges, rounded down, and leaves out money paid beyond a pledge. So 100% always means nobody owes anything.
+- The table and the totals above it come from one list.
+- Someone who sees everyone but collects from nobody had only one tab left, so for them the tab bar is gone.
+- An old address of the "By member" tab opens the first tab.
