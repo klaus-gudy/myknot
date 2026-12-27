@@ -17,6 +17,11 @@ export function editableContributors(me: Member): ContributorScope | null {
   return can(me, "contributions.collect") ? { collectorId: me.userId } : null;
 }
 
+/** Whose person someone new becomes: the member who adds them, if they collect. Others can assign them later. */
+export function collectorOfNew(me: Member): string | null {
+  return can(me, "contributions.collect") ? me.userId : null;
+}
+
 /** The database filter for a scope. Every query for contributors starts from this. */
 export function contributorsIn(eventId: string, scope: ContributorScope) {
   return scope === "everyone" ? { eventId } : { eventId, collectorId: scope.collectorId };
