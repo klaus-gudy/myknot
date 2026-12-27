@@ -1,6 +1,6 @@
 # Roadmap
 
-**Now:** Phases 0 to 4b are done. Ticket [006](tickets/006-simpler-collecting.md) for phase 4c is being built. Ticket [007](tickets/007-roles-and-permissions.md) for phase 4d is a draft, waiting for the owner's approval. Budget comes after them.
+**Now:** Phases 0 to 4b are done. Ticket [006](tickets/006-simpler-collecting.md) for phase 4c is being built. Ticket [007](tickets/007-roles-and-permissions.md) for phase 4d is approved and starts when 006 is done. Budget comes after them.
 
 Status words: `planned`, `in progress`, `done`. A phase is done only when every line under "Done when" has been checked in the running app or by a test. The order after phase 2 is a proposal.
 
@@ -68,12 +68,12 @@ Outcome: committee work has an owner and a due date.
 
 ## Phase 7: Launch (planned)
 
-Outcome: real events can use it safely. Includes phone verification by code (OTP), password reset, event settings, creating and deleting roles, login rate limiting, limits per visitor on pledge links, backups and deployment.
+Outcome: real events can use it safely. Includes phone verification by code (OTP), password reset, event settings, login rate limiting, limits per visitor on pledge links, backups and deployment.
 
 ## Unscheduled
 
 - Upgrading to Prisma 8, which also clears the current `npm audit` warnings.
-- Members leaving, being removed, or changing role. The data model supports this; there is no screen. When building it, also fix `app/page.tsx`: someone who loses access to their active event is sent to onboarding even if they belong to other events.
+- Members leaving or being removed. The data model supports this; there is no screen. When building it, also fix `app/page.tsx`: someone who loses access to their active event is sent to onboarding even if they belong to other events.
 - Transferring ownership of an event.
 - The dashboard step "Invite your committee" is shown and linked for members who cannot invite. Hide it for them.
 - Invite links carry the token in the address. Before launch, make sure the production server or proxy does not write those addresses to its access logs.
