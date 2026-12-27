@@ -71,7 +71,11 @@ async function Dashboard({ params }: { params: PageProps<"/e/[slug]">["params"] 
             value={String(contributions.count)}
             note={`${formatAmount(contributions.totalPledged)} pledged`}
           />
-          <Figure label={contributions.onlyOwn ? "Received from your people" : "Received"} value={formatAmount(contributions.totalReceived)} />
+          <Figure
+            label={contributions.onlyOwn ? "Received from your people" : "Received"}
+            value={formatAmount(contributions.totalReceived)}
+            link={{ href: `/e/${event.slug}/payments`, label: "See the payments" }}
+          />
           <Figure
             label={contributions.onlyOwn ? "Still expected from your people" : "Still expected"}
             value={formatAmount(contributions.totalOwed)}
