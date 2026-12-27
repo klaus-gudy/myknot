@@ -2,11 +2,11 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { requirePermission } from "@/lib/action-context";
 import { getSession, setActiveEvent } from "@/lib/auth/session";
 import { generateToken, hashToken } from "@/lib/auth/tokens";
-import { getEventForMember } from "@/lib/events";
 import { INVITE_TTL_MS, findInvitationByToken } from "@/lib/invitations";
-import { can, canAssignRole } from "@/lib/permissions";
+import { canAssignRole } from "@/lib/permissions";
 import { PHONE_ERROR, formatPhone, normalizePhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 
@@ -20,16 +20,7 @@ type InviteFormErrors = {
 type InviteCreated = { status: "created"; token: string; phone: string; phoneText: string; roleName: string };
 export type CreateInviteState = InviteFormErrors | InviteCreated | undefined;
 
-/** Loads the signed-in user's membership in the event and checks they may invite. */
-async function requireInviter(slug: string) {
-  const session = await getSession();
-  if (!session) redirect("/login");
-  const access = await getEventForMember(slug, session.userId);
-  if (!access) throw new Error("Not a member of this event");
-  const me = { isOwner: access.isOwner, permissions: access.membership.role.permissions };
-  if (!can(me, "members.invite")) throw new Error("Not allowed to invite members");
-  return { session, ...access, me };
-}
+const requireInviter = (slug: string) => requirePermission(slug, "members.invite", "invite members");
 
 export async function createInvitation(
   slug: string,
@@ -128,8 +119,9 @@ export async function acceptInvitation(token: string) {
 
     await tx.membership.upsert({
       where: { eventId_userId: { eventId: invitation.eventId, userId: session.userId } },
-      // Someone who left (or was suspended) and is invited back rejoins with the new role.
-      update: { status: "ACTIVE", roleId, invitedById: invitation.invitedById },
+      // Someone who left (or was suspended) and is invited back rejoins with the
+      // new role, and without powers they were given before.
+      update: { status: "ACTIVE", roleId, invitedById: invitation.invitedById, extraPermissions: [] },
       create: {
         eventId: invitation.eventId,
         userId: session.userId,
