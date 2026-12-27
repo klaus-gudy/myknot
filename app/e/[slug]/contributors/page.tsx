@@ -1,6 +1,9 @@
 import { HandCoins } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
+import { LinkTabs } from "@/components/link-tabs";
+import { MembersTable } from "@/components/contributors/members-table";
+import { buttonVariants } from "@/components/ui/button";
 import { AddContributorDialog } from "@/components/contributors/add-contributor-dialog";
 import { ContributorActions } from "@/components/contributors/contributor-actions";
 import { PageHeading, TablePageSkeleton } from "@/components/event/page-heading";
@@ -15,11 +18,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { contributionsByMember, findCollector, listCollectors, memberName } from "@/lib/collectors";
 import { editableContributors } from "@/lib/contributor-access";
+import { contributorTabs, contributorViewHref, readContributorView } from "@/lib/contributor-views";
 import { pageOfContributors } from "@/lib/contributors";
 import { requireContributorView } from "@/lib/event-context";
 import { readListParams } from "@/lib/list-params";
 import { formatAmount } from "@/lib/money";
+import { can } from "@/lib/permissions";
 import { formatPhone } from "@/lib/phone";
 
 type Props = PageProps<"/e/[slug]/contributors">;
@@ -34,28 +40,63 @@ export default function ContributorsPage({ params, searchParams }: Props) {
 
 async function Contributors({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
   const { slug } = await params;
-  const { event, me, scope } = await requireContributorView(slug);
-  const onlyOwn = scope !== "everyone";
+  const { event, me, scope: visible } = await requireContributorView(slug);
+  const query = await searchParams;
+  const onlyOwn = visible !== "everyone";
   const editable = editableContributors(me);
-  const { search, page: asked, pageSize } = readListParams(await searchParams);
-  const found = await pageOfContributors(event.id, scope, { search, page: asked, pageSize });
-  const { total, matches, page, pageCount } = found;
-  const contributors = found.contributors.map((c) => ({ ...c, phone: c.phone && formatPhone(c.phone) }));
   const path = `/e/${event.slug}/contributors`;
+
+  const heading = (
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <PageHeading
+        title="Contributors"
+        description={
+          onlyOwn
+            ? "The people you collect from, and what they've pledged and paid."
+            : "People supporting this event and what they've pledged and paid."
+        }
+      />
+      {editable && <AddContributorDialog slug={event.slug} />}
+    </div>
+  );
+
+  // Those who see everyone choose between tabs. Collectors have only their own.
+  const view = onlyOwn ? null : readContributorView(query, me);
+  const tabs = view && <LinkTabs label="Contributors" current={view.tab} tabs={contributorTabs(path, me)} />;
+  if (view?.tab === "members") {
+    return (
+      <>
+        {heading}
+        {tabs}
+        <MembersTable path={path} {...await contributionsByMember(event.id)} />
+      </>
+    );
+  }
+
+  const filter = view?.member !== undefined ? await findCollector(event.id, view.member) : null;
+  const scope = !view ? visible : view.tab === "mine" ? { collectorId: me.userId } : (filter?.scope ?? "everyone");
+  const showsCollector = view?.tab === "everyone" && !filter;
+  const listPath = view
+    ? contributorViewHref(path, { tab: view.tab, member: filter ? view.member : undefined })
+    : path;
+
+  const { search, page: asked, pageSize } = readListParams(query);
+  const [found, collectors] = await Promise.all([
+    pageOfContributors(event.id, scope, { search, page: asked, pageSize }),
+    can(me, "contributions.record") ? listCollectors(event.id) : undefined,
+  ]);
+  const { total, matches, page, pageCount } = found;
+  const contributors = found.contributors.map(({ collector, ...c }) => ({
+    ...c,
+    phone: c.phone && formatPhone(c.phone),
+    collectorName: collector ? memberName(collector) : "Not assigned",
+  }));
+  const isMine = scope !== "everyone" && scope.collectorId === me.userId;
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <PageHeading
-          title="Contributors"
-          description={
-            onlyOwn
-              ? "The people you collect from, and what they've pledged and paid."
-              : "People supporting this event and what they've pledged and paid."
-          }
-        />
-        {editable && <AddContributorDialog slug={event.slug} />}
-      </div>
+      {heading}
+      {tabs}
 
       {total === 0 ? (
         <Card>
@@ -63,25 +104,50 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
             <div className="flex size-12 items-center justify-center rounded-full bg-muted">
               <HandCoins className="size-6 text-muted-foreground" />
             </div>
-            <h2 className="font-medium">No contributors yet</h2>
+            <h2 className="font-medium">{isMine ? "No people of your own yet" : "No contributors yet"}</h2>
             <p className="max-w-sm text-sm text-muted-foreground">
-              {editable
-                ? `Add the people ${onlyOwn ? "you collect from" : "supporting this event"} and what each of them has promised.`
-                : "Contributors will show here once the treasurer adds them."}
+              {isMine
+                ? "Add the people you collect from and what each of them has promised."
+                : filter
+                  ? "Nobody here right now."
+                  : editable
+                    ? "Add the people supporting this event and what each of them has promised."
+                    : "Contributors will show here once members add them."}
             </p>
+            {view && scope !== "everyone" && (
+              <Link
+                href={contributorViewHref(path, { tab: "everyone" })}
+                className={buttonVariants({ variant: "outline" })}
+              >
+                See everyone
+              </Link>
+            )}
           </CardContent>
         </Card>
       ) : (
         <Card>
           <CardHeader className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <CardTitle>{onlyOwn ? "Your people" : "All contributors"}</CardTitle>
+              <CardTitle className="wrap-anywhere">
+                {isMine ? "Your people" : filter ? filter.title : "All contributors"}
+              </CardTitle>
               <CardDescription aria-live="polite">
                 {search && `${matches} of `}
                 {total} {total === 1 ? "person" : "people"}
+                {filter && (
+                  <>
+                    {" · "}
+                    <Link
+                      href={contributorViewHref(path, { tab: "everyone" })}
+                      className="underline underline-offset-4 hover:text-foreground"
+                    >
+                      Show everyone
+                    </Link>
+                  </>
+                )}
               </CardDescription>
             </div>
-            <ListSearch path={path} search={search} pageSize={pageSize} label="Search name or phone" />
+            <ListSearch key={listPath} path={listPath} search={search} pageSize={pageSize} label="Search name or phone" />
           </CardHeader>
           <CardContent>
             <Table>
@@ -89,6 +155,7 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
                 <TableRow>
                   <TableHead>Name</TableHead>
                   <TableHead className="hidden sm:table-cell">Phone</TableHead>
+                  {showsCollector && <TableHead className="hidden lg:table-cell">Collected by</TableHead>}
                   <TableHead className="text-right">Pledge</TableHead>
                   <TableHead className="hidden text-right lg:table-cell">Balance</TableHead>
                   {editable && (
@@ -101,7 +168,7 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
               <TableBody>
                 {contributors.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={5} className="py-10 text-center wrap-anywhere whitespace-normal text-muted-foreground">
+                    <TableCell colSpan={6} className="py-10 text-center wrap-anywhere whitespace-normal text-muted-foreground">
                       No one matches “{search}”.
                     </TableCell>
                   </TableRow>
@@ -121,10 +188,18 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
                           {c.phone}
                         </span>
                       )}
+                      {showsCollector && (
+                        <span className="block font-normal text-muted-foreground lg:hidden">{c.collectorName}</span>
+                      )}
                     </TableCell>
                     <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">
                       {c.phone ?? "—"}
                     </TableCell>
+                    {showsCollector && (
+                      <TableCell className="hidden wrap-anywhere whitespace-normal text-muted-foreground lg:table-cell">
+                        {c.collectorName}
+                      </TableCell>
+                    )}
                     <TableCell className="text-right tabular-nums">
                       {c.pledgeAmount > 0 ? (
                         formatAmount(c.pledgeAmount)
@@ -139,7 +214,7 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
                     {editable && (
                       <TableCell>
                         {(editable === "everyone" || c.collectorId === editable.collectorId) && (
-                          <ContributorActions slug={event.slug} contributor={c} />
+                          <ContributorActions slug={event.slug} contributor={c} collectors={collectors} />
                         )}
                       </TableCell>
                     )}
@@ -148,7 +223,7 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
               </TableBody>
             </Table>
             <ListFooter
-              path={path}
+              path={listPath}
               search={search}
               page={page}
               pageSize={pageSize}
