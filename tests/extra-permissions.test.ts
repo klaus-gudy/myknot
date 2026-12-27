@@ -4,7 +4,7 @@ import { acceptInvitation, createInvitation } from "@/app/actions/invitations";
 import { setExtraPermissions } from "@/app/actions/members";
 import { visibleNav } from "@/components/event/nav";
 import { getDashboardFigures } from "@/lib/dashboard";
-import { requireEventPermission } from "@/lib/event-context";
+import { requireContributorView } from "@/lib/event-context";
 import { getEventForMember } from "@/lib/events";
 import { can, combinePermissions, extraPermissionLabels, type Permission } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
@@ -52,7 +52,7 @@ describe("an extra permission", () => {
 
     await signInAs(member);
     expect(await addContributor(event)).toEqual({ status: "saved" });
-    expect(await requireEventPermission(event.slug, "contributions.view")).toMatchObject({ event: { id: event.id } });
+    expect(await requireContributorView(event.slug)).toMatchObject({ event: { id: event.id } });
     const { me, membership: mine } = (await getEventForMember(event.slug, member.id))!;
     expect(visibleNav(me).map((item) => item.title)).toContain("Contributors");
     expect((await getDashboardFigures(event.id, me)).contributions).toMatchObject({ count: 1 });
