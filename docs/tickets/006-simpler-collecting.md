@@ -114,9 +114,9 @@ Pledges:
 - [x] 4. Pledges that were waiting are contributors after the migration, and no contributor is lost or doubled
 
 Payments:
-- [ ] 5. Recording asks only for the amount. The time is saved by itself, and the same form sent twice saves one payment
-- [ ] 6. The list shows name, phone, pledged, received, and who recorded it when, latest first. Voided ones are crossed out and don't count
-- [ ] 7. Totals before and after the migration are equal
+- [x] 5. Recording asks only for the amount. The time is saved by itself, and the same form sent twice saves one payment
+- [x] 6. The list shows name, phone, pledged, received, and who recorded it when, latest first. Voided ones are crossed out and don't count
+- [x] 7. Totals before and after the migration are equal
 
 Screens:
 - [ ] 8. Every contributor has the right badge in its own column: owed, fully paid, or no pledge
@@ -147,14 +147,14 @@ Everywhere:
 - **Result:** recording asks for the amount only, and the list begins with who paid.
 - **Touches:** a migration, the payment form, the payments list, a contributor's page, the demo data.
 - **Checks:** 5 to 7.
-- **Status:** in progress
+- **Status:** done (2026-12-28)
 
 ### Slice 3: Status badges and the invitations tab
 
 - **Result:** who owes is seen at a glance, and invites have their place.
 - **Touches:** the contributors list, the committee page.
 - **Checks:** 8 and 9.
-- **Status:** planned
+- **Status:** in progress
 
 ### Slice 4: Collections by member on the dashboard
 
@@ -191,3 +191,9 @@ Slice 1:
 - The history shows the name typed on the form too. If it isn't theirs, someone else sent it.
 - Pledges declined before stay in the database without a contributor, and show nowhere.
 - The demo event was made again for the new shape. A pledge the owner had sent to it was sent again.
+
+Slice 2:
+- Before and after the migration: 356 payments counting for TZS 35,552,000 and 11 voided, the same ids, amounts and times.
+- "Collected by" left the payments list, to keep it to what was asked for. It is on the person's page.
+- The demo payments kept the time they were recorded, so the order changed a little where that differed from the day received.
+- A payment recorded late shows when it was recorded, not when the money arrived. That is the choice made in decision 4.
