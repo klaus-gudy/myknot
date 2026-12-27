@@ -1,6 +1,6 @@
 # Roadmap
 
-**Now:** Phase 4 is done. Ticket [005](tickets/005-payments-page.md) for phase 4b is approved. Next: `/build-slice 005 1`. Budget comes after it.
+**Now:** Phase 4 is done. Ticket [005](tickets/005-payments-page.md) for phase 4b is in progress: slice 1 is done. Next: `/build-slice 005 2`. Budget comes after it.
 
 Status words: `planned`, `in progress`, `done`. A phase is done only when every line under "Done when" has been checked in the running app or by a test. The order after phase 2 is a proposal.
 
@@ -40,7 +40,7 @@ Outcome: each member collects pledges from their own people through their own li
 
 Ticket: [004-collecting-pledges](tickets/004-collecting-pledges.md). Its acceptance checks are the finish line. Supporters can only open the links after phase 7 puts myknot online.
 
-## Phase 4b: Payments page (planned)
+## Phase 4b: Payments page (in progress)
 
 Outcome: all payments are in one list, and pledges and payments lead to each other.
 
