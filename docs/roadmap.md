@@ -1,6 +1,6 @@
 # Roadmap
 
-**Now:** Phases 0 to 4b are done. Ticket [006](tickets/006-simpler-collecting.md) for phase 4c is a draft, waiting for the owner's approval. Budget comes after it.
+**Now:** Phases 0 to 4b are done. Ticket [006](tickets/006-simpler-collecting.md) for phase 4c is being built. Budget comes after it.
 
 Status words: `planned`, `in progress`, `done`. A phase is done only when every line under "Done when" has been checked in the running app or by a test. The order after phase 2 is a proposal.
 
@@ -46,7 +46,7 @@ Outcome: all payments are in one list, and pledges and payments lead to each oth
 
 Ticket: [005-payments-page](tickets/005-payments-page.md). Its acceptance checks are the finish line. Added before Budget because the owner wants what exists finished first.
 
-## Phase 4c: Simpler collecting (planned)
+## Phase 4c: Simpler collecting (in progress)
 
 Outcome: a pledge counts at once, a payment is one number, and each screen shows only what belongs there, quickly.
 
