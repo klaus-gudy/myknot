@@ -84,7 +84,7 @@ describe("changing a role", () => {
 
   test("saved without changes, it stays as it was", async () => {
     const { event } = await setup();
-    await change(event, "Treasurer", "contributions.view", "contributions.record");
+    await change(event, "Treasurer", "contributions.collect", "contributions.view", "contributions.record");
     expect(await permissionsOf(event, "Treasurer")).toEqual(byDefault("Treasurer"));
   });
 });
@@ -117,7 +117,14 @@ describe("who can change roles", () => {
     expect(await permissionsOf(event, "Treasurer")).toEqual(byDefault("Treasurer"));
     // Leaving the ones they lack alone, they can change the rest.
     expect(
-      await change(event, "Treasurer", "contributions.view", "contributions.record", "members.invite"),
+      await change(
+        event,
+        "Treasurer",
+        "contributions.collect",
+        "contributions.view",
+        "contributions.record",
+        "members.invite",
+      ),
     ).toBeUndefined();
   });
 
@@ -155,10 +162,10 @@ describe("who can change roles", () => {
 
 test("default roles are described by what they allow", () => {
   expect(Object.fromEntries(DEFAULT_ROLES.map((r) => [r.name, permissionLabels(r.permissions)]))).toEqual({
-    Chairperson: ["Invite members", "Handle contributions and money", "Manage permissions"],
+    Chairperson: ["Invite members", "Collect from their own people", "Handle contributions and money", "Manage permissions"],
     Secretary: ["Invite members"],
-    Treasurer: ["Handle contributions and money"],
-    Committee: ["See contributions"],
+    Treasurer: ["Collect from their own people", "Handle contributions and money"],
+    Committee: ["Collect from their own people"],
     Member: [],
   });
 });
