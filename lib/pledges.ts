@@ -30,7 +30,6 @@ export async function findWorkingLink(code: unknown) {
     id: link.id,
     userId: link.userId,
     eventId: access.event.id,
-    eventSlug: access.event.slug,
     eventName: access.event.name,
     memberName: link.user.name,
   };
