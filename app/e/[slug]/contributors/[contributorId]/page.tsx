@@ -140,7 +140,7 @@ async function ContributorDetails({ params }: { params: Props["params"] }) {
                       <span className="block whitespace-nowrap">{formatTime(p.createdAt)}</span>
                     </TableCell>
                     <TableCell>
-                      <PaymentAmount slug={event.slug} payment={p} canVoid={canRecord} />
+                      <PaymentAmount slug={event.slug} payment={p} from={contributor.name} canVoid={canRecord} />
                     </TableCell>
                   </TableRow>
                 ))}
