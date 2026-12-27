@@ -33,8 +33,6 @@ async function setUp() {
           create: payments.map(({ amount, voided }, i) => ({
             eventId: event.id,
             amount,
-            receivedOn: new Date("2026-12-01"),
-            method: "CASH" as const,
             submissionId: `${name}-${i}`,
             voidedAt: voided ? new Date() : null,
           })),
