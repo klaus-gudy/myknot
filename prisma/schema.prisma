@@ -82,14 +82,16 @@ enum MembershipStatus {
 }
 
 model Membership {
-  id          String           @id @default(cuid())
-  eventId     String
-  userId      String
-  roleId      String
-  status      MembershipStatus @default(ACTIVE)
-  invitedById String?
-  joinedAt    DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
+  id               String           @id @default(cuid())
+  eventId          String
+  userId           String
+  roleId           String
+  status           MembershipStatus @default(ACTIVE)
+  invitedById      String?
+  joinedAt         DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  // Powers given to this person on top of their role. Same keys as Role.permissions.
+  extraPermissions String[]         @default([])
 
   event     Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
   user      User  @relation("MembershipUser", fields: [userId], references: [id], onDelete: Cascade)
