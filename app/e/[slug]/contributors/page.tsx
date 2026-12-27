@@ -2,7 +2,6 @@ import { HandCoins } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { MyLinkDialog } from "@/components/pledges/my-link-dialog";
-import { WaitingPledges } from "@/components/pledges/waiting-pledges";
 import { LinkTabs } from "@/components/link-tabs";
 import { MembersTable } from "@/components/contributors/members-table";
 import { buttonVariants } from "@/components/ui/button";
@@ -31,7 +30,7 @@ import { formatAmount } from "@/lib/money";
 import { pledgeStanding } from "@/lib/payment-list";
 import { can } from "@/lib/permissions";
 import { formatPhone } from "@/lib/phone";
-import { findOwnLinkCode, listWaitingPledges } from "@/lib/pledges";
+import { findOwnLinkCode } from "@/lib/pledges";
 
 type Props = PageProps<"/e/[slug]/contributors">;
 
@@ -94,9 +93,8 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
 
   const { search, page: asked, pageSize } = readListParams(query);
   const canRecord = can(me, "contributions.record");
-  const [found, waiting, collectors] = await Promise.all([
+  const [found, collectors] = await Promise.all([
     pageOfContributors(event.id, scope, { search, page: asked, pageSize }),
-    editable && listWaitingPledges(event.id, editable, scope),
     canRecord ? listCollectors(event.id) : undefined,
   ]);
   const { total, matches, page, pageCount } = found;
@@ -112,7 +110,6 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
     <>
       {heading}
       {tabs}
-      {waiting && <WaitingPledges slug={event.slug} showsMember={showsCollector} {...waiting} />}
 
       {total === 0 ? (
         <Card>
