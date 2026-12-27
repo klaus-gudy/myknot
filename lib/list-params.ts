@@ -24,13 +24,14 @@ export function readListParams(params: Record<string, string | string[] | undefi
   return { search: cleanSearch(text("q")), page, pageSize };
 }
 
-/** The address of a list with these settings. Defaults are left out. */
+/** The address of a list with these settings. Defaults are left out. Settings `path` already has, like a tab, are kept. */
 export function listHref(path: string, { search, page, pageSize }: ListParams): string {
-  const query = new URLSearchParams();
+  const [base, kept] = path.split("?");
+  const query = new URLSearchParams(kept);
   if (search) query.set("q", search);
   if (page > 1) query.set("page", String(page));
   if (pageSize !== DEFAULT_PAGE_SIZE) query.set("size", String(pageSize));
-  return query.size > 0 ? `${path}?${query}` : path;
+  return query.size > 0 ? `${base}?${query}` : base;
 }
 
 /** The page numbers to offer: first, last and those around the current one. "gap" stands for skipped pages. */
