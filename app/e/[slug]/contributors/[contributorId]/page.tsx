@@ -22,6 +22,7 @@ import { formatAmount } from "@/lib/money";
 import { PAYMENT_METHOD_LABELS } from "@/lib/payment-methods";
 import { getContributorWithPayments } from "@/lib/payments";
 import { can } from "@/lib/permissions";
+import { formatPhone } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 
 type Props = PageProps<"/e/[slug]/contributors/[contributorId]">;
@@ -55,7 +56,7 @@ async function ContributorDetails({ params }: { params: Props["params"] }) {
         </Link>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0 wrap-anywhere">
-            <PageHeading title={contributor.name} description={contributor.phone ?? "No phone number"} />
+            <PageHeading title={contributor.name} description={contributor.phone ? formatPhone(contributor.phone) : "No phone number"} />
           </div>
           {canRecord && <RecordPaymentDialog slug={event.slug} contributor={contributor} />}
         </div>
