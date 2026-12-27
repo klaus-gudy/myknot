@@ -25,15 +25,17 @@ model User {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  ownedEvents       Event[]       @relation("EventOwner")
-  memberships       Membership[]  @relation("MembershipUser")
-  membersInvited    Membership[]  @relation("MembershipInvitedBy")
-  invitesSent       Invitation[]  @relation("InvitationInvitedBy")
-  invitesAccepted   Invitation[]  @relation("InvitationAcceptedBy")
-  contributorsAdded Contributor[] @relation("ContributorCreatedBy")
-  collectsFrom      Contributor[] @relation("ContributorCollector")
-  paymentsRecorded  Payment[]     @relation("PaymentRecordedBy")
-  paymentsVoided    Payment[]     @relation("PaymentVoidedBy")
+  ownedEvents       Event[]         @relation("EventOwner")
+  memberships       Membership[]    @relation("MembershipUser")
+  membersInvited    Membership[]    @relation("MembershipInvitedBy")
+  invitesSent       Invitation[]    @relation("InvitationInvitedBy")
+  invitesAccepted   Invitation[]    @relation("InvitationAcceptedBy")
+  contributorsAdded Contributor[]   @relation("ContributorCreatedBy")
+  collectsFrom      Contributor[]   @relation("ContributorCollector")
+  paymentsRecorded  Payment[]       @relation("PaymentRecordedBy")
+  paymentsVoided    Payment[]       @relation("PaymentVoidedBy")
+  pledgeLinks       PledgeLink[]
+  pledgesDecided    PledgeRequest[] @relation("PledgeRequestDecidedBy")
   sessions          Session[]
 }
 
@@ -47,13 +49,15 @@ model Event {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  owner        User          @relation("EventOwner", fields: [ownerId], references: [id], onDelete: Restrict)
-  roles        Role[]
-  memberships  Membership[]
-  invitations  Invitation[]
-  contributors Contributor[]
-  payments     Payment[]
-  sessions     Session[]
+  owner          User            @relation("EventOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  roles          Role[]
+  memberships    Membership[]
+  invitations    Invitation[]
+  contributors   Contributor[]
+  payments       Payment[]
+  pledgeLinks    PledgeLink[]
+  pledgeRequests PledgeRequest[]
+  sessions       Session[]
 
   @@index([ownerId])
 }
@@ -193,6 +197,54 @@ model Payment {
 
   @@unique([eventId, submissionId])
   @@index([contributorId])
+}
+
+// A member's own link, where their people pledge without an account. It opens
+// an empty form and gives no access, so unlike an invite its code is readable
+// and can be copied again. A member has at most one working link per event; the
+// migration adds that rule, which Prisma cannot express.
+model PledgeLink {
+  id        String    @id @default(cuid())
+  eventId   String
+  userId    String
+  code      String    @unique
+  offAt     DateTime? // null = working
+  createdAt DateTime  @default(now())
+
+  event    Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  requests PledgeRequest[]
+
+  @@index([eventId, userId])
+}
+
+enum PledgeRequestStatus {
+  WAITING
+  ACCEPTED
+  DECLINED
+}
+
+// What someone typed on a pledge link. Kept apart from contributors, so a
+// stranger can never change a real record: it counts for nothing until accepted.
+model PledgeRequest {
+  id          String              @id @default(cuid())
+  eventId     String
+  linkId      String
+  name        String
+  phone       String // normalized E.164
+  amount      Int // whole Tanzanian shillings; the database refuses less than 1
+  status      PledgeRequestStatus @default(WAITING)
+  createdAt   DateTime            @default(now())
+  decidedAt   DateTime?
+  decidedById String?
+
+  event     Event      @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  link      PledgeLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  decidedBy User?      @relation("PledgeRequestDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([eventId, status])
+  @@index([linkId, status])
+  @@index([linkId, createdAt])
 }
 
 model Session {
