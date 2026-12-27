@@ -151,11 +151,11 @@ Own side:
 - [x] Existing events get the new defaults, and a role someone changed is left alone
 
 Links:
-- [ ] Someone without an account can pledge on a phone, and it reaches the right member
-- [ ] A waiting pledge does not change any total until accepted
-- [ ] A phone already in the event gets the same thank you as a new one
-- [ ] A link that was turned off accepts nothing
-- [ ] A flood of pledges through one link is stopped
+- [x] Someone without an account can pledge on a phone, and it reaches the right member
+- [x] A waiting pledge does not change any total until accepted
+- [x] A phone already in the event gets the same thank you as a new one
+- [x] A link that was turned off accepts nothing
+- [x] A flood of pledges through one link is stopped
 
 Import:
 - [ ] Numbers typed as 0…, 255… or +255… import as the same person
@@ -197,7 +197,7 @@ Import:
 - **Result:** a supporter pledges on their own, and the right member accepts it.
 - **Touches:** `PledgeLink`, `PledgeRequest`, `/p/<code>`, My link, Waiting pledges.
 - **Checks:** every "Links" check.
-- **Status:** planned
+- **Status:** done (2026-12-27)
 
 ### Slice 6: Import
 
@@ -237,3 +237,12 @@ Slice 4:
 - By member has a row for every member who may collect, even with nobody yet, and keeps a row for someone who left or stopped collecting, marked "No longer collects". Their people stay with them until someone moves them.
 - People can only be moved to an active member who may collect, or to "Not assigned". Only those who handle money can move them.
 - A name in By member opens that member's people.
+
+Slice 5:
+- Name, phone and amount are all required on the public page. The phone is what tells two people apart.
+- A link stops at 200 waiting pledges or 60 in an hour. The numbers are in `lib/pledges.ts`. Someone could still fill one link on purpose; the member can replace it. Limits per visitor belong with login rate limiting in phase 7.
+- Pledges waiting for a member are on My people. Someone who handles money sees everyone's on the Everyone tab and can accept them too, which also covers a member who left. The person always goes to the member whose link it was.
+- Accepting for a phone already on the list changes only the amount, not the name, and only if the amount on screen is still right. If the person is another member's, a collector can only decline.
+- A link checks on every use that its member is still active and may collect. If they rejoin, the same link works again.
+- The same form sent twice is kept once while it waits.
+- Declined pledges are kept in the database, but no screen shows them.
