@@ -120,7 +120,7 @@ export async function acceptInvitation(token: string) {
     await tx.membership.upsert({
       where: { eventId_userId: { eventId: invitation.eventId, userId: session.userId } },
       // Someone who left (or was suspended) and is invited back rejoins with the
-      // new role, and without powers they were given before.
+      // new role, and without permissions they were given before.
       update: { status: "ACTIVE", roleId, invitedById: invitation.invitedById, extraPermissions: [] },
       create: {
         eventId: invitation.eventId,
