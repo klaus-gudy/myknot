@@ -7,7 +7,7 @@ import { generateToken, hashToken } from "@/lib/auth/tokens";
 import { getEventForMember } from "@/lib/events";
 import { INVITE_TTL_MS, findInvitationByToken } from "@/lib/invitations";
 import { can, canAssignRole } from "@/lib/permissions";
-import { normalizePhone } from "@/lib/phone";
+import { PHONE_ERROR, formatPhone, normalizePhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 
 type InviteFormErrors = {
@@ -16,7 +16,8 @@ type InviteFormErrors = {
   phone: string;
   roleId: string;
 };
-type InviteCreated = { status: "created"; token: string; phone: string; roleName: string };
+/** `phone` is the stored form, for links. `phoneText` is for showing. */
+type InviteCreated = { status: "created"; token: string; phone: string; phoneText: string; roleName: string };
 export type CreateInviteState = InviteFormErrors | InviteCreated | undefined;
 
 /** Loads the signed-in user's membership in the event and checks they may invite. */
@@ -41,7 +42,7 @@ export async function createInvitation(
   const roleId = String(formData.get("roleId") ?? "");
   const phone = normalizePhone(rawPhone);
   if (!phone) {
-    return { status: "error", fieldErrors: { phone: "Enter a valid phone number." }, phone: rawPhone, roleId };
+    return { status: "error", fieldErrors: { phone: PHONE_ERROR }, phone: rawPhone, roleId };
   }
 
   const role = await prisma.role.findFirst({ where: { id: roleId, eventId: event.id } });
@@ -84,7 +85,7 @@ export async function createInvitation(
   ]);
 
   revalidatePath(`/e/${slug}/committee`);
-  return { status: "created", token, phone, roleName: role.name };
+  return { status: "created", token, phone, phoneText: formatPhone(phone), roleName: role.name };
 }
 
 export async function revokeInvitation(slug: string, invitationId: string) {
