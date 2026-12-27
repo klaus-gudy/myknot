@@ -1,6 +1,6 @@
 # 006: Simpler collecting, after trying it with a lot of data
 
-- **Status:** in progress (approved 2026-12-28)
+- **Status:** done (2026-12-28)
 - **Phase:** 4c
 - **Created:** 2026-12-28
 
@@ -127,7 +127,7 @@ Speed:
 - [x] 11. Opening a list or the dashboard again asks the database nothing about contributions, and any change shows on the next page
 - [x] 12. A collector cannot get another member's people, or another event, from the cache
 - [x] 13. Someone who loses a permission loses the page on the next request, not when a cache expires
-- [ ] 14. `npm run preview` runs the real build, and every page opens within 0.2 s after the first time
+- [x] 14. `npm run preview` runs the real build, and every page opens within 0.2 s after the first time
 
 Everywhere:
 - [x] 15. Collectors, Secretaries and Members see and do no more than before
@@ -168,7 +168,7 @@ Everywhere:
 - **Result:** pages open quickly, and still show every change.
 - **Touches:** `lib/contributors.ts`, `lib/payment-list.ts`, `lib/dashboard.ts`, what every action clears, `next.config.ts`, `package.json`.
 - **Checks:** 11 to 14.
-- **Status:** built (2026-12-28). Check 14 waits for the owner: see the build notes
+- **Status:** done (2026-12-28)
 
 15 and 16 are checked in every slice.
 
@@ -212,7 +212,8 @@ Slice 4:
 Slice 5:
 - In the real build, opening a page again asks the database nothing about contributions. The server answers in 14 to 55 ms.
 - A page seen in the last 30 seconds comes back in 9 to 21 ms, without asking the server.
-- **Check 14 is not fully met.** Opened from the menu the first time, or after 30 seconds, a page takes about 320 ms. Its data arrives after 32 ms, but React keeps a loading outline on screen for at least 300 ms so that it doesn't flicker. Avoiding it means showing no outline, so a click would seem to do nothing on a slow phone connection.
+- At first, opened from the menu the first time, or after 30 seconds, a page takes about 320 ms. Its data arrives after 32 ms, but React keeps a loading outline on screen for at least 300 ms so that it doesn't flicker. The owner asked for it to be faster.
+- Now the page before stays until the next is ready, and the outline shows only if that takes over 200 ms. Opening takes 17 to 83 ms, also after 30 seconds and at phone width. With the database stopped, the outline came after 216 ms and then the page.
 - Member and role changes clear nothing, because nothing about members or roles is cached.
 - The seconds-long waits seen before were the development server compiling. That still happens on port 4100.
 - In a browser tab that isn't on screen, pages of the real build don't become interactive until they are shown. Tests in a hidden browser must bring it forward first.
