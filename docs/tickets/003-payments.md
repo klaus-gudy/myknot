@@ -1,6 +1,6 @@
 # 003: Payments and balances
 
-- **Status:** draft
+- **Status:** approved (2026-12-27)
 - **Phase:** 3
 - **Created:** 2026-12-27
 
@@ -43,15 +43,15 @@ Assumed, not confirmed:
 
 | # | Question | Recommendation | Why | Answer |
 |---|---|---|---|---|
-| 1 | How is a wrong payment corrected? | Void it and record it again. No editing or deleting. A voided payment stays visible, crossed out, with who voided it and why, and counts for nothing | People must be able to trust the money record. Editing would let an amount change without a trace | |
-| 2 | Who can void a payment? | Anyone who can record one (`contributions.record`) | The treasurer can fix their own mistakes, and the name is kept. Limiting it to the owner or Chairperson needs a new permission and a change to existing events | |
-| 3 | Can someone pay more than they pledged, or without a pledge? | Yes. They owe nothing, and the extra is shown | It happens, and refusing it would make the record wrong. The pledge stays as promised | |
-| 4 | What is recorded with a payment? | Amount, date received, method (cash, mobile money or bank) and an optional reference such as the M-Pesa code | Enough to check against a phone or bank statement | |
-| 5 | Can a contributor with payments be deleted? | No, even if every payment was voided | Deleting them would erase the money history. Their name, phone and pledge can still be edited | |
+| 1 | How is a wrong payment corrected? | Void it and record it again. No editing or deleting. A voided payment stays visible, crossed out, with who voided it and why, and counts for nothing | People must be able to trust the money record. Editing would let an amount change without a trace | As recommended |
+| 2 | Who can void a payment? | Anyone who can record one (`contributions.record`) | The treasurer can fix their own mistakes, and the name is kept. Limiting it to the owner or Chairperson needs a new permission and a change to existing events | As recommended |
+| 3 | Can someone pay more than they pledged, or without a pledge? | Yes. They owe nothing, and the extra is shown | It happens, and refusing it would make the record wrong. The pledge stays as promised | As recommended |
+| 4 | What is recorded with a payment? | Amount, date received, method (cash, mobile money or bank) and an optional reference such as the M-Pesa code | Enough to check against a phone or bank statement | As recommended |
+| 5 | Can a contributor with payments be deleted? | No, even if every payment was voided | Deleting them would erase the money history. Their name, phone and pledge can still be edited | As recommended |
 
 ## Proposed change
 
-Follows the recommendations above.
+Follows the answers above.
 
 - **Data:** a new `Payment` table.
   - `id`, `eventId`, `contributorId`, `amount` (whole shillings, at least 1), `receivedOn` (a date without a time), `method`, `reference` (optional), `recordedById`, `createdAt`.
