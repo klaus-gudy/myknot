@@ -1,4 +1,5 @@
 import { HandCoins } from "lucide-react";
+import Link from "next/link";
 import { Suspense } from "react";
 import { AddContributorDialog } from "@/components/contributors/add-contributor-dialog";
 import { ContributorActions } from "@/components/contributors/contributor-actions";
@@ -85,7 +86,12 @@ async function Contributors({ params }: { params: PageProps<"/e/[slug]/contribut
                   {contributors.map((c) => (
                     <TableRow key={c.id}>
                       <TableCell className="font-medium wrap-anywhere whitespace-normal">
-                        {c.name}
+                        <Link
+                          href={`/e/${event.slug}/contributors/${c.id}`}
+                          className="underline-offset-4 hover:underline"
+                        >
+                          {c.name}
+                        </Link>
                         {/* On phones the number sits under the name, so the pledge and menu fit. */}
                         {c.phone && (
                           <span className="block font-normal text-muted-foreground tabular-nums sm:hidden">
