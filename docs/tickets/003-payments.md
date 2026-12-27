@@ -89,11 +89,11 @@ Collecting money, matching M-Pesa messages, receipts, reminders, refunds, import
 - [x] 2. A zero, negative, decimal or non-number amount, a future date, or an unknown method shows an error and keeps what was typed
 - [x] 3. Sending the same form twice records one payment
 - [x] 4. A contributor with a payment cannot be deleted, and the screen says why. One without payments still can
-- [ ] 5. A Committee member sees payments but no record or void buttons, and cannot do either by calling the action directly
+- [x] 5. A Committee member sees payments but no record or void buttons, and cannot do either by calling the action directly
 - [x] 6. A Secretary or Member sees no payment data and gets "not found" on the contributor's page
-- [ ] 7. Nobody can see, record or void a payment through another event
-- [ ] 8. A Treasurer voids a payment with a reason. It stays visible, crossed out, with who and why, and the balance goes back up
-- [ ] 9. A payment cannot be voided twice or without a reason
+- [x] 7. Nobody can see, record or void a payment through another event
+- [x] 8. A Treasurer voids a payment with a reason. It stays visible, crossed out, with who and why, and the balance goes back up
+- [x] 9. A payment cannot be voided twice or without a reason
 - [ ] 10. Paying more than pledged shows the extra, and does not lower what others still owe in the event total
 - [ ] 11. The list and dashboard show the right received and still expected amounts, leaving out voided payments
 - [ ] 12. Every new or changed screen fits at phone width (375px)
@@ -112,7 +112,7 @@ Collecting money, matching M-Pesa messages, receipts, reminders, refunds, import
 - **Result:** mistakes can be corrected without hiding them.
 - **Touches:** `app/actions/payments.ts`, the payment list, a void dialog
 - **Checks:** 8, 9, the voiding parts of 5 and 7, and 12
-- **Status:** planned
+- **Status:** done (2026-12-27)
 
 ### Slice 3: Totals
 
@@ -133,3 +133,12 @@ Slice 1:
 - Days before 2000 are refused, to catch a half-typed year.
 - `lib/money.ts` needed no change. The action refuses zero.
 - The invite dialog's Role list changes its default after an error in the same way that made Base UI log a warning in the payment form. Harmless, not changed here.
+
+Slice 2:
+
+- Checks 5 and 7 are complete now that voiding exists. Check 12 passed for this slice and stays open for slice 3.
+- Voiding is final. There is no undo: record the payment again if it was voided by mistake.
+- A reason is 3 to 200 characters, and everyone who can see contributions can read it.
+- If someone else voided the payment first, the dialog stays open and says so, while the list behind it refreshes.
+- If a form is sent again after its payment was voided, it no longer reports "saved", because nothing counts.
+- The day a payment was voided is stored but not shown.
