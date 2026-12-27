@@ -23,7 +23,7 @@ export default function EventLayout({ children, params }: LayoutProps<"/e/[slug]
 
 async function EventSidebar({ params }: { params: LayoutProps<"/e/[slug]">["params"] }) {
   const { slug } = await params;
-  const { session, event, membership, isOwner } = await getEventContext(slug);
+  const { session, event, membership, me } = await getEventContext(slug);
 
   // Remember the last event opened, so "/" and login return here.
   if (session.activeEventId !== event.id) await setActiveEvent(session.id, event.id);
@@ -35,7 +35,7 @@ async function EventSidebar({ params }: { params: LayoutProps<"/e/[slug]">["para
       current={{ id: event.id, name: event.name, slug: event.slug, roleName: membership.role.name }}
       events={events}
       user={{ name: session.user.name, phone: formatPhone(session.user.phone) }}
-      member={{ isOwner, permissions: membership.role.permissions }}
+      member={me}
     />
   );
 }
