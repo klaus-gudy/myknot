@@ -149,7 +149,7 @@ async function Payments({ params, searchParams }: Pick<Props, "params" | "search
                         <span className="block whitespace-nowrap">{formatTime(p.createdAt)}</span>
                       </TableCell>
                       <TableCell className="align-top lg:align-middle">
-                        <PaymentAmount slug={event.slug} payment={p} canVoid={canRecord} />
+                        <PaymentAmount slug={event.slug} payment={p} from={p.contributor.name} canVoid={canRecord} />
                       </TableCell>
                     </TableRow>
                   );
