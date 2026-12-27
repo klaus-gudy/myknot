@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageHeading, PageSkeleton } from "@/components/event/page-heading";
 import { RecordPaymentDialog } from "@/components/payments/record-payment-dialog";
+import { VoidPaymentDialog } from "@/components/payments/void-payment-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -19,6 +21,7 @@ import { formatAmount } from "@/lib/money";
 import { PAYMENT_METHOD_LABELS } from "@/lib/payment-methods";
 import { getContributorWithPayments } from "@/lib/payments";
 import { can } from "@/lib/permissions";
+import { cn } from "@/lib/utils";
 
 type Props = PageProps<"/e/[slug]/contributors/[contributorId]">;
 
@@ -37,6 +40,7 @@ async function ContributorDetails({ params }: { params: Props["params"] }) {
   if (!found) notFound();
   const { contributor, payments, paid, owed, extra } = found;
   const canRecord = can(me, "contributions.record");
+  const voidedCount = payments.filter((p) => p.voidedAt).length;
 
   return (
     <>
@@ -72,7 +76,7 @@ async function ContributorDetails({ params }: { params: Props["params"] }) {
           <CardDescription>
             {payments.length === 0
               ? "No payments yet."
-              : `${payments.length} ${payments.length === 1 ? "payment" : "payments"}`}
+              : `${payments.length} ${payments.length === 1 ? "payment" : "payments"}${voidedCount > 0 ? `, ${voidedCount} voided` : ""}`}
           </CardDescription>
         </CardHeader>
         {payments.length > 0 && (
@@ -90,19 +94,44 @@ async function ContributorDetails({ params }: { params: Props["params"] }) {
                 {payments.map((p) => {
                   const how = [PAYMENT_METHOD_LABELS[p.method], p.reference].filter(Boolean).join(" · ");
                   const by = p.recordedBy?.name ?? "—";
+                  const day = formatDay(p.receivedOn);
+                  const voidNote = p.voidedAt && (
+                    <span className="block text-muted-foreground">
+                      Voided by {p.voidedBy?.name ?? "—"}: {p.voidReason}
+                    </span>
+                  );
                   return (
                     <TableRow key={p.id}>
-                      <TableCell className="wrap-anywhere whitespace-normal">
-                        {formatDay(p.receivedOn)}
+                      <TableCell className="w-full wrap-anywhere whitespace-normal lg:w-auto">
+                        <span className="flex flex-wrap items-center gap-x-2">
+                          <span className={cn(p.voidedAt && "line-through")}>{day}</span>
+                          {p.voidedAt && <Badge variant="secondary">Voided</Badge>}
+                        </span>
                         {/* Without room for every column, details sit under the date. */}
                         <span className="block text-muted-foreground lg:hidden">{how}</span>
                         <span className="block text-muted-foreground lg:hidden">By {by}</span>
+                        <span className="lg:hidden">{voidNote}</span>
                       </TableCell>
-                      <TableCell className="hidden wrap-anywhere whitespace-normal lg:table-cell">{how}</TableCell>
+                      <TableCell className="hidden wrap-anywhere whitespace-normal lg:table-cell">
+                        {how}
+                        {voidNote}
+                      </TableCell>
                       <TableCell className="hidden wrap-anywhere whitespace-normal text-muted-foreground lg:table-cell">
                         {by}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums">{formatAmount(p.amount)}</TableCell>
+                      <TableCell>
+                        <div className="flex flex-col items-end gap-1 tabular-nums lg:flex-row-reverse lg:items-center lg:gap-3">
+                          <span className={cn(p.voidedAt && "text-muted-foreground line-through")}>
+                            {formatAmount(p.amount)}
+                          </span>
+                          {canRecord && (
+                            <VoidPaymentDialog
+                              slug={event.slug}
+                              payment={{ id: p.id, amount: formatAmount(p.amount), day, voided: p.voidedAt !== null }}
+                            />
+                          )}
+                        </div>
+                      </TableCell>
                     </TableRow>
                   );
                 })}
