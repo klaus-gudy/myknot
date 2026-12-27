@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Figure } from "@/components/contributors/figure";
 import { PageHeading, PageSkeleton } from "@/components/event/page-heading";
-import { PaymentAmount, PaymentDay, VoidNote, howPaid } from "@/components/payments/payment-parts";
+import { PaymentAmount, RecordedBy, VoidButton } from "@/components/payments/payment-parts";
 import { RecordPaymentDialog } from "@/components/payments/record-payment-dialog";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -112,36 +112,28 @@ async function ContributorDetails({ params }: { params: Props["params"] }) {
               <TableHeader>
                 <TableRow>
                   <TableHead>Received</TableHead>
-                  <TableHead className="hidden lg:table-cell">Method</TableHead>
-                  <TableHead className="hidden lg:table-cell">Recorded</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
+                  <TableHead>Recorded by</TableHead>
+                  {canRecord && (
+                    <TableHead className="w-0">
+                      <span className="sr-only">Actions</span>
+                    </TableHead>
+                  )}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {payments.map((p) => (
                   <TableRow key={p.id}>
-                    <TableCell className="w-full wrap-anywhere whitespace-normal lg:w-auto">
-                      <PaymentDay payment={p} />
-                      {/* Without room for every column, details sit under the date. */}
-                      <div className="text-muted-foreground lg:hidden">
-                        <span className="block">{howPaid(p)}</span>
-                        <span className="block">
-                          By {p.recordedBy?.name ?? "—"}, {formatTime(p.createdAt)}
-                        </span>
-                        <VoidNote payment={p} />
-                      </div>
+                    <TableCell className="align-top font-medium">
+                      <PaymentAmount payment={p} />
                     </TableCell>
-                    <TableCell className="hidden wrap-anywhere whitespace-normal lg:table-cell">
-                      {howPaid(p)}
-                      <VoidNote payment={p} />
+                    <TableCell className="wrap-anywhere whitespace-normal">
+                      <RecordedBy payment={p} />
                     </TableCell>
-                    <TableCell className="hidden wrap-anywhere whitespace-normal text-muted-foreground lg:table-cell">
-                      {p.recordedBy?.name ?? "—"}
-                      <span className="block whitespace-nowrap">{formatTime(p.createdAt)}</span>
-                    </TableCell>
-                    <TableCell>
-                      <PaymentAmount slug={event.slug} payment={p} from={contributor.name} canVoid={canRecord} />
-                    </TableCell>
+                    {canRecord && (
+                      <TableCell className="align-top">
+                        <VoidButton slug={event.slug} payment={p} from={contributor.name} />
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>
