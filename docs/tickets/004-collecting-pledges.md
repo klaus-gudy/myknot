@@ -147,7 +147,7 @@ Own side:
 - [x] A collector cannot see, search, count, open, edit or delete another member's contributor
 - [x] A collector's dashboard shows only their own figures
 - [x] A collector cannot record or void a payment
-- [ ] The By member totals equal the dashboard totals, including "Not assigned"
+- [x] The By member totals equal the dashboard totals, including "Not assigned"
 - [x] Existing events get the new defaults, and a role someone changed is left alone
 
 Links:
@@ -190,7 +190,7 @@ Import:
 - **Result:** overseers see what each member brought in, and can move people between members.
 - **Touches:** contributor tabs, By member table, reassign action.
 - **Checks:** totals match, collectors cannot open it or move people.
-- **Status:** planned
+- **Status:** done (2026-12-27)
 
 ### Slice 5: Pledge links
 
@@ -231,3 +231,9 @@ Slice 3:
 - When a phone is taken by someone the collector can't see, they are told it is already in the event, not by whom. One person per event makes this unavoidable.
 - The permission windows ran off short phone screens with five choices, so they scroll now.
 - "See contributions" is now called "See everyone's contributions".
+
+Slice 4:
+- Tabs live in the address (`?view=`), so refresh, back, search and paging keep them. Someone who sees everyone but doesn't collect has no "My people" tab.
+- By member has a row for every member who may collect, even with nobody yet, and keeps a row for someone who left or stopped collecting, marked "No longer collects". Their people stay with them until someone moves them.
+- People can only be moved to an active member who may collect, or to "Not assigned". Only those who handle money can move them.
+- A name in By member opens that member's people.
