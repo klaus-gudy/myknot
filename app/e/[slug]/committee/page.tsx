@@ -69,8 +69,10 @@ async function Committee({
   const assignableRoles = roles.filter((role) =>
     canAssignRole(me, role.permissions),
   );
+  // The default role can be given more than this member may hand out. Then
+  // suggest the last one they can, never the most senior.
   const defaultRole =
-    roles.find((role) => role.isDefault) ?? assignableRoles[0];
+    assignableRoles.find((role) => role.isDefault) ?? assignableRoles.at(-1);
 
   return (
     <>
