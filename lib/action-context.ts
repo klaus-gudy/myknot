@@ -1,11 +1,12 @@
-import { revalidatePath } from "next/cache";
+import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth/session";
+import { contributionsTag } from "@/lib/contribution-cache";
 import { editableContributors } from "@/lib/contributor-access";
 import { getEventForMember } from "@/lib/events";
 import { PERMISSION_CHOICES, can, type Permission } from "@/lib/permissions";
 
-// Checks shared by server actions. Kept out of the "use server" files, where
+// Checks shared by server actions, and what they do after a change. Kept out of the "use server" files, where
 // every export becomes an endpoint anyone can call.
 
 /** Loads the signed-in user's membership in the event, or throws. */
@@ -50,10 +51,11 @@ export function requireChoices(chosen: unknown): string[] {
   return chosen;
 }
 
-/** The lists, the dashboard and the contributor's own page all show their figures. */
-export function revalidateContributorPages(slug: string, contributorId?: string) {
-  if (contributorId) revalidatePath(`/e/${slug}/contributors/${contributorId}`);
-  revalidatePath(`/e/${slug}/contributors`);
-  revalidatePath(`/e/${slug}/payments`);
-  revalidatePath(`/e/${slug}`);
+/**
+ * Every action that changes an event's contributors, payments or pledges ends
+ * with this. The next page anyone opens reads them again, and whoever made the
+ * change also sees it on the screen they are on.
+ */
+export function contributionsChanged(eventId: string) {
+  updateTag(contributionsTag(eventId));
 }
