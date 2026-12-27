@@ -13,8 +13,8 @@ myknot helps a committee plan an event together in one place. The first use is w
 | Owner | Create the event, bring in the committee, keep control |
 | Chairperson | See and manage everything |
 | Secretary | Invite and manage members, organize tasks |
-| Treasurer | Record contributions and manage the budget |
-| Committee | Handle tasks and see contributions |
+| Treasurer | Record contributions from everyone and manage the budget |
+| Committee | Handle tasks, and collect from their own people |
 | Member | See the event |
 
 The owner is a fact about the event, not a role. The rest are default roles.
@@ -29,6 +29,7 @@ Use these words in the interface, the code and the tickets.
 | Member | A user who has joined an event, with one role in it |
 | Permission | Something a member may do. Comes from their role, or is given to one person as an extra. Never call these "powers" |
 | Contributor | A person supporting the event with money. Needs no account |
+| Collector | A member who collects from their own people, and sees only those |
 | Pledge | The amount a contributor has promised |
 | Payment | Money actually received from a contributor |
 | Void | Mark a wrong payment as not counting. It stays visible |
