@@ -18,6 +18,12 @@ If `npm run db:up` fails after Docker restarts (for example "Could not attach to
 npm run db:recreate
 ```
 
+To try the app with a lot of data, add a large made-up event. The accounts to log in with, and their password, are at the top of `scripts/seed-demo.ts`:
+
+```bash
+npm run db:demo
+```
+
 Then run the development server:
 
 ```bash
