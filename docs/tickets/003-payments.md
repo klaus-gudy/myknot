@@ -1,6 +1,6 @@
 # 003: Payments and balances
 
-- **Status:** in progress (approved 2026-12-27)
+- **Status:** done (2026-12-27)
 - **Phase:** 3
 - **Created:** 2026-12-27
 
@@ -149,3 +149,9 @@ Slice 3:
 - Check 6 was checked again: Secretaries and Members get none of the new figures, in the page or its source.
 - Recording or voiding a payment now refreshes the list and the dashboard as well as the contributor's page.
 - The dashboard keeps members and roles in one row and the money figures in another.
+
+Closing review (2026-12-27):
+
+- All 12 checks were verified again: types, lint, 173 tests, the production build and the migrations from a fresh clone, and every screen in the browser at phone width.
+- Every payment and contributor query is limited to the event, and every action checks session, membership and permission. No code changed.
+- In development, the "not found" page can show a "negative time stamp" error for `ContributorDetails`. It comes from Next.js's own timing code. The page works and shows no data.
