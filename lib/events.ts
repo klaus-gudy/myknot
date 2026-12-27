@@ -51,7 +51,7 @@ export async function createEventWithOwner(ownerId: string, name: string) {
  * Loads an event by slug together with the user's membership in it. Returns
  * null unless the user is an active member, so callers cannot read events
  * they do not belong to. `me` is what they may do: check it with `can`, never
- * the role's own permissions, which leave out powers given to this person.
+ * the role's own permissions, which leave out permissions given to this person.
  */
 export async function getEventForMember(slug: string, userId: string) {
   const event = await prisma.event.findUnique({
