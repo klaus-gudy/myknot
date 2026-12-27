@@ -1,7 +1,7 @@
 import { can } from "@/lib/permissions";
 
-/** Which of an event's contributors something covers: all, or one member's own people. */
-export type ContributorScope = "everyone" | { collectorId: string };
+/** Which of an event's contributors something covers: all, one member's own people, or (null) those not assigned. */
+export type ContributorScope = "everyone" | { collectorId: string | null };
 
 type Member = Parameters<typeof can>[0] & { userId: string };
 
