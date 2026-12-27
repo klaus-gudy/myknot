@@ -10,7 +10,7 @@ import { pageOfPayments, pledgeStanding } from "@/lib/payment-list";
 import { prisma } from "@/lib/prisma";
 import { addMember, createEvent, redirectOf, signInAs, signOut } from "./helpers";
 
-type Paid = { amount: number; day: string; reference?: string; at?: string };
+type Paid = { amount: number; day: string };
 
 async function addPerson(
   event: { id: string },
@@ -23,14 +23,11 @@ async function addPerson(
       ...person,
       eventId: event.id,
       payments: {
-        create: paid.map(({ amount, day, reference, at }) => ({
+        create: paid.map(({ amount, day }) => ({
           eventId: event.id,
           amount,
-          reference,
           recordedById,
-          receivedOn: new Date(day),
-          createdAt: new Date(at ?? "2026-12-20T10:00:00Z"),
-          method: "MOBILE_MONEY" as const,
+          createdAt: new Date(day),
           submissionId: crypto.randomUUID(),
         })),
       },
@@ -48,7 +45,7 @@ async function sideBySide() {
     event,
     { name: "Asha Ali", phone: "+255712000001", pledgeAmount: 50_000, collectorId: neema.id },
     [
-      { amount: 10_000, day: "2026-12-01", reference: "QX12ABC" },
+      { amount: 10_000, day: "2026-12-01" },
       { amount: 15_000, day: "2026-12-10" },
     ],
     treasurer.id,
@@ -56,12 +53,12 @@ async function sideBySide() {
   const baraka = await addPerson(
     event,
     { name: "Baraka Ali", phone: "+255713000002", pledgeAmount: 20_000, collectorId: juma.id },
-    [{ amount: 25_000, day: "2026-12-05", reference: "QX99_ZZ" }],
+    [{ amount: 25_000, day: "2026-12-05" }],
   );
   const zawadi = await addPerson(event, { name: "Zawadi", pledgeAmount: 0 }, [{ amount: 7_000, day: "2026-12-03" }]);
   const other = await createEvent("Other");
   await addPerson(other.event, { name: "Asha Other", phone: "+255712000001", pledgeAmount: 0 }, [
-    { amount: 99_000, day: "2026-12-11", reference: "QX12ABC" },
+    { amount: 99_000, day: "2026-12-11" },
   ]);
   return { event, owner, treasurer, neema, juma, asha, baraka, zawadi, other };
 }
@@ -78,26 +75,23 @@ async function pageFor(user: { id: string }, search = "", page = 1, pageSize = 1
 const amounts = (found: { payments: { amount: number }[] }) => found.payments.map((p) => p.amount);
 
 describe("the payments page", () => {
-  test("shows a Treasurer every payment of this event, latest day first, with its details", async () => {
+  test("shows a Treasurer every payment of this event, latest first, with its details", async () => {
     const found = await pageFor(world.treasurer);
     expect(amounts(found)).toEqual([15_000, 25_000, 7_000, 10_000]);
     expect(found).toMatchObject({ total: 4, matches: 4, page: 1, pageCount: 1 });
     expect(found.payments[3]).toMatchObject({
-      receivedOn: new Date("2026-12-01"),
-      createdAt: new Date("2026-12-20T10:00:00Z"),
-      method: "MOBILE_MONEY",
-      reference: "QX12ABC",
+      createdAt: new Date("2026-12-01"),
       recordedBy: { name: "Treasurer" },
-      contributor: { id: world.asha.id, name: "Asha Ali", paid: 25_000, pledgeAmount: 50_000 },
+      contributor: { id: world.asha.id, name: "Asha Ali", phone: "+255712000001", pledgeAmount: 50_000 },
     });
   });
 
-  test("pages through many payments of one day, showing each once, the last recorded first", async () => {
+  test("pages through many payments of one moment, showing each once", async () => {
     const moments = ["2026-12-21T10:00:00Z", "2026-12-21T11:00:00Z"];
     await addPerson(
       world.event,
       { name: "Many", pledgeAmount: 0 },
-      Array.from({ length: 21 }, (_, i) => ({ amount: 100 + i, day: "2026-12-15", at: moments[i % 2] })),
+      Array.from({ length: 21 }, (_, i) => ({ amount: 100 + i, day: moments[i % 2] })),
     );
     const pages = await Promise.all([1, 2, 3].map((page) => pageOfPayments(world.event.id, "everyone", { search: "", page, pageSize: 10 })));
     const all = pages.flatMap((p) => p.payments);
@@ -112,10 +106,8 @@ describe("the payments page", () => {
     ["0712000001", [15_000, 10_000]],
     ["255712000001", [15_000, 10_000]],
     ["+255 712 000 001", [15_000, 10_000]],
-    ["qx12", [10_000]],
-    ["QX", [25_000, 10_000]],
     // Typed as text, not as the database's wildcard for any letter.
-    ["9_", [25_000]],
+    ["_", []],
     ["%", []],
     ["nobody", []],
   ])("searching %j", async (search, expected) => {
@@ -124,7 +116,7 @@ describe("the payments page", () => {
     expect(found).toMatchObject({ matches: expected.length, total: 4 });
   });
 
-  test("keeps a voided payment, with who and why, out of every paid amount", async () => {
+  test("keeps a voided payment, with who and why, and stops counting it", async () => {
     await signInAs(world.treasurer);
     const payment = await prisma.payment.findFirstOrThrow({ where: { contributorId: world.asha.id, amount: 15_000 } });
     const form = new FormData();
@@ -136,13 +128,14 @@ describe("the payments page", () => {
       voidedAt: expect.any(Date),
       voidReason: "Typed twice",
       voidedBy: { name: "Treasurer" },
-      contributor: { paid: 10_000 },
     });
+    expect((await getContributorWithPayments(world.event.id, "everyone", world.asha.id))?.paid).toBe(10_000);
   });
 
   test("agrees with each person's own page and the dashboard", async () => {
     const { payments } = await pageFor(world.treasurer);
-    const paid = new Map(payments.map((p) => [p.contributor.id, p.contributor.paid]));
+    const paid = new Map<string, number>();
+    for (const { contributor, amount } of payments) paid.set(contributor.id, (paid.get(contributor.id) ?? 0) + amount);
     for (const [id, amount] of paid) {
       expect((await getContributorWithPayments(world.event.id, "everyone", id))?.paid).toBe(amount);
     }
@@ -157,12 +150,12 @@ describe("who sees which payments", () => {
     const found = await pageFor(world.neema);
     expect(amounts(found)).toEqual([15_000, 10_000]);
     expect(found).toMatchObject({ total: 2, matches: 2 });
-    for (const search of ["ali", "QX", "qx99", "713000002", "Baraka", "Zawadi"]) {
+    for (const search of ["ali", "713000002", "Baraka", "Zawadi"]) {
       const { payments, total } = await pageFor(world.neema, search);
       expect(payments.every((p) => p.contributor.id === world.asha.id)).toBe(true);
       expect(total).toBe(2);
     }
-    expect(await pageFor(world.neema, "qx99")).toMatchObject({ matches: 0 });
+    expect(await pageFor(world.neema, "Baraka")).toMatchObject({ matches: 0 });
     expect(amounts(await pageFor(world.juma))).toEqual([25_000]);
   });
 
@@ -198,9 +191,7 @@ describe("recording from the lists", () => {
   const find = (search: string) => searchPayers(world.event.slug, search);
   function pay(contributorId: string, submissionId = crypto.randomUUID() as string) {
     const form = new FormData();
-    for (const [key, value] of Object.entries({ amount: "5,000", receivedOn: "2026-12-12", method: "CASH" })) {
-      form.set(key, value);
-    }
+    form.set("amount", "5,000");
     return recordPayment(world.event.slug, contributorId, submissionId, undefined, form);
   }
 
