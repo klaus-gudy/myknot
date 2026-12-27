@@ -1,15 +1,14 @@
 import { describe, expect, test } from "vitest";
 import { deleteContributor } from "@/app/actions/contributors";
 import { recordPayment, voidPayment } from "@/app/actions/payments";
-import { todayInTanzania } from "@/lib/dates";
 import { balanceOf, getContributorWithPayments } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 import { addMember, createEvent, redirectOf, signInAs, signOut } from "./helpers";
 
-type Values = { amount?: string; receivedOn?: string; method?: string; reference?: string };
+type Values = { amount?: string };
 type Target = { event: { slug: string }; asha: { id: string } };
 
-const GOOD = { amount: "20,000", receivedOn: "2026-12-01", method: "MOBILE_MONEY", reference: "QX12ABC" };
+const GOOD = { amount: "20,000" };
 
 /** Calls the action the way a request would. Each call is a new form unless given a submission id. */
 function pay({ event, asha }: Target, values: Values = {}, submissionId: string = crypto.randomUUID()) {
@@ -35,8 +34,6 @@ async function eventWithPayment(name?: string) {
       eventId: world.event.id,
       contributorId: world.asha.id,
       amount: 20_000,
-      receivedOn: new Date("2026-12-01"),
-      method: "CASH",
       submissionId: "original",
       recordedById: world.owner.id,
     },
@@ -59,7 +56,7 @@ describe("recording a payment", () => {
     await signInAs(treasurer);
 
     expect(await pay(world)).toEqual({ status: "saved" });
-    expect(await pay(world, { amount: "5000", receivedOn: "2026-12-10", method: "CASH", reference: " " })).toEqual({
+    expect(await pay(world, { amount: "5000" })).toEqual({
       status: "saved",
     });
 
@@ -69,54 +66,42 @@ describe("recording a payment", () => {
       owed: 25_000,
       extra: 0,
       payments: [
-        { amount: 5_000, method: "CASH", reference: null },
-        {
-          amount: 20_000,
-          method: "MOBILE_MONEY",
-          reference: "QX12ABC",
-          receivedOn: new Date("2026-12-01T00:00:00Z"),
-          recordedBy: { name: treasurer.name },
-        },
+        { amount: 5_000 },
+        { amount: 20_000, recordedBy: { name: treasurer.name } },
       ],
     });
   });
 
-  test("today is accepted", async () => {
+  test("the time is saved by itself, and nothing else that is sent", async () => {
     const world = await eventWithAsha();
     await signInAs(world.owner);
-    expect(await pay(world, { receivedOn: todayInTanzania() })).toEqual({ status: "saved" });
+    const before = Date.now();
+    const form = new FormData();
+    for (const [key, value] of Object.entries({ amount: "20,000", createdAt: "2020-01-01", recordedById: "x" })) form.set(key, value);
+    expect(await recordPayment(world.event.slug, world.asha.id, "form", undefined, form)).toEqual({ status: "saved" });
+    const { createdAt, recordedById } = await prisma.payment.findFirstOrThrow();
+    expect(createdAt.getTime()).toBeGreaterThanOrEqual(before - 1000);
+    expect(recordedById).toBe(world.owner.id);
   });
 
   test.each([
-    ["amount", { amount: "" }],
-    ["amount", { amount: "0" }],
-    ["amount", { amount: "-5" }],
-    ["amount", { amount: "50.5" }],
-    ["amount", { amount: "lots" }],
-    ["amount", { amount: "9,999,999,999" }],
-    ["receivedOn", { receivedOn: "" }],
-    ["receivedOn", { receivedOn: "2026-02-30" }],
-    ["receivedOn", { receivedOn: "0026-12-01" }],
-    ["receivedOn", { receivedOn: "2999-01-01" }],
-    ["method", { method: "" }],
-    ["method", { method: "CHEQUE" }],
-    ["method", { method: "toString" }],
-    ["reference", { reference: "x".repeat(61) }],
-  ])("a bad %s is refused and what was typed is kept: %j", async (field, bad) => {
+    "",
+    "0",
+    "-5",
+    "50.5",
+    "lots",
+    "9,999,999,999",
+  ])("a bad amount is refused and what was typed is kept: %j", async (amount) => {
     const world = await eventWithAsha();
     await signInAs(world.owner);
-    const result = await pay(world, bad);
-
-    if (result?.status !== "error") throw new Error("Expected an error");
-    expect(Object.keys(result.fieldErrors)).toEqual([field]);
-    expect(result.values).toEqual({ ...GOOD, ...bad });
+    expect(await pay(world, { amount })).toEqual({ status: "error", amount, amountError: expect.any(String) });
     expect(await prisma.payment.count()).toBe(0);
   });
 
   test("the database refuses an amount below 1, whatever the code does", async () => {
     const { event, asha } = await eventWithAsha();
-    const zero = { eventId: event.id, contributorId: asha.id, amount: 0, receivedOn: new Date(), submissionId: "x" };
-    await expect(prisma.payment.create({ data: { ...zero, method: "CASH" } })).rejects.toThrow();
+    const zero = { eventId: event.id, contributorId: asha.id, amount: 0, submissionId: "x" };
+    await expect(prisma.payment.create({ data: zero })).rejects.toThrow();
   });
 });
 
@@ -140,8 +125,8 @@ describe("sending the same form twice", () => {
 
     expect(await pay(world, { amount: "30,000" }, "form-1")).toMatchObject({
       status: "error",
-      formError: expect.stringContaining("already recorded TZS 20,000 for Dec 1, 2026"),
-      values: { amount: "30,000" },
+      formError: expect.stringContaining("already recorded TZS 20,000 on "),
+      amount: "30,000",
     });
     expect(await prisma.payment.findMany()).toMatchObject([{ amount: 20_000 }]);
   });
