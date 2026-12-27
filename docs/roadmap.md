@@ -1,6 +1,6 @@
 # Roadmap
 
-**Now:** Phase 3 is done. Phase 4 is approved and not started. Next: `/build-slice 004 1`.
+**Now:** Phase 3 is done. Phase 4 is in progress: slice 1 of ticket [004](tickets/004-collecting-pledges.md) is done. Next: `/build-slice 004 2`.
 
 Status words: `planned`, `in progress`, `done`. A phase is done only when every line under "Done when" has been checked in the running app or by a test. The order after phase 2 is a proposal.
 
@@ -34,7 +34,7 @@ Outcome: the treasurer records money received, and balances are correct. Must al
 
 Ticket: [003-payments](tickets/003-payments.md). Its acceptance checks are the finish line.
 
-## Phase 4: Collecting pledges (planned)
+## Phase 4: Collecting pledges (in progress)
 
 Outcome: each member collects pledges from their own people through their own link, overseers see the whole picture, and powers can be given to a role or to one person.
 
