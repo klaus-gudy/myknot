@@ -15,11 +15,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { editableContributors } from "@/lib/contributor-access";
 import { pageOfContributors } from "@/lib/contributors";
-import { requireEventPermission } from "@/lib/event-context";
+import { requireContributorView } from "@/lib/event-context";
 import { readListParams } from "@/lib/list-params";
 import { formatAmount } from "@/lib/money";
-import { can } from "@/lib/permissions";
 import { formatPhone } from "@/lib/phone";
 
 type Props = PageProps<"/e/[slug]/contributors">;
@@ -34,10 +34,11 @@ export default function ContributorsPage({ params, searchParams }: Props) {
 
 async function Contributors({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
   const { slug } = await params;
-  const { event, me } = await requireEventPermission(slug, "contributions.view");
-  const canRecord = can(me, "contributions.record");
+  const { event, me, scope } = await requireContributorView(slug);
+  const onlyOwn = scope !== "everyone";
+  const editable = editableContributors(me);
   const { search, page: asked, pageSize } = readListParams(await searchParams);
-  const found = await pageOfContributors(event.id, { search, page: asked, pageSize });
+  const found = await pageOfContributors(event.id, scope, { search, page: asked, pageSize });
   const { total, matches, page, pageCount } = found;
   const contributors = found.contributors.map((c) => ({ ...c, phone: c.phone && formatPhone(c.phone) }));
   const path = `/e/${event.slug}/contributors`;
@@ -45,8 +46,15 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <PageHeading title="Contributors" description="People supporting this event and what they've pledged and paid." />
-        {canRecord && <AddContributorDialog slug={event.slug} />}
+        <PageHeading
+          title="Contributors"
+          description={
+            onlyOwn
+              ? "The people you collect from, and what they've pledged and paid."
+              : "People supporting this event and what they've pledged and paid."
+          }
+        />
+        {editable && <AddContributorDialog slug={event.slug} />}
       </div>
 
       {total === 0 ? (
@@ -57,8 +65,8 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
             </div>
             <h2 className="font-medium">No contributors yet</h2>
             <p className="max-w-sm text-sm text-muted-foreground">
-              {canRecord
-                ? "Add the people supporting this event and what each of them has promised."
+              {editable
+                ? `Add the people ${onlyOwn ? "you collect from" : "supporting this event"} and what each of them has promised.`
                 : "Contributors will show here once the treasurer adds them."}
             </p>
           </CardContent>
@@ -67,7 +75,7 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
         <Card>
           <CardHeader className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <CardTitle>All contributors</CardTitle>
+              <CardTitle>{onlyOwn ? "Your people" : "All contributors"}</CardTitle>
               <CardDescription aria-live="polite">
                 {search && `${matches} of `}
                 {total} {total === 1 ? "person" : "people"}
@@ -83,7 +91,7 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
                   <TableHead className="hidden sm:table-cell">Phone</TableHead>
                   <TableHead className="text-right">Pledge</TableHead>
                   <TableHead className="hidden text-right lg:table-cell">Balance</TableHead>
-                  {canRecord && (
+                  {editable && (
                     <TableHead className="w-0">
                       <span className="sr-only">Actions</span>
                     </TableHead>
@@ -128,9 +136,11 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
                     <TableCell className="hidden text-right text-muted-foreground tabular-nums lg:table-cell">
                       {balanceText(c) ?? "—"}
                     </TableCell>
-                    {canRecord && (
+                    {editable && (
                       <TableCell>
-                        <ContributorActions slug={event.slug} contributor={c} />
+                        {(editable === "everyone" || c.collectorId === editable.collectorId) && (
+                          <ContributorActions slug={event.slug} contributor={c} />
+                        )}
                       </TableCell>
                     )}
                   </TableRow>
