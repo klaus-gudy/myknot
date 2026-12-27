@@ -1,3 +1,5 @@
+import { cacheLife, cacheTag } from "next/cache";
+import { CONTRIBUTIONS_LIFE, contributionsTag } from "@/lib/contribution-cache";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { contributorsIn, type ContributorScope } from "@/lib/contributor-access";
 import { contributorMatching } from "@/lib/contributors";
@@ -18,6 +20,9 @@ export async function pageOfPayments(
   scope: ContributorScope,
   { search, page, pageSize }: ListParams,
 ) {
+  "use cache";
+  cacheTag(contributionsTag(eventId));
+  cacheLife(CONTRIBUTIONS_LIFE);
   const inScope: Prisma.PaymentWhereInput = { eventId, contributor: contributorsIn(eventId, scope) };
   const found = search ? { contributor: contributorMatching(search) } : {};
   const where = { AND: [inScope, found] };
