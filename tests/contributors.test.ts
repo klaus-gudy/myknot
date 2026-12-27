@@ -138,6 +138,7 @@ describe("editing and deleting a contributor", () => {
           phone: "+255713000111",
           pledgeAmount: 80_000,
           collectorId: null,
+          collector: null,
           paid: 0,
           owed: 80_000,
           extra: 0,
