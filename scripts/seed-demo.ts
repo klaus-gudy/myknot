@@ -134,7 +134,7 @@ async function main() {
         createdAt: since(start),
       };
     }),
-    select: { id: true, phone: true, pledgeAmount: true, createdAt: true },
+    select: { id: true, name: true, phone: true, pledgeAmount: true, collectorId: true, createdAt: true },
   });
 
   const payments = contributors.flatMap((c) => {
@@ -176,17 +176,18 @@ async function main() {
   const links = await prisma.pledgeLink.createManyAndReturn({
     data: linked.map((m) => ({ eventId, userId: idOf(m), code: generateLinkCode(), createdAt: new Date(start) })),
   });
-  const known = contributors.find((c) => c.phone)!;
+  // Some pledged through a link themselves. Now and then someone changed their mind.
   await prisma.pledgeRequest.createMany({
-    data: Array.from({ length: 24 }, (_, i) => ({
-      eventId,
-      linkId: links[i % links.length].id,
-      name: personName(),
-      // The first comes from someone already on the list.
-      phone: i === 0 ? known.phone! : `+2557002${String(i * 113).padStart(5, "0")}`,
-      amount: pick([20, 50, 100, 200]) * 1000,
-      createdAt: since(now - 4 * 24 * 60 * 60 * 1000),
-    })),
+    data: contributors.flatMap(({ id, name, phone, pledgeAmount, collectorId, createdAt }) => {
+      const link = links.find((l) => l.userId === collectorId);
+      if (!link || !phone || pledgeAmount === 0 || !chance(0.4)) return [];
+      const sent = { eventId, linkId: link.id, contributorId: id, name, phone };
+      const changed = chance(0.15);
+      return [
+        { ...sent, amount: changed ? pledgeAmount * 2 : pledgeAmount, createdAt },
+        ...(changed ? [{ ...sent, amount: pledgeAmount, createdAt: since(createdAt.getTime()) }] : []),
+      ];
+    }),
   });
 
   console.log(`Created "${EVENT.name}": ${COMMITTEE.length} members, ${contributors.length} contributors, ${payments.length} payments.`);
