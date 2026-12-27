@@ -75,6 +75,7 @@ test("the dashboard shows the same totals, without another event's money", async
     totalPledged: 50_000,
     totalReceived: 20_000,
     totalOwed: 30_000,
+    byMember: expect.any(Array),
   });
 });
 
