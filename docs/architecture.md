@@ -61,6 +61,9 @@ Enforced so far: `members.invite`, `roles.manage`, `contributions.collect`, `con
 - Long lists are searched and paged by the database. `lib/list-params.ts` reads the search, page and page size from the address; `ListSearch` and `ListFooter` in `components/` are the controls. `pageOfContributors` is the example to copy.
 - Event pages live in `app/e/[slug]/` and share a layout with the sidebar. Navigation items are in `components/event/nav.ts`.
 - `cacheComponents` is on, so request-time data is read inside a `Suspense` boundary. Pages follow one shape: a sync page component, a `Suspense` with `PageSkeleton`, and an async component that does the work.
+- **Contribution data is cached per event** (`lib/contribution-cache.ts`). The event and the scope are part of what is cached, and access is checked before every read. Every action that changes contributors, payments or pledges ends with `contributionsChanged(eventId)`. A change made by a script shows after about a minute.
+- Sessions, memberships, roles and permissions are never cached, and nor is the list of who may collect, so a change to them needs no clearing.
+- The browser keeps pages it has shown for 30 seconds (`staleTimes` in `next.config.ts`, an experimental setting). A change made in the same browser, or logging out, clears them. Someone else's change can show up to 30 seconds late there.
 - Forms use server actions with `useActionState`. Expected mistakes come back as field errors with the typed values; broken access throws.
 - Phone numbers are stored one way, `+255712345678`, whichever way they were typed (`normalizePhone`), and shown as `0712 345 678` (`formatPhone`, on the server). Other countries keep their code.
 - `components/ui/` holds shadcn components. Feature components sit in a folder per feature.
@@ -68,6 +71,6 @@ Enforced so far: `members.invite`, `roles.manage`, `contributions.collect`, `con
 ## Tests
 
 - Tests in `tests/` call the real rules and server actions against a separate Postgres database. `tests/setup/database-url.ts` refuses any database whose name does not end in `_test`.
-- Only cookies and `revalidatePath` are replaced (`tests/setup/next.ts`). Tables are emptied before each test, and test files run one at a time.
+- Only cookies and `next/cache` are replaced (`tests/setup/next.ts`), so tests always read the database. `tests/contribution-cache.test.ts` checks that every change clears the cache; add new changes there. Tables are emptied before each test, and test files run one at a time.
 - `tests/helpers.ts` creates users, events and members, and signs in as any of them.
 - Pages are not tested automatically, because Vitest does not support async server components. Check them in the browser.
