@@ -6,7 +6,7 @@ import {
 } from "@/app/actions/contributors";
 import { visibleNav } from "@/components/event/nav";
 import { listContributors } from "@/lib/contributors";
-import { requireEventPermission } from "@/lib/event-context";
+import { requireContributorView } from "@/lib/event-context";
 import { DEFAULT_ROLES } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { addMember, createEvent, redirectOf, signInAs, signOut } from "./helpers";
@@ -43,7 +43,7 @@ describe("adding a contributor", () => {
     expect(await add(event, { phone: "0712 345 678", pledge: "50,000" })).toEqual({ status: "saved" });
     expect(await add(event, { name: "Baraka", pledge: "25000" })).toEqual({ status: "saved" });
 
-    const { contributors, totalPledged } = await listContributors(event.id);
+    const { contributors, totalPledged } = await listContributors(event.id, "everyone");
     expect(contributors).toMatchObject([
       { name: "Baraka", phone: null, pledgeAmount: 25_000 },
       { name: "Asha Juma", phone: "+255712345678", pledgeAmount: 50_000 },
@@ -58,7 +58,7 @@ describe("adding a contributor", () => {
     await add(event, { name: "First", phone: "", pledge: "" });
     await add(event, { name: "Second", phone: "", pledge: "" });
 
-    const { contributors, totalPledged } = await listContributors(event.id);
+    const { contributors, totalPledged } = await listContributors(event.id, "everyone");
     expect(contributors).toHaveLength(2);
     expect(totalPledged).toBe(0);
   });
@@ -97,11 +97,11 @@ describe("adding a contributor", () => {
 
     await signInAs(other.owner);
     expect(await add(other.event, { phone: "0712 345 678" })).toEqual({ status: "saved" });
-    expect((await listContributors(event.id)).contributors).toHaveLength(1);
-    expect((await listContributors(other.event.id)).contributors).toHaveLength(1);
+    expect((await listContributors(event.id, "everyone")).contributors).toHaveLength(1);
+    expect((await listContributors(other.event.id, "everyone")).contributors).toHaveLength(1);
   });
 
-  test.each(["Committee", "Secretary", "Member"])("a %s cannot", async (roleName) => {
+  test.each(["Secretary", "Member"])("a %s cannot", async (roleName) => {
     const { event } = await createEvent();
     await signInAs(await addMember(event, roleName));
     await expect(add(event, {})).rejects.toThrow("Not allowed");
@@ -130,13 +130,14 @@ describe("editing and deleting a contributor", () => {
 
     const values = { name: "Asha J.", phone: "0713 000 111", pledge: "80,000" };
     expect(await edit(event, asha.id, values)).toEqual({ status: "saved" });
-    expect(await listContributors(event.id)).toEqual({
+    expect(await listContributors(event.id, "everyone")).toEqual({
       contributors: [
         {
           id: asha.id,
           name: "Asha J.",
           phone: "+255713000111",
           pledgeAmount: 80_000,
+          collectorId: null,
           paid: 0,
           owed: 80_000,
           extra: 0,
@@ -175,7 +176,7 @@ describe("editing and deleting a contributor", () => {
     await add(event, { name: "Baraka", pledge: "25,000" });
 
     await deleteContributor(event.slug, asha.id);
-    const { contributors, totalPledged } = await listContributors(event.id);
+    const { contributors, totalPledged } = await listContributors(event.id, "everyone");
     expect(contributors.map((c) => c.name)).toEqual(["Baraka"]);
     expect(totalPledged).toBe(25_000);
   });
@@ -193,7 +194,7 @@ describe("editing and deleting a contributor", () => {
     expect(await prisma.contributor.count()).toBe(0);
   });
 
-  test.each(["Committee", "Secretary", "Member"])("a %s can do neither", async (roleName) => {
+  test.each(["Secretary", "Member"])("a %s can do neither", async (roleName) => {
     const { event, asha } = await eventWithAsha();
     await signInAs(await addMember(event, roleName));
 
@@ -232,7 +233,7 @@ describe("seeing contributors", () => {
   test.each(Object.entries(SEES))("%s: %s", async (roleName, sees) => {
     const { event } = await createEvent();
     await signInAs(await addMember(event, roleName));
-    const opening = requireEventPermission(event.slug, "contributions.view");
+    const opening = requireContributorView(event.slug);
 
     if (sees) expect((await opening).event.id).toBe(event.id);
     else await expect(opening).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
@@ -247,6 +248,6 @@ describe("seeing contributors", () => {
     const { event, owner } = await createEvent();
     await prisma.role.updateMany({ where: { eventId: event.id }, data: { permissions: [] } });
     await signInAs(owner);
-    expect((await requireEventPermission(event.slug, "contributions.view")).isOwner).toBe(true);
+    expect((await requireContributorView(event.slug)).isOwner).toBe(true);
   });
 });
