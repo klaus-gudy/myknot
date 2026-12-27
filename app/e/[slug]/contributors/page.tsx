@@ -3,7 +3,6 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AddContributorDialog } from "@/components/contributors/add-contributor-dialog";
 import { ContributorActions } from "@/components/contributors/contributor-actions";
-import { Figure } from "@/components/contributors/figure";
 import { PageHeading, PageSkeleton } from "@/components/event/page-heading";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -31,7 +30,7 @@ async function Contributors({ params }: { params: PageProps<"/e/[slug]/contribut
   const { slug } = await params;
   const { event, me } = await requireEventPermission(slug, "contributions.view");
   const canRecord = can(me, "contributions.record");
-  const { contributors, totalPledged, totalReceived, totalOwed } = await listContributors(event.id);
+  const { contributors } = await listContributors(event.id);
 
   return (
     <>
@@ -56,11 +55,6 @@ async function Contributors({ params }: { params: PageProps<"/e/[slug]/contribut
         </Card>
       ) : (
         <>
-          <div className="grid gap-4 lg:grid-cols-3">
-            <Figure label="Total pledged" value={formatAmount(totalPledged)} />
-            <Figure label="Received" value={formatAmount(totalReceived)} />
-            <Figure label="Still expected" value={formatAmount(totalOwed)} />
-          </div>
           <Card>
             <CardHeader>
               <CardTitle>Contributors</CardTitle>
