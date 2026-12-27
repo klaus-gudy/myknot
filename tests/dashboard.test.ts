@@ -27,13 +27,18 @@ describe("dashboard figures", () => {
     expect(await figuresFor(owner, event.slug)).toEqual({
       memberCount: 1,
       roleCount: 5,
-      contributions: { count: 3, totalPledged: 75_000 },
+      contributions: { count: 3, totalPledged: 75_000, totalReceived: 0, totalOwed: 75_000 },
     });
   });
 
   test("are zero before anyone is added", async () => {
     const { event, owner } = await createEvent();
-    expect((await figuresFor(owner, event.slug)).contributions).toEqual({ count: 0, totalPledged: 0 });
+    expect((await figuresFor(owner, event.slug)).contributions).toEqual({
+      count: 0,
+      totalPledged: 0,
+      totalReceived: 0,
+      totalOwed: 0,
+    });
   });
 
   test("add up correctly past the size of one stored amount", async () => {
@@ -46,7 +51,7 @@ describe("dashboard figures", () => {
     const { event } = await createEvent();
     await pledge(event, 50_000);
     const figures = await figuresFor(await addMember(event, roleName), event.slug);
-    expect(figures.contributions).toEqual({ count: 1, totalPledged: 50_000 });
+    expect(figures.contributions).toMatchObject({ count: 1, totalPledged: 50_000, totalOwed: 50_000 });
   });
 
   test.each(["Secretary", "Member"])("a %s gets no contribution figures", async (roleName) => {
