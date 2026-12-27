@@ -1,3 +1,5 @@
+import { cacheLife, cacheTag } from "next/cache";
+import { CONTRIBUTIONS_LIFE, contributionsTag } from "@/lib/contribution-cache";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { contributorsIn, type ContributorScope } from "@/lib/contributor-access";
 import type { ListParams } from "@/lib/list-params";
@@ -29,6 +31,9 @@ function withBalance({ payments, ...person }: Prisma.ContributorGetPayload<{ sel
  * and still owes, and their totals. Get the scope from `visibleContributors`.
  */
 export async function listContributors(eventId: string, scope: ContributorScope) {
+  "use cache";
+  cacheTag(contributionsTag(eventId));
+  cacheLife(CONTRIBUTIONS_LIFE);
   const where = contributorsIn(eventId, scope);
   const contributors = (await prisma.contributor.findMany({ where, ...ROWS })).map(withBalance);
 
@@ -53,6 +58,9 @@ export async function pageOfContributors(
   scope: ContributorScope,
   { search, page, pageSize }: ListParams,
 ) {
+  "use cache";
+  cacheTag(contributionsTag(eventId));
+  cacheLife(CONTRIBUTIONS_LIFE);
   const inScope = contributorsIn(eventId, scope);
   const where = { AND: [inScope, contributorMatching(search)] };
   const [total, matches] = await Promise.all([
