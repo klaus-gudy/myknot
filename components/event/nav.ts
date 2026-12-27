@@ -5,19 +5,19 @@ export type EventNavItem = {
   title: string
   segment: string
   icon: LucideIcon
-  /** Only members with this permission see the item. The page checks it too. */
-  permission?: Permission
+  /** Only members with one of these see the item. The page checks it too. */
+  anyOf?: Permission[]
 }
 
 // `segment` is the path after /e/[slug]; "" is the dashboard.
 export const EVENT_NAV: EventNavItem[] = [
   { title: "Dashboard", segment: "", icon: LayoutDashboard },
-  { title: "Contributors", segment: "contributors", icon: HandCoins, permission: "contributions.view" },
+  { title: "Contributors", segment: "contributors", icon: HandCoins, anyOf: ["contributions.view", "contributions.collect"] },
   { title: "Committee", segment: "committee", icon: UsersRound },
 ]
 
 export function visibleNav(member: Parameters<typeof can>[0]) {
-  return EVENT_NAV.filter((item) => !item.permission || can(member, item.permission))
+  return EVENT_NAV.filter((item) => !item.anyOf || item.anyOf.some((permission) => can(member, permission)))
 }
 
 export function eventHref(slug: string, segment: string) {
