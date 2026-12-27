@@ -1,5 +1,5 @@
-// Permission keys a Role can hold. Role.permissions in the database must only
-// contain keys from this list.
+// Permission keys a role can hold, or a member can be given on top of their
+// role. The database must only contain keys from this list.
 export const PERMISSIONS = [
   "event.view",
   "event.settings",
@@ -35,7 +35,47 @@ export const DEFAULT_ROLES: DefaultRole[] = [
 // The role the owner gets in an event they create.
 export const OWNER_ROLE_NAME = "Chairperson";
 
+/** Having the first is no use without the second, so it always comes with it. */
+const COMES_WITH: Partial<Record<Permission, Permission>> = {
+  "contributions.record": "contributions.view",
+};
+
+/** Permissions that do something today, in plain words. Add one here when a feature starts checking it. */
+export const POWERS: { permission: Permission; label: string; description: string; comesWith?: Permission }[] = [
+  {
+    permission: "members.invite",
+    label: "Invite members",
+    description: "Send invite links, and cancel ones not used yet.",
+  },
+  {
+    permission: "contributions.view",
+    label: "See contributions",
+    description: "Every contributor, what they pledged and what they paid.",
+  },
+  {
+    permission: "contributions.record",
+    label: "Handle contributions and money",
+    description: "Add and edit contributors, and record or void payments.",
+    comesWith: COMES_WITH["contributions.record"],
+  },
+  {
+    permission: "roles.manage",
+    label: "Give extra powers",
+    description: "Give other members powers this person has too.",
+  },
+];
+
 type MemberContext = { isOwner: boolean; permissions: string[] };
+
+/** Everything these lists of permissions allow together. */
+export function combinePermissions(...lists: string[][]): string[] {
+  const all = new Set(lists.flat());
+  for (const permission of [...all]) {
+    const needed = COMES_WITH[permission as Permission];
+    if (needed) all.add(needed);
+  }
+  return [...all];
+}
 
 export function can(member: MemberContext, permission: Permission): boolean {
   return member.isOwner || member.permissions.includes(permission);
@@ -57,4 +97,13 @@ export function compareRoles(a: { name: string }, b: { name: string }): number {
     return i === -1 ? DEFAULT_ROLES.length : i;
   };
   return rank(a.name) - rank(b.name) || a.name.localeCompare(b.name);
+}
+
+/** The powers a member has only because they were given to them, in plain words. */
+export function extraPowerLabels(rolePermissions: string[], extraPermissions: string[]): string[] {
+  const fromRole = combinePermissions(rolePermissions);
+  const extra = extraPermissions.filter((p) => !fromRole.includes(p));
+  // One that comes with another goes without saying.
+  const implied = POWERS.filter((p) => extra.includes(p.permission)).map((p) => p.comesWith);
+  return POWERS.filter((p) => extra.includes(p.permission) && !implied.includes(p.permission)).map((p) => p.label);
 }
