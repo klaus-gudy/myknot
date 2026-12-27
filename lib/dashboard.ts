@@ -1,10 +1,12 @@
+import { contributionsByMember } from "@/lib/collectors";
 import { visibleContributors, type ContributorScope } from "@/lib/contributor-access";
 import { listContributors } from "@/lib/contributors";
 import { prisma } from "@/lib/prisma";
 
 /**
  * The figures on an event's dashboard. `contributions` covers only the people
- * this member may see. It is null, and never queried, if that is nobody.
+ * this member may see. It is null, and never queried, if that is nobody. Its
+ * `byMember`, what each member brought in, is only for those who see everyone.
  */
 export async function getDashboardFigures(eventId: string, member: Parameters<typeof visibleContributors>[0]) {
   const scope = visibleContributors(member);
@@ -17,7 +19,12 @@ export async function getDashboardFigures(eventId: string, member: Parameters<ty
 }
 
 async function contributionFigures(eventId: string, scope: ContributorScope) {
-  // The same totals as the contributors page, so the two can't disagree.
-  const { contributors, totalPledged, totalReceived, totalOwed } = await listContributors(eventId, scope);
-  return { onlyOwn: scope !== "everyone", count: contributors.length, totalPledged, totalReceived, totalOwed };
+  if (scope !== "everyone") {
+    const { contributors, ...totals } = await listContributors(eventId, scope);
+    return { onlyOwn: true, count: contributors.length, ...totals, byMember: null };
+  }
+  // The table and the figures above it come from one list, so they can't disagree.
+  const { rows, totals } = await contributionsByMember(eventId);
+  const { people, ...amounts } = totals;
+  return { onlyOwn: false, count: people, ...amounts, byMember: rows };
 }
