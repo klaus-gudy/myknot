@@ -36,7 +36,7 @@ Ticket: [003-payments](tickets/003-payments.md). Its acceptance checks are the f
 
 ## Phase 4: Collecting pledges (in progress)
 
-Outcome: each member collects pledges from their own people through their own link, overseers see the whole picture, and powers can be given to a role or to one person.
+Outcome: each member collects pledges from their own people through their own link, overseers see the whole picture, and permissions can be given to a role or to one person.
 
 Ticket: [004-collecting-pledges](tickets/004-collecting-pledges.md). Its acceptance checks are the finish line. Supporters can only open the links after phase 7 puts myknot online.
 
