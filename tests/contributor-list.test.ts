@@ -46,7 +46,7 @@ describe("a page of contributors", () => {
     const { id: contributorId } = await prisma.contributor.create({
       data: { eventId: event.id, name: "Asha", pledgeAmount: 50_000 },
     });
-    const payment = { eventId: event.id, contributorId, receivedOn: new Date("2026-12-01"), method: "CASH" as const };
+    const payment = { eventId: event.id, contributorId };
     await prisma.payment.createMany({
       data: [
         { ...payment, amount: 20_000, submissionId: "a" },
