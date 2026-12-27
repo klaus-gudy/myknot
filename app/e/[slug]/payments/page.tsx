@@ -4,16 +4,16 @@ import { Suspense } from "react";
 import { PageHeading, TablePageSkeleton } from "@/components/event/page-heading";
 import { ListFooter } from "@/components/list-footer";
 import { ListSearch } from "@/components/list-search";
-import { PaymentAmount, PaymentDay, VoidNote, howPaid } from "@/components/payments/payment-parts";
+import { PaymentAmount, RecordedBy, VoidButton } from "@/components/payments/payment-parts";
 import { RecordPaymentDialog } from "@/components/payments/record-payment-dialog";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { memberName } from "@/lib/collectors";
-import { formatTime } from "@/lib/dates";
 import { requireContributorView } from "@/lib/event-context";
 import { readListParams } from "@/lib/list-params";
-import { pageOfPayments, pledgeStanding } from "@/lib/payment-list";
+import { formatAmount } from "@/lib/money";
+import { pageOfPayments } from "@/lib/payment-list";
 import { can } from "@/lib/permissions";
+import { formatPhone } from "@/lib/phone";
 
 type Props = PageProps<"/e/[slug]/payments">;
 
@@ -47,8 +47,8 @@ async function Payments({ params, searchParams }: Pick<Props, "params" | "search
           title="Payments"
           description={
             onlyOwn
-              ? "Money received from your people, and where their pledges stand."
-              : "Money received, and where each person's pledge stands."
+              ? "Money received from your people, latest first."
+              : "Money received, latest first."
           }
         />
         {canRecord && <RecordPaymentDialog slug={event.slug} />}
@@ -80,18 +80,22 @@ async function Payments({ params, searchParams }: Pick<Props, "params" | "search
                 {total} {total === 1 ? "payment" : "payments"}
               </CardDescription>
             </div>
-            <ListSearch path={path} search={search} pageSize={pageSize} label="Search name, phone or reference" />
+            <ListSearch path={path} search={search} pageSize={pageSize} label="Search name or phone" />
           </CardHeader>
           <CardContent>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="hidden lg:table-cell">Received</TableHead>
-                  <TableHead>Contributor</TableHead>
-                  {!onlyOwn && <TableHead className="hidden xl:table-cell">Collected by</TableHead>}
-                  <TableHead className="hidden lg:table-cell">Method</TableHead>
-                  <TableHead className="hidden lg:table-cell">Recorded</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
+                  <TableHead>Name</TableHead>
+                  <TableHead className="hidden lg:table-cell">Phone</TableHead>
+                  <TableHead className="hidden text-right lg:table-cell">Pledged</TableHead>
+                  <TableHead className="text-right">Received</TableHead>
+                  <TableHead className="hidden lg:table-cell">Recorded by</TableHead>
+                  {canRecord && (
+                    <TableHead className="hidden w-0 lg:table-cell">
+                      <span className="sr-only">Actions</span>
+                    </TableHead>
+                  )}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -103,54 +107,44 @@ async function Payments({ params, searchParams }: Pick<Props, "params" | "search
                   </TableRow>
                 )}
                 {payments.map((p) => {
-                  const collectedBy = p.contributor.collector ? memberName(p.contributor.collector) : null;
-                  const recordedBy = p.recordedBy?.name ?? "—";
+                  const { contributor } = p;
+                  const phone = contributor.phone && formatPhone(contributor.phone);
+                  const pledged = contributor.pledgeAmount > 0 ? formatAmount(contributor.pledgeAmount) : null;
+                  const voidButton = canRecord && <VoidButton slug={event.slug} payment={p} from={contributor.name} />;
                   return (
                     <TableRow key={p.id}>
-                      <TableCell className="hidden lg:table-cell">
-                        <PaymentDay payment={p} />
-                      </TableCell>
                       <TableCell className="w-full wrap-anywhere whitespace-normal lg:w-auto">
                         <Link
-                          href={`${contributorsPath}/${p.contributor.id}`}
+                          href={`${contributorsPath}/${contributor.id}`}
                           className="font-medium underline-offset-4 hover:underline"
                         >
-                          {p.contributor.name}
+                          {contributor.name}
                         </Link>
-                        <span className="block text-muted-foreground tabular-nums">
-                          {pledgeStanding(p.contributor.pledgeAmount, p.contributor.paid)}
-                        </span>
-                        {!onlyOwn && (
-                          <span className="block text-muted-foreground xl:hidden">
-                            {collectedBy ? `Collected by ${collectedBy}` : "Not assigned to a member"}
-                          </span>
-                        )}
-                        {/* Without room for every column, the payment's details sit under the person. */}
-                        <div className="mt-1 lg:hidden">
-                          <PaymentDay payment={p} />
-                          <span className="block text-muted-foreground">{howPaid(p)}</span>
-                          <span className="block text-muted-foreground">
-                            By {recordedBy}, {formatTime(p.createdAt)}
-                          </span>
-                          <VoidNote payment={p} />
+                        {/* Without room for every column, the rest sits under the name and the amount. */}
+                        <div className="lg:hidden">
+                          {phone && <span className="block text-muted-foreground tabular-nums">{phone}</span>}
+                          <div className="mt-1">
+                            <RecordedBy payment={p} />
+                          </div>
                         </div>
                       </TableCell>
-                      {!onlyOwn && (
-                        <TableCell className="hidden wrap-anywhere whitespace-normal text-muted-foreground xl:table-cell">
-                          {collectedBy ?? "Not assigned"}
-                        </TableCell>
-                      )}
+                      <TableCell className="hidden text-muted-foreground tabular-nums lg:table-cell">{phone ?? "—"}</TableCell>
+                      <TableCell className="hidden text-right tabular-nums lg:table-cell">
+                        {pledged ?? <span className="text-muted-foreground">No pledge</span>}
+                      </TableCell>
+                      <TableCell className="text-right align-top font-medium lg:align-middle">
+                        <PaymentAmount payment={p} />
+                        <div className="font-normal lg:hidden">
+                          <span className="block text-muted-foreground tabular-nums">
+                            {pledged ? `${pledged} pledged` : "No pledge"}
+                          </span>
+                          {voidButton}
+                        </div>
+                      </TableCell>
                       <TableCell className="hidden wrap-anywhere whitespace-normal lg:table-cell">
-                        {howPaid(p)}
-                        <VoidNote payment={p} />
+                        <RecordedBy payment={p} />
                       </TableCell>
-                      <TableCell className="hidden wrap-anywhere whitespace-normal text-muted-foreground lg:table-cell">
-                        {recordedBy}
-                        <span className="block whitespace-nowrap">{formatTime(p.createdAt)}</span>
-                      </TableCell>
-                      <TableCell className="align-top lg:align-middle">
-                        <PaymentAmount slug={event.slug} payment={p} from={p.contributor.name} canVoid={canRecord} />
-                      </TableCell>
+                      {canRecord && <TableCell className="hidden lg:table-cell">{voidButton}</TableCell>}
                     </TableRow>
                   );
                 })}
