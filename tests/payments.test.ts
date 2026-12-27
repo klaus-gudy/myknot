@@ -63,7 +63,7 @@ describe("recording a payment", () => {
       status: "saved",
     });
 
-    expect(await getContributorWithPayments(world.event.id, world.asha.id)).toMatchObject({
+    expect(await getContributorWithPayments(world.event.id, "everyone", world.asha.id)).toMatchObject({
       contributor: { name: "Asha Juma", pledgeAmount: 50_000 },
       paid: 25_000,
       owed: 25_000,
@@ -181,7 +181,7 @@ describe("who can record and see payments", () => {
     // Allowed in their own event, but Asha belongs to another one.
     expect(await pay({ ...world, event: other.event })).toMatchObject({ formError: NOT_FOUND });
     expect(await prisma.payment.count()).toBe(0);
-    expect(await getContributorWithPayments(other.event.id, world.asha.id)).toBeNull();
+    expect(await getContributorWithPayments(other.event.id, "everyone", world.asha.id)).toBeNull();
   });
 
   test("a query object sent in place of an id is refused", async () => {
@@ -246,7 +246,7 @@ test("a voided payment is left out of the paid amount", async () => {
   await signInAs(world.owner);
   await pay(world);
   await prisma.payment.updateMany({ data: { voidedAt: new Date() } });
-  expect(await getContributorWithPayments(world.event.id, world.asha.id)).toMatchObject({ paid: 0, owed: 50_000 });
+  expect(await getContributorWithPayments(world.event.id, "everyone", world.asha.id)).toMatchObject({ paid: 0, owed: 50_000 });
 });
 
 describe("voiding a payment", () => {
@@ -256,7 +256,7 @@ describe("voiding a payment", () => {
     await signInAs(treasurer);
 
     expect(await voidIt(event, payment.id, "  Typed twice ")).toEqual({ status: "saved" });
-    expect(await getContributorWithPayments(event.id, asha.id)).toMatchObject({
+    expect(await getContributorWithPayments(event.id, "everyone", asha.id)).toMatchObject({
       paid: 0,
       owed: 50_000,
       payments: [{ id: payment.id, amount: 20_000, voidReason: "Typed twice", voidedBy: { name: treasurer.name } }],
@@ -271,7 +271,7 @@ describe("voiding a payment", () => {
     await signInAs(world.owner);
     await pay(world, { amount: "5,000" });
     await voidIt(world.event, world.payment.id);
-    expect(await getContributorWithPayments(world.event.id, world.asha.id)).toMatchObject({ paid: 5_000, owed: 45_000 });
+    expect(await getContributorWithPayments(world.event.id, "everyone", world.asha.id)).toMatchObject({ paid: 5_000, owed: 45_000 });
   });
 
   test.each(["", "  ", "no", "x".repeat(201)])("needs a real reason, not %j", async (reason) => {
