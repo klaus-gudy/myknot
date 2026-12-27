@@ -71,7 +71,7 @@ export async function getEventForMember(slug: string, userId: string) {
     event: { id: event.id, name: event.name, slug: event.slug, ownerId: event.ownerId },
     membership,
     isOwner,
-    me: { isOwner, permissions: combinePermissions(membership.role.permissions, membership.extraPermissions) },
+    me: { userId, isOwner, permissions: combinePermissions(membership.role.permissions, membership.extraPermissions) },
   };
 }
 
