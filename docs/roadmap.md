@@ -1,6 +1,6 @@
 # Roadmap
 
-**Now:** Phase 3 is done. Phase 4 is in progress: slices 1 and 2 of ticket [004](tickets/004-collecting-pledges.md) are done. Next: `/build-slice 004 3`.
+**Now:** Phase 3 is done. Phase 4 is in progress: slices 1 to 3 of ticket [004](tickets/004-collecting-pledges.md) are done. Next: `/build-slice 004 4`.
 
 Status words: `planned`, `in progress`, `done`. A phase is done only when every line under "Done when" has been checked in the running app or by a test. The order after phase 2 is a proposal.
 
