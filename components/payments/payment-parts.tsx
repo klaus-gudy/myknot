@@ -43,8 +43,18 @@ export function VoidNote({ payment }: { payment: Payment }) {
   )
 }
 
-/** The amount, with a Void button for those who may. */
-export function PaymentAmount({ slug, payment, canVoid }: { slug: string; payment: Payment; canVoid: boolean }) {
+/** The amount, with a Void button for those who may. `from` is the contributor's name. */
+export function PaymentAmount({
+  slug,
+  payment,
+  from,
+  canVoid,
+}: {
+  slug: string
+  payment: Payment
+  from: string
+  canVoid: boolean
+}) {
   const amount = formatAmount(payment.amount)
   return (
     <div className="flex flex-col items-end gap-1 tabular-nums lg:flex-row-reverse lg:items-center lg:gap-3">
@@ -52,7 +62,7 @@ export function PaymentAmount({ slug, payment, canVoid }: { slug: string; paymen
       {canVoid && (
         <VoidPaymentDialog
           slug={slug}
-          payment={{ id: payment.id, amount, day: formatDay(payment.receivedOn), voided: payment.voidedAt !== null }}
+          payment={{ id: payment.id, from, amount, day: formatDay(payment.receivedOn), voided: payment.voidedAt !== null }}
         />
       )}
     </div>
