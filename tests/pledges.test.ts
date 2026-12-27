@@ -186,8 +186,6 @@ describe("pledging through a link", () => {
         eventId: world.event.id,
         contributorId: id,
         amount: 7_000,
-        receivedOn: new Date("2026-12-01"),
-        method: "CASH",
         submissionId: "one",
       },
     });
