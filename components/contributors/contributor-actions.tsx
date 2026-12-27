@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { FieldError } from "@/components/ui/field"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,6 +30,7 @@ export function ContributorActions({ slug, contributor }: { slug: string; contri
   const [deleting, setDeleting] = useState(false)
   // A fresh form (and action state) every time the dialog opens.
   const [formKey, setFormKey] = useState(0)
+  const [deleteError, setDeleteError] = useState<string>()
   const [pending, startTransition] = useTransition()
 
   return (
@@ -49,7 +51,10 @@ export function ContributorActions({ slug, contributor }: { slug: string; contri
             <Pencil />
             Edit
           </DropdownMenuItem>
-          <DropdownMenuItem variant="destructive" onClick={() => setDeleting(true)}>
+          <DropdownMenuItem variant="destructive" onClick={() => {
+              setDeleteError(undefined)
+              setDeleting(true)
+            }}>
             <Trash2 />
             Delete
           </DropdownMenuItem>
@@ -86,17 +91,19 @@ export function ContributorActions({ slug, contributor }: { slug: string; contri
               This can&apos;t be undone.
             </DialogDescription>
           </DialogHeader>
+          {deleteError && <FieldError>{deleteError}</FieldError>}
           <DialogFooter>
             <Button variant="outline" disabled={pending} onClick={() => setDeleting(false)}>
               Cancel
             </Button>
             <Button
               variant="destructive"
-              disabled={pending}
+              disabled={pending || deleteError !== undefined}
               onClick={() =>
                 startTransition(async () => {
-                  await deleteContributor(slug, contributor.id)
-                  setDeleting(false)
+                  const refused = await deleteContributor(slug, contributor.id)
+                  if (refused) setDeleteError(refused.error)
+                  else setDeleting(false)
                 })
               }
             >
