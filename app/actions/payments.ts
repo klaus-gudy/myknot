@@ -109,3 +109,43 @@ export async function recordPayment(
   revalidatePath(`/e/${slug}/contributors/${contributor.id}`);
   return { status: "saved" };
 }
+
+export type VoidFormState =
+  | { status: "error"; reason: string; reasonError?: string; formError?: string }
+  | { status: "saved" }
+  | undefined;
+
+const MAX_REASON = 200;
+
+/**
+ * Marks a wrong payment as not counting. The payment itself never changes, and
+ * voiding is final: the first person's name and reason are kept.
+ */
+export async function voidPayment(
+  slug: string,
+  paymentId: string,
+  _state: VoidFormState,
+  formData: FormData,
+): Promise<VoidFormState> {
+  const { session, event } = await requireRecorder(slug);
+  const payment = { id: requireId(paymentId, "payment"), eventId: event.id };
+
+  const reason = String(formData.get("reason") ?? "").trim();
+  if (reason.length < 3 || reason.length > MAX_REASON) {
+    return { status: "error", reason, reasonError: `Enter a reason between 3 and ${MAX_REASON} characters.` };
+  }
+
+  // Only a payment that still counts matches, so two people can't both void it.
+  const voided = await prisma.payment.updateMany({
+    where: { ...payment, voidedAt: null },
+    data: { voidedAt: new Date(), voidedById: session.userId, voidReason: reason },
+  });
+  const found = await prisma.payment.findFirst({ where: payment, select: { contributorId: true } });
+  if (!found) return { status: "error", reason, formError: "This payment could not be found." };
+
+  revalidatePath(`/e/${slug}/contributors/${found.contributorId}`);
+  if (voided.count === 0) {
+    return { status: "error", reason, formError: "This payment was already voided. The first reason was kept." };
+  }
+  return { status: "saved" };
+}
