@@ -1,6 +1,4 @@
 import { HandCoins } from "lucide-react";
-import Link from "next/link";
-import { Suspense } from "react";
 import { MyLinkDialog } from "@/components/pledges/my-link-dialog";
 import { LinkTabs } from "@/components/link-tabs";
 import { buttonVariants } from "@/components/ui/button";
@@ -8,7 +6,8 @@ import { ImportDialog } from "@/components/contributors/import-dialog";
 import { AddContributorDialog } from "@/components/contributors/add-contributor-dialog";
 import { ContributorActions } from "@/components/contributors/contributor-actions";
 import { StatusBadge } from "@/components/contributors/status-badge";
-import { PageHeading, TablePageSkeleton } from "@/components/event/page-heading";
+import { EventLink } from "@/components/event/page-area";
+import { PageHeading } from "@/components/event/page-heading";
 import { ListFooter } from "@/components/list-footer";
 import { ListSearch } from "@/components/list-search";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -35,15 +34,10 @@ import { findOwnLinkCode } from "@/lib/pledges";
 
 type Props = PageProps<"/e/[slug]/contributors">;
 
-export default function ContributorsPage({ params, searchParams }: Props) {
-  return (
-    <Suspense fallback={<TablePageSkeleton />}>
-      <Contributors params={params} searchParams={searchParams} />
-    </Suspense>
-  );
-}
+// The page before stays until this one is ready: see components/event/page-area.tsx.
+export const instant = false;
 
-async function Contributors({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
+export default async function ContributorsPage({ params, searchParams }: Props) {
   const { slug } = await params;
   const { event, me, scope: visible } = await requireContributorView(slug);
   const query = await searchParams;
@@ -122,12 +116,12 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
                     : "Contributors will show here once members add them."}
             </p>
             {view && scope !== "everyone" && (
-              <Link
+              <EventLink
                 href={contributorViewHref(path, { tab: "everyone" })}
                 className={buttonVariants({ variant: "outline" })}
               >
                 See everyone
-              </Link>
+              </EventLink>
             )}
           </CardContent>
         </Card>
@@ -144,12 +138,12 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
                 {filter && (
                   <>
                     {" · "}
-                    <Link
+                    <EventLink
                       href={contributorViewHref(path, { tab: "everyone" })}
                       className="underline underline-offset-4 hover:text-foreground"
                     >
                       Show everyone
-                    </Link>
+                    </EventLink>
                   </>
                 )}
               </CardDescription>
@@ -185,12 +179,12 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
                 {contributors.map((c) => (
                   <TableRow key={c.id}>
                     <TableCell className="font-medium wrap-anywhere whitespace-normal">
-                      <Link
+                      <EventLink
                         href={`${path}/${c.id}`}
                         className="underline-offset-4 hover:underline"
                       >
                         {c.name}
-                      </Link>
+                      </EventLink>
                       {/* On phones the number sits under the name, so the pledge and menu fit. */}
                       {c.phone && (
                         <span className="block font-normal whitespace-nowrap text-muted-foreground tabular-nums sm:hidden">
