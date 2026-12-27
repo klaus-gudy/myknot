@@ -1,6 +1,6 @@
 # Roadmap
 
-**Now:** Phase 3 is done. Next is phase 4, which needs a ticket: `/analyze-ticket phase 4 budget`.
+**Now:** Phase 3 is done. Ticket [004-collecting-pledges](tickets/004-collecting-pledges.md) is a draft waiting for approval. It proposes to come before phase 4 (Budget).
 
 Status words: `planned`, `in progress`, `done`. A phase is done only when every line under "Done when" has been checked in the running app or by a test. The order after phase 2 is a proposal.
 
