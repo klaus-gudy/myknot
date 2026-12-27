@@ -30,8 +30,7 @@ Use these words in the interface, the code and the tickets.
 | Permission | Something a member may do. Comes from their role, or is given to one person as an extra. Never call these "powers" |
 | Contributor | A person supporting the event with money. Needs no account |
 | Collector | A member who collects from their own people, and sees only those |
-| Pledge link | A member's own link, where their people pledge without an account |
-| Waiting pledge | Sent through a pledge link and not accepted yet. Counts for nothing |
+| Pledge link | A member's own link, where their people pledge without an account. A pledge counts at once |
 | Pledge | The amount a contributor has promised |
 | Payment | Money actually received from a contributor |
 | Void | Mark a wrong payment as not counting. It stays visible |
