@@ -14,17 +14,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { todayInTanzania } from "@/lib/dates"
-import { PAYMENT_METHOD_LABELS } from "@/lib/payment-methods"
 
 /** The "Record payment" button and its dialog. Without a person, that is chosen first. */
 export function RecordPaymentDialog({ slug, person }: { slug: string; person?: Payer }) {
@@ -67,31 +58,26 @@ export function RecordPaymentSteps({
 }) {
   const [chosen, setChosen] = useState(person)
   // One id for as long as the dialog is open, so it can save only one payment.
-  const [form] = useState(() => ({ submissionId: crypto.randomUUID(), today: todayInTanzania() }))
+  const [submissionId] = useState(() => crypto.randomUUID())
 
   if (!chosen) return <PersonPicker slug={slug} onChoose={setChosen} />
   return (
     <PaymentForm
       person={chosen}
-      today={form.today}
-      save={recordPayment.bind(null, slug, chosen.id, form.submissionId)}
+      save={recordPayment.bind(null, slug, chosen.id, submissionId)}
       onSaved={onSaved}
       onChange={person ? undefined : () => setChosen(undefined)}
     />
   )
 }
 
-const methodItems = Object.entries(PAYMENT_METHOD_LABELS).map(([value, label]) => ({ value, label }))
-
 function PaymentForm({
   person,
-  today,
   save,
   onSaved,
   onChange,
 }: {
   person: Payer
-  today: string
   save: (state: PaymentFormState, formData: FormData) => Promise<PaymentFormState>
   onSaved: () => void
   /** Goes back to choosing the person. Left out when there is nothing to choose. */
@@ -105,11 +91,7 @@ function PaymentForm({
     },
     undefined
   )
-  // Held here because a Select, unlike an input, can't be given a new default after an error.
-  const [method, setMethod] = useState<string | null>(null)
   const failed = state?.status === "error" ? state : undefined
-  const errors = failed?.fieldErrors ?? {}
-  const values = failed?.values
 
   return (
     <form action={action}>
@@ -128,65 +110,20 @@ function PaymentForm({
         )}
       </div>
       <FieldGroup className="my-6">
-        <Field data-invalid={errors.amount ? true : undefined}>
+        <Field data-invalid={failed?.amountError ? true : undefined}>
           <FieldLabel htmlFor="payment-amount">Amount in shillings (TZS)</FieldLabel>
           <Input
             id="payment-amount"
             name="amount"
             inputMode="numeric"
             placeholder="50,000"
-            defaultValue={values?.amount}
-            aria-invalid={errors.amount ? true : undefined}
+            defaultValue={failed?.amount}
+            aria-invalid={failed?.amountError ? true : undefined}
             autoComplete="off"
             autoFocus
             required
           />
-          {errors.amount && <FieldError>{errors.amount}</FieldError>}
-        </Field>
-        <Field data-invalid={errors.receivedOn ? true : undefined}>
-          <FieldLabel htmlFor="payment-day">Date received</FieldLabel>
-          <Input
-            id="payment-day"
-            name="receivedOn"
-            type="date"
-            max={today}
-            defaultValue={values?.receivedOn ?? today}
-            aria-invalid={errors.receivedOn ? true : undefined}
-            required
-          />
-          {errors.receivedOn && <FieldError>{errors.receivedOn}</FieldError>}
-        </Field>
-        <Field data-invalid={errors.method ? true : undefined}>
-          <FieldLabel htmlFor="payment-method">Method</FieldLabel>
-          <Select name="method" items={methodItems} value={method} onValueChange={setMethod}>
-            <SelectTrigger
-              id="payment-method"
-              className="w-full"
-              aria-invalid={errors.method ? true : undefined}
-            >
-              <SelectValue placeholder="How did it arrive?" />
-            </SelectTrigger>
-            <SelectContent>
-              {methodItems.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {errors.method && <FieldError>{errors.method}</FieldError>}
-        </Field>
-        <Field data-invalid={errors.reference ? true : undefined}>
-          <FieldLabel htmlFor="payment-reference">Reference (optional)</FieldLabel>
-          <Input
-            id="payment-reference"
-            name="reference"
-            defaultValue={values?.reference}
-            aria-invalid={errors.reference ? true : undefined}
-            autoComplete="off"
-          />
-          <FieldDescription>For example the M-Pesa code or bank slip number.</FieldDescription>
-          {errors.reference && <FieldError>{errors.reference}</FieldError>}
+          {failed?.amountError && <FieldError>{failed.amountError}</FieldError>}
         </Field>
         {failed?.formError && <FieldError>{failed.formError}</FieldError>}
       </FieldGroup>
