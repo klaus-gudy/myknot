@@ -20,6 +20,7 @@ import { requireEventPermission } from "@/lib/event-context";
 import { readListParams } from "@/lib/list-params";
 import { formatAmount } from "@/lib/money";
 import { can } from "@/lib/permissions";
+import { formatPhone } from "@/lib/phone";
 
 type Props = PageProps<"/e/[slug]/contributors">;
 
@@ -36,11 +37,9 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
   const { event, me } = await requireEventPermission(slug, "contributions.view");
   const canRecord = can(me, "contributions.record");
   const { search, page: asked, pageSize } = readListParams(await searchParams);
-  const { contributors, total, matches, page, pageCount } = await pageOfContributors(event.id, {
-    search,
-    page: asked,
-    pageSize,
-  });
+  const found = await pageOfContributors(event.id, { search, page: asked, pageSize });
+  const { total, matches, page, pageCount } = found;
+  const contributors = found.contributors.map((c) => ({ ...c, phone: c.phone && formatPhone(c.phone) }));
   const path = `/e/${event.slug}/contributors`;
 
   return (
