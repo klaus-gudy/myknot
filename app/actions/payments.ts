@@ -3,7 +3,7 @@
 import { requireId, requireRecorder, revalidateContributorPages } from "@/lib/action-context";
 import { formatDay, parseDay, todayInTanzania } from "@/lib/dates";
 import { Prisma } from "@/lib/generated/prisma/client";
-import { MAX_AMOUNT, formatAmount, parseAmount } from "@/lib/money";
+import { AMOUNT_ERROR, formatAmount, parseAmount } from "@/lib/money";
 import { isPaymentMethod } from "@/lib/payment-methods";
 import { prisma } from "@/lib/prisma";
 
@@ -34,9 +34,7 @@ function readPaymentForm(formData: FormData) {
   const fieldErrors: Partial<PaymentValues> = {};
 
   const amount = parseAmount(values.amount);
-  if (!amount) {
-    fieldErrors.amount = `Enter a whole amount like 50,000, up to ${formatAmount(MAX_AMOUNT)}.`;
-  }
+  if (!amount) fieldErrors.amount = AMOUNT_ERROR;
   const receivedOn = parseDay(values.receivedOn);
   if (!receivedOn || values.receivedOn < EARLIEST_DAY) {
     fieldErrors.receivedOn = "Enter the day the money arrived.";
