@@ -1,10 +1,14 @@
 "use server";
 
 import { requireId, requireRecorder, revalidateContributorPages } from "@/lib/action-context";
+import { pageOfContributors } from "@/lib/contributors";
 import { formatDay, parseDay, todayInTanzania } from "@/lib/dates";
 import { Prisma } from "@/lib/generated/prisma/client";
+import { cleanSearch } from "@/lib/list-params";
 import { AMOUNT_ERROR, formatAmount, parseAmount } from "@/lib/money";
+import { pledgeStanding } from "@/lib/payment-list";
 import { isPaymentMethod } from "@/lib/payment-methods";
+import { formatPhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 
 type PaymentValues = { amount: string; receivedOn: string; method: string; reference: string };
@@ -51,6 +55,31 @@ function readPaymentForm(formData: FormData) {
     return { values, fieldErrors, data: null };
   }
   return { values, fieldErrors, data: { amount, receivedOn, method, reference: values.reference || null } };
+}
+
+/** Someone a payment can be recorded for. `standing` is where their pledge stands, in words. */
+export type Payer = { id: string; name: string; phone: string | null; standing: string; owed: number };
+export type FoundPayers = { people: Payer[]; matches: number };
+
+const SHOWN_PAYERS = 8;
+
+/** Finds whom a payment came from. Without a search, the people added last. Only for those who may record. */
+export async function searchPayers(slug: string, search: string): Promise<FoundPayers> {
+  const { event } = await requireRecorder(slug);
+  if (typeof search !== "string") throw new Error("Invalid search");
+  const { contributors, matches } = await pageOfContributors(event.id, "everyone", {
+    search: cleanSearch(search),
+    page: 1,
+    pageSize: SHOWN_PAYERS,
+  });
+  const people = contributors.map((c) => ({
+    id: c.id,
+    name: c.name,
+    phone: c.phone && formatPhone(c.phone),
+    standing: pledgeStanding(c.pledgeAmount, c.paid),
+    owed: c.owed,
+  }));
+  return { people, matches };
 }
 
 const CONTRIBUTOR_GONE = "This contributor is no longer on the list. Someone may have deleted them.";
