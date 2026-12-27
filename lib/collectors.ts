@@ -41,7 +41,6 @@ export async function listCollectors(eventId: string) {
  * anyone else who still has people, and for people not assigned.
  */
 export async function contributionsByMember(eventId: string) {
-  // The dashboard adds up the same list, so the two can't disagree.
   const [{ contributors, ...totals }, collectors] = await Promise.all([
     listContributors(eventId, "everyone"),
     listCollectors(eventId),
