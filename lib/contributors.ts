@@ -54,7 +54,7 @@ export async function pageOfContributors(
   { search, page, pageSize }: ListParams,
 ) {
   const inScope = contributorsIn(eventId, scope);
-  const where = { AND: [inScope, matching(search)] };
+  const where = { AND: [inScope, contributorMatching(search)] };
   const [total, matches] = await Promise.all([
     prisma.contributor.count({ where: inScope }),
     prisma.contributor.count({ where }),
@@ -70,10 +70,13 @@ export async function pageOfContributors(
   return { contributors: rows.map(withBalance), total, matches, page: shown, pageCount };
 }
 
+/** Text holding what was typed, whatever its case. % and _ are wildcards to the database, not text. */
+export function holds(text: string) {
+  return { contains: text.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" as const };
+}
+
 /** Finds names holding every word typed, in any order, or phones holding the digits typed. */
-function matching(search: string): Prisma.ContributorWhereInput {
-  // % and _ are wildcards to the database, not text.
-  const holds = (text: string) => ({ contains: text.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" as const });
+export function contributorMatching(search: string): Prisma.ContributorWhereInput {
   const byName = { AND: search.split(" ").filter(Boolean).map((word) => ({ name: holds(word) })) };
   // Part of a number can't be normalized like a whole one. Dropping its leading
   // zero is enough for "0712 345" to find +255712345678.
