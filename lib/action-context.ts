@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth/session";
 import { getEventForMember } from "@/lib/events";
@@ -21,4 +22,11 @@ export async function requireRecorder(slug: string) {
 export function requireId(id: unknown, what: string): string {
   if (typeof id !== "string" || !id) throw new Error(`Invalid ${what} id`);
   return id;
+}
+
+/** The list, the dashboard and the contributor's own page all show their figures. */
+export function revalidateContributorPages(slug: string, contributorId?: string) {
+  if (contributorId) revalidatePath(`/e/${slug}/contributors/${contributorId}`);
+  revalidatePath(`/e/${slug}/contributors`);
+  revalidatePath(`/e/${slug}`);
 }
