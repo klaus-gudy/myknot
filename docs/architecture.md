@@ -25,6 +25,7 @@ Enforced so far: `members.invite`, `contributions.view` and `contributions.recor
 ## Sessions and invitations
 
 - Session cookies and invite links are random tokens. The database keeps only their SHA-256 hash (`lib/auth/tokens.ts`). Sessions last 30 days, invites 7.
+- `next.config.ts` keeps invite tokens out of the development terminal: it hides action arguments and requests whose address holds a token. A new address with a token in it must be added there.
 - An invite is for one phone number. Accepting needs the link and an account with that number. Phone ownership is not otherwise verified yet.
 - Inviting the same number again revokes the earlier pending link.
 - `Session.activeEventId` remembers the last event opened.
