@@ -51,6 +51,7 @@ Enforced so far: `members.invite`, `contributions.view` and `contributions.recor
 - Event pages live in `app/e/[slug]/` and share a layout with the sidebar. Navigation items are in `components/event/nav.ts`.
 - `cacheComponents` is on, so request-time data is read inside a `Suspense` boundary. Pages follow one shape: a sync page component, a `Suspense` with `PageSkeleton`, and an async component that does the work.
 - Forms use server actions with `useActionState`. Expected mistakes come back as field errors with the typed values; broken access throws.
+- Phone numbers are stored one way, `+255712345678`, whichever way they were typed (`normalizePhone`), and shown as `0712 345 678` (`formatPhone`, on the server). Other countries keep their code.
 - `components/ui/` holds shadcn components. Feature components sit in a folder per feature.
 
 ## Tests
