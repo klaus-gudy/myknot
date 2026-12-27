@@ -30,7 +30,7 @@ function person(event: { id: string }, name: string, pledgeAmount: number, ...pa
   });
 }
 
-const OWNER = { isOwner: true, permissions: [] };
+const OWNER = { userId: "owner", isOwner: true, permissions: [] };
 
 beforeEach(() => void vi.mocked(revalidatePath).mockClear());
 
@@ -40,7 +40,7 @@ test("each person's balance and the event's totals leave out voided payments", a
   await person(event, "Paid in full", 30_000, { amount: 30_000 });
   await person(event, "Not paid", 10_000);
 
-  const { contributors, ...totals } = await listContributors(event.id);
+  const { contributors, ...totals } = await listContributors(event.id, "everyone");
   expect(Object.fromEntries(contributors.map((c) => [c.name, [c.paid, c.owed, c.extra]]))).toEqual({
     "Partly paid": [25_000, 25_000, 0],
     "Paid in full": [30_000, 0, 0],
@@ -55,7 +55,7 @@ test("one person's extra does not lower what others still owe", async () => {
   await person(event, "No pledge", 0, { amount: 5_000 });
   await person(event, "Owes", 40_000);
 
-  const { contributors, ...totals } = await listContributors(event.id);
+  const { contributors, ...totals } = await listContributors(event.id, "everyone");
   expect(contributors.map((c) => [c.name, c.extra])).toEqual([
     ["Owes", 0],
     ["No pledge", 5_000],
@@ -72,6 +72,7 @@ test("the dashboard shows the same totals, without another event's money", async
   await person(other.event, "Baraka", 999, { amount: 777 });
 
   expect((await getDashboardFigures(event.id, OWNER)).contributions).toEqual({
+    onlyOwn: false,
     count: 1,
     totalPledged: 50_000,
     totalReceived: 20_000,
@@ -82,7 +83,7 @@ test("the dashboard shows the same totals, without another event's money", async
 test("received money adds up past the size of one stored amount", async () => {
   const { event } = await createEvent();
   await person(event, "Asha", 0, ...Array.from({ length: 5 }, () => ({ amount: MAX_AMOUNT })));
-  expect((await listContributors(event.id)).totalReceived).toBe(5 * MAX_AMOUNT);
+  expect((await listContributors(event.id, "everyone")).totalReceived).toBe(5 * MAX_AMOUNT);
 });
 
 test("recording and voiding refresh the contributor's page, the list and the dashboard", async () => {
