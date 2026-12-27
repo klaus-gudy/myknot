@@ -22,6 +22,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatTime } from "@/lib/dates";
 import { getEventContext } from "@/lib/event-context";
 import { listPendingInvitations } from "@/lib/invitations";
+import { formatPhone } from "@/lib/phone";
 import { can, canAssignRole, compareRoles } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 
@@ -121,11 +122,11 @@ async function Committee({
                         </span>
                         {/* Without room for every column, details sit under the name and role. */}
                         <span className="block font-normal whitespace-nowrap text-muted-foreground tabular-nums lg:hidden">
-                          {m.user.phone}
+                          {formatPhone(m.user.phone)}
                         </span>
                       </TableCell>
                       <TableCell className="hidden text-muted-foreground tabular-nums lg:table-cell">
-                        {m.user.phone}
+                        {formatPhone(m.user.phone)}
                       </TableCell>
                       <TableCell className="whitespace-normal">
                         {m.role.name}
@@ -166,7 +167,7 @@ async function Committee({
                     {invitations.map((invite) => (
                       <TableRow key={invite.id}>
                         <TableCell className="tabular-nums">
-                          {invite.phone}
+                          {formatPhone(invite.phone)}
                           <span className="block wrap-anywhere whitespace-normal text-muted-foreground lg:hidden">
                             By {invite.invitedBy.name ?? "—"}
                           </span>
