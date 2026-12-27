@@ -8,9 +8,7 @@
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import { hashPassword } from "@/lib/auth/password";
-import { parseDay, todayInTanzania } from "@/lib/dates";
 import { createEventWithOwner } from "@/lib/events";
-import type { PaymentMethod } from "@/lib/generated/prisma/client";
 import type { Permission } from "@/lib/permissions";
 import { generateLinkCode } from "@/lib/pledges";
 import { prisma } from "@/lib/prisma";
@@ -151,16 +149,11 @@ async function main() {
     return amounts.map((amount) => {
       const createdAt = since(from);
       from = createdAt.getTime();
-      const method = pick<PaymentMethod>(["MOBILE_MONEY", "MOBILE_MONEY", "MOBILE_MONEY", "CASH", "BANK"]);
-      const code = randomUUID().replaceAll("-", "").toUpperCase();
       const voided = chance(0.03);
       return {
         eventId,
         contributorId: c.id,
         amount,
-        receivedOn: parseDay(todayInTanzania(createdAt))!,
-        method,
-        reference: method === "CASH" ? null : method === "BANK" ? `SLIP-${code.slice(0, 6)}` : `D${code.slice(0, 9)}`,
         submissionId: randomUUID(),
         recordedById: idOf(chance(0.85) ? treasurer : chairperson),
         createdAt,
