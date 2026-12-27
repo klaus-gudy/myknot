@@ -6,6 +6,7 @@
     "dev": "next dev -p 4100",
     "build": "next build",
     "start": "next start -p 4100",
+    "preview": "next build && next start -p 4200",
     "lint": "eslint",
     "postinstall": "prisma generate",
     "db:up": "docker compose up -d --wait",
