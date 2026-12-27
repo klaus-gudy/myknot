@@ -2,14 +2,11 @@
 
 import { requireContributorEditor, requireId, requireRecorder, revalidateContributorPages } from "@/lib/action-context";
 import { listCollectors } from "@/lib/collectors";
-import { contributorsIn, visibleContributors } from "@/lib/contributor-access";
+import { collectorOfNew, contributorsIn, visibleContributors } from "@/lib/contributor-access";
+import { checkContributor, type ContributorValues } from "@/lib/contributor-input";
 import { Prisma } from "@/lib/generated/prisma/client";
-import { AMOUNT_ERROR, parseAmount } from "@/lib/money";
-import { can } from "@/lib/permissions";
-import { PHONE_ERROR, normalizePhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 
-type ContributorValues = { name: string; phone: string; pledge: string };
 export type ContributorFormState =
   | {
       status: "error";
@@ -20,27 +17,14 @@ export type ContributorFormState =
   | { status: "saved" }
   | undefined;
 
-/** Validates the contributor form. A blank phone or pledge is allowed. */
+/** Reads and checks the contributor form. */
 function readContributorForm(formData: FormData) {
   const values: ContributorValues = {
     name: String(formData.get("name") ?? "").trim(),
     phone: String(formData.get("phone") ?? "").trim(),
     pledge: String(formData.get("pledge") ?? "").trim(),
   };
-  const fieldErrors: Partial<ContributorValues> = {};
-
-  if (values.name.length < 2 || values.name.length > 80) {
-    fieldErrors.name = "Enter a name between 2 and 80 characters.";
-  }
-  const phone = values.phone ? normalizePhone(values.phone) : null;
-  if (values.phone && !phone) fieldErrors.phone = PHONE_ERROR;
-  const pledgeAmount = values.pledge ? parseAmount(values.pledge) : 0;
-  if (pledgeAmount === null) fieldErrors.pledge = AMOUNT_ERROR;
-
-  if (Object.keys(fieldErrors).length > 0 || pledgeAmount === null) {
-    return { values, fieldErrors, data: null };
-  }
-  return { values, fieldErrors, data: { name: values.name, phone, pledgeAmount } };
+  return { values, ...checkContributor(values) };
 }
 
 /**
@@ -82,8 +66,7 @@ export async function createContributor(
         ...data,
         eventId: event.id,
         createdById: session.userId,
-        // Whoever collects adds their own people. Others can assign them later.
-        collectorId: can(me, "contributions.collect") ? session.userId : null,
+        collectorId: collectorOfNew(me),
       },
     });
   } catch (error) {
