@@ -12,6 +12,7 @@ const EXPECTED: Record<string, { can: Permission[]; assigns: string[] }> = {
       "members.manage",
       "roles.manage",
       "tasks.manage",
+      "contributions.collect",
       "contributions.view",
       "contributions.record",
       "budget.manage",
@@ -20,15 +21,15 @@ const EXPECTED: Record<string, { can: Permission[]; assigns: string[] }> = {
   },
   Secretary: {
     can: ["event.view", "members.invite", "members.manage", "tasks.manage"],
-    // Not Committee: that role sees contributions and the Secretary does not.
+    // Not Committee: that role collects contributions and the Secretary does not.
     assigns: ["Secretary", "Member"],
   },
   Treasurer: {
-    can: ["event.view", "contributions.view", "contributions.record", "budget.manage"],
+    can: ["event.view", "contributions.collect", "contributions.view", "contributions.record", "budget.manage"],
     assigns: ["Treasurer", "Member"],
   },
   Committee: {
-    can: ["event.view", "tasks.manage", "contributions.view"],
+    can: ["event.view", "tasks.manage", "contributions.collect"],
     assigns: ["Committee", "Member"],
   },
   Member: { can: ["event.view"], assigns: ["Member"] },
