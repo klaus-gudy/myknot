@@ -20,9 +20,9 @@ What a member may do is their role's permissions plus `Membership.extraPermissio
 
 The owner passes every `can` check. Others can only assign roles whose permissions they hold (`canAssignRole`).
 
-Pages that need more than membership call `requireEventPermission(slug, permission)` from the same file, which shows a 404 without it. Navigation items can name a permission in `components/event/nav.ts`; that only hides the link.
+The contributor pages call `requireContributorView(slug)` from the same file, which shows a 404 to members who may see no contributors. Navigation items can name permissions in `components/event/nav.ts`; that only hides the link.
 
-Enforced so far: `members.invite`, `roles.manage`, `contributions.view` and `contributions.record`. The other keys are defined for features that are not built.
+Enforced so far: `members.invite`, `roles.manage`, `contributions.collect`, `contributions.view` and `contributions.record`. The other keys are defined for features that are not built.
 
 ## Sessions and invitations
 
@@ -35,8 +35,10 @@ Enforced so far: `members.invite`, `roles.manage`, `contributions.view` and `con
 ## Contributors
 
 - A `Contributor` is a name with an optional phone and one pledge, not an account. A phone can appear once per event, enforced by the database.
+- `Contributor.collectorId` is the member whose person this is. Null means not assigned.
+- **Which contributors a member may see or change is decided only in `lib/contributor-access.ts`.** `visibleContributors` and `editableContributors` give a scope: everyone, only their own, or none. Every contributor query takes a scope and builds its filter with `contributorsIn`. New queries must do the same.
 - Amounts are whole Tanzanian shillings. `lib/money.ts` reads and shows them.
-- Dashboard figures come from `lib/dashboard.ts`, which skips the contribution query for members without `contributions.view`.
+- Dashboard figures come from `lib/dashboard.ts`, which covers only the people the member may see.
 
 ## Payments
 
