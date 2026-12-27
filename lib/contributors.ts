@@ -1,6 +1,7 @@
 import type { Prisma } from "@/lib/generated/prisma/client";
 import type { ListParams } from "@/lib/list-params";
 import { balanceOf, sumPaid } from "@/lib/payments";
+import { normalizePhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 
 /** What a list needs to know about each contributor, newest first. */
@@ -66,8 +67,10 @@ function matching(search: string): Prisma.ContributorWhereInput {
   // % and _ are wildcards to the database, not text.
   const holds = (text: string) => ({ contains: text.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" as const });
   const byName = { AND: search.split(" ").filter(Boolean).map((word) => ({ name: holds(word) })) };
-  // Part of a number can't be normalized like a whole one. Dropping the leading
+  // Part of a number can't be normalized like a whole one. Dropping its leading
   // zero is enough for "0712 345" to find +255712345678.
-  const digits = /^[+\d\s()-]+$/.test(search) ? search.replace(/\D/g, "").replace(/^0+/, "") : "";
+  const digits = /^[+\d\s().-]+$/.test(search)
+    ? (normalizePhone(search) ?? search).replace(/\D/g, "").replace(/^0+/, "")
+    : "";
   return digits ? { OR: [byName, { phone: { contains: digits } }] } : byName;
 }
