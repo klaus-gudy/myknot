@@ -1,6 +1,5 @@
 "use client"
 
-import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
   Sidebar,
@@ -16,6 +15,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import { Skeleton } from "@/components/ui/skeleton"
+import { EventLink } from "@/components/event/page-area"
 import { EventSwitcher } from "@/components/event/event-switcher"
 import { NavUser } from "@/components/event/nav-user"
 import { EVENT_NAV, activeNavItem, eventHref, visibleNav } from "@/components/event/nav"
@@ -53,7 +53,7 @@ export function AppSidebar({
                   tooltip={item.title}
                   // On phones the menu covers the page it just opened.
                   onClick={() => setOpenMobile(false)}
-                  render={<Link href={eventHref(current.slug, item.segment)} />}
+                  render={<EventLink href={eventHref(current.slug, item.segment)} />}
                 >
                   <item.icon />
                   <span>{item.title}</span>
