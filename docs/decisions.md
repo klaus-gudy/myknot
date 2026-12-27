@@ -11,7 +11,7 @@ From ticket [004](tickets/004-collecting-pledges.md). Approved, not built yet:
 - What a member may do is their role's permissions plus extra permissions given to them personally. Extras only add; they never take away.
 - The owner and anyone with `roles.manage` can change roles and give extras. Nobody can give a permission they lack, or change their own extras.
 - Three levels for contributions: collect (own people only), view (everyone), record (everyone, and the money). The treasurer sees everyone, because they record money from all sides.
-- The Committee role will see only its own people, in existing events too. This replaces the 2026-12-26 rule that it sees all contributions.
+- The Committee role sees only its own people, in existing events too. This replaces the 2026-12-26 rule that it sees all contributions.
 - Only people who can record handle money. Collectors see who has paid.
 - A pledge from a public link counts only after the member accepts it, because anyone can type anything into a public form.
 - A person belongs to one member. If they pledge through two, they stay with the first until someone who can record moves them.
