@@ -3,7 +3,7 @@
 import { requireId, requireRecorder, revalidateContributorPages } from "@/lib/action-context";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { MAX_AMOUNT, formatAmount, parseAmount } from "@/lib/money";
-import { normalizePhone } from "@/lib/phone";
+import { PHONE_ERROR, normalizePhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 
 type ContributorValues = { name: string; phone: string; pledge: string };
@@ -30,7 +30,7 @@ function readContributorForm(formData: FormData) {
     fieldErrors.name = "Enter a name between 2 and 80 characters.";
   }
   const phone = values.phone ? normalizePhone(values.phone) : null;
-  if (values.phone && !phone) fieldErrors.phone = "Enter a valid phone number, or leave it empty.";
+  if (values.phone && !phone) fieldErrors.phone = PHONE_ERROR;
   const pledgeAmount = values.pledge ? parseAmount(values.pledge) : 0;
   if (pledgeAmount === null) {
     fieldErrors.pledge = `Enter a whole amount like 50,000, up to ${formatAmount(MAX_AMOUNT)}.`;
