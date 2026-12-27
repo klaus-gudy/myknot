@@ -81,7 +81,7 @@ Follows the answers above.
 
 ## Out of scope
 
-Collecting money, matching M-Pesa messages, receipts, reminders, refunds, importing or exporting, spending (phase 4), and a full history of pledge changes.
+Collecting money, matching M-Pesa messages, receipts, reminders, refunds, importing or exporting, spending (the Budget phase), and a full history of pledge changes.
 
 ## Acceptance checks
 
