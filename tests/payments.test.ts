@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { deleteContributor } from "@/app/actions/contributors";
 import { recordPayment, voidPayment } from "@/app/actions/payments";
-import { balanceOf, getContributorWithPayments } from "@/lib/payments";
+import { balanceOf, getContributorWithPayments, pledgeStatus } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 import { addMember, createEvent, redirectOf, signInAs, signOut } from "./helpers";
 
@@ -224,6 +224,17 @@ test("a balance is never negative, and anything beyond the pledge is extra", () 
   expect(balanceOf(50_000, 50_000)).toEqual({ owed: 0, extra: 0 });
   expect(balanceOf(50_000, 60_000)).toEqual({ owed: 0, extra: 10_000 });
   expect(balanceOf(0, 5_000)).toEqual({ owed: 0, extra: 5_000 });
+});
+
+test.each([
+  [50_000, 0, "Owed"],
+  [50_000, 49_999, "Owed"],
+  [50_000, 50_000, "Fully paid"],
+  [50_000, 60_000, "Fully paid"],
+  [0, 5_000, "Fully paid"],
+  [0, 0, "No pledge"],
+])("a pledge of %i with %i paid is %j", (pledged, paid, status) => {
+  expect(pledgeStatus(pledged, paid)).toBe(status);
 });
 
 test("a voided payment is left out of the paid amount", async () => {
