@@ -3,7 +3,6 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { MyLinkDialog } from "@/components/pledges/my-link-dialog";
 import { LinkTabs } from "@/components/link-tabs";
-import { MembersTable } from "@/components/contributors/members-table";
 import { buttonVariants } from "@/components/ui/button";
 import { ImportDialog } from "@/components/contributors/import-dialog";
 import { AddContributorDialog } from "@/components/contributors/add-contributor-dialog";
@@ -21,7 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { contributionsByMember, findCollector, listCollectors, memberName } from "@/lib/collectors";
+import { findCollector, listCollectors, memberName } from "@/lib/collectors";
 import { editableContributors } from "@/lib/contributor-access";
 import { contributorTabs, contributorViewHref, readContributorView } from "@/lib/contributor-views";
 import { pageOfContributors } from "@/lib/contributors";
@@ -75,16 +74,8 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
 
   // Those who see everyone choose between tabs. Collectors have only their own.
   const view = onlyOwn ? null : readContributorView(query, me);
-  const tabs = view && <LinkTabs label="Contributors" current={view.tab} tabs={contributorTabs(path, me)} />;
-  if (view?.tab === "members") {
-    return (
-      <>
-        {heading}
-        {tabs}
-        <MembersTable path={path} {...await contributionsByMember(event.id)} />
-      </>
-    );
-  }
+  const choices = contributorTabs(path, me);
+  const tabs = view && choices.length > 1 && <LinkTabs label="Contributors" current={view.tab} tabs={choices} />;
 
   const filter = view?.member !== undefined ? await findCollector(event.id, view.member) : null;
   const scope = !view ? visible : view.tab === "mine" ? { collectorId: me.userId } : (filter?.scope ?? "everyone");
