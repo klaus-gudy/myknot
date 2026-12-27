@@ -31,6 +31,7 @@ export async function getContributorWithPayments(eventId: string, contributorId:
           id: true,
           amount: true,
           receivedOn: true,
+          createdAt: true,
           method: true,
           reference: true,
           voidedAt: true,
