@@ -124,9 +124,9 @@ Screens:
 - [x] 10. The dashboard shows collections by member, adding up to its own totals. A collector, Secretary or Member cannot see it, nor find it in the page source
 
 Speed:
-- [ ] 11. Opening a list or the dashboard again asks the database nothing about contributions, and any change shows on the next page
-- [ ] 12. A collector cannot get another member's people, or another event, from the cache
-- [ ] 13. Someone who loses a permission loses the page on the next request, not when a cache expires
+- [x] 11. Opening a list or the dashboard again asks the database nothing about contributions, and any change shows on the next page
+- [x] 12. A collector cannot get another member's people, or another event, from the cache
+- [x] 13. Someone who loses a permission loses the page on the next request, not when a cache expires
 - [ ] 14. `npm run preview` runs the real build, and every page opens within 0.2 s after the first time
 
 Everywhere:
@@ -208,3 +208,11 @@ Slice 4:
 - The table and the totals above it come from one list.
 - Someone who sees everyone but collects from nobody had only one tab left, so for them the tab bar is gone.
 - An old address of the "By member" tab opens the first tab.
+
+Slice 5:
+- In the real build, opening a page again asks the database nothing about contributions. The server answers in 14 to 55 ms.
+- A page seen in the last 30 seconds comes back in 9 to 21 ms, without asking the server.
+- **Check 14 is not fully met.** Opened from the menu the first time, or after 30 seconds, a page takes about 320 ms. Its data arrives after 32 ms, but React keeps a loading outline on screen for at least 300 ms so that it doesn't flicker. Avoiding it means showing no outline, so a click would seem to do nothing on a slow phone connection.
+- Member and role changes clear nothing, because nothing about members or roles is cached.
+- The seconds-long waits seen before were the development server compiling. That still happens on port 4100.
+- In a browser tab that isn't on screen, pages of the real build don't become interactive until they are shown. Tests in a hidden browser must bring it forward first.
