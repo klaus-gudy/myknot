@@ -1,6 +1,6 @@
 # 005: A page for payments, tied to pledges
 
-- **Status:** in progress (approved 2026-12-27)
+- **Status:** done (approved and closed 2026-12-27)
 - **Phase:** 4b
 - **Created:** 2026-12-27
 
@@ -143,3 +143,7 @@ Slice 2:
 - The search shows 8 people and says how many more match. While an answer is on its way it says "Searching…", never that nobody matches.
 - One dialog saves at most one payment, also when the person is changed in between.
 - On the contributors list, "Collected by" moved under the name below 1280px, to make room for "Paid".
+
+Closing review:
+- All 12 checks were verified again: tests, the pages of seven people with different access, and the browser at 375px.
+- "Void this payment?" now names the person. On the Payments page two payments can have the same amount and day.
