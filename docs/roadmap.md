@@ -1,6 +1,6 @@
 # Roadmap
 
-**Now:** Phase 3 has a draft ticket, [003-payments](tickets/003-payments.md), waiting for the owner's answers and approval.
+**Now:** Phase 3. [003-payments](tickets/003-payments.md) is approved. Next: `/build-slice 003 1`.
 
 Status words: `planned`, `in progress`, `done`. A phase is done only when every line under "Done when" has been checked in the running app or by a test. The order after phase 2 is a proposal.
 
