@@ -2,7 +2,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth/session";
 import { getEventForMember } from "@/lib/events";
-import { can, type Permission } from "@/lib/permissions";
+import { PERMISSION_CHOICES, can, type Permission } from "@/lib/permissions";
 
 // Checks shared by server actions. Kept out of the "use server" files, where
 // every export becomes an endpoint anyone can call.
@@ -25,6 +25,14 @@ export function requireRecorder(slug: string) {
 export function requireId(id: unknown, what: string): string {
   if (typeof id !== "string" || !id) throw new Error(`Invalid ${what} id`);
   return id;
+}
+
+/** Only permissions offered on screen can be chosen. */
+export function requireChoices(chosen: unknown): string[] {
+  if (!Array.isArray(chosen) || !chosen.every((p) => PERMISSION_CHOICES.some((choice) => choice.permission === p))) {
+    throw new Error("Invalid permissions");
+  }
+  return chosen;
 }
 
 /** The list, the dashboard and the contributor's own page all show their figures. */
