@@ -1,6 +1,6 @@
 # 004: Collecting pledges, and giving people extra powers
 
-- **Status:** approved (2026-12-27)
+- **Status:** in progress (approved 2026-12-27)
 - **Phase:** 4
 - **Created:** 2026-12-27
 
@@ -137,11 +137,11 @@ One function works out a member's powers (role plus extras) and replaces the six
 ## Acceptance checks
 
 Powers:
-- [ ] An extra power works on every screen and action, and the member's role name does not change
+- [x] An extra power works on every screen and action, and the member's role name does not change
 - [ ] Changing a role changes everyone with that role, and nobody else
-- [ ] A non-owner cannot give a power they lack, or change their own extras
+- [x] A non-owner cannot give a power they lack, or change their own extras
 - [ ] A Secretary cannot open role editing or call its actions
-- [ ] Someone who left and rejoins has no extra powers
+- [x] Someone who left and rejoins has no extra powers
 
 Own side:
 - [ ] A collector cannot see, search, count, open, edit or delete another member's contributor
@@ -169,7 +169,7 @@ Import:
 - **Result:** the owner gives one member a power, and their role stays the same.
 - **Touches:** `Membership`, `lib/permissions.ts`, `lib/events.ts`, the six places above, rejoining, Members tab.
 - **Checks:** extras work everywhere, limits on giving, rejoining.
-- **Status:** planned
+- **Status:** done (2026-12-27)
 
 ### Slice 2: Change what a role allows
 
@@ -209,3 +209,10 @@ Import:
 ## Build notes
 
 Filled in while building: surprises, and changes from the plan.
+
+Slice 1:
+- A power someone lacks can be neither given nor taken away. The plan only said "given".
+- "Handle contributions and money" brings "See contributions" with it wherever permissions are read, not only on the screen. So a role or person can never end up able to record but not see.
+- A personal power that the role also covers is kept, and hidden behind the role. It shows again if the role loses it.
+- Each power offered is listed in `POWERS` in `lib/permissions.ts`. Slice 2 should reuse it for roles and rename "Give extra powers", which will then also change roles.
+- Everyone in the event can see who has extra powers, as they can already see roles.
