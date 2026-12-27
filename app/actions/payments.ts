@@ -1,6 +1,6 @@
 "use server";
 
-import { requireId, requireRecorder, revalidateContributorPages } from "@/lib/action-context";
+import { contributionsChanged, requireId, requireRecorder } from "@/lib/action-context";
 import { pageOfContributors } from "@/lib/contributors";
 import { formatTime } from "@/lib/dates";
 import { Prisma } from "@/lib/generated/prisma/client";
@@ -85,7 +85,7 @@ export async function recordPayment(
     }
   }
 
-  revalidateContributorPages(slug, contributor.id);
+  contributionsChanged(event.id);
   return { status: "saved" };
 }
 
@@ -122,7 +122,7 @@ export async function voidPayment(
   const found = await prisma.payment.findFirst({ where: payment, select: { contributorId: true } });
   if (!found) return { status: "error", reason, formError: "This payment could not be found." };
 
-  revalidateContributorPages(slug, found.contributorId);
+  contributionsChanged(event.id);
   if (voided.count === 0) {
     return { status: "error", reason, formError: "This payment was already voided. The first reason was kept." };
   }
