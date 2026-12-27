@@ -1,3 +1,4 @@
+import { listContributors } from "@/lib/contributors";
 import { can } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 
@@ -15,10 +16,7 @@ export async function getDashboardFigures(eventId: string, member: Parameters<ty
 }
 
 async function contributionFigures(eventId: string) {
-  const { _count, _sum } = await prisma.contributor.aggregate({
-    where: { eventId },
-    _count: true,
-    _sum: { pledgeAmount: true },
-  });
-  return { count: _count, totalPledged: _sum.pledgeAmount ?? 0 };
+  // The same totals as the contributors page, so the two can't disagree.
+  const { contributors, totalPledged, totalReceived, totalOwed } = await listContributors(eventId);
+  return { count: contributors.length, totalPledged, totalReceived, totalOwed };
 }
