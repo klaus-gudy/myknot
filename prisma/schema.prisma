@@ -30,7 +30,8 @@ model User {
   membersInvited    Membership[]  @relation("MembershipInvitedBy")
   invitesSent       Invitation[]  @relation("InvitationInvitedBy")
   invitesAccepted   Invitation[]  @relation("InvitationAcceptedBy")
-  contributorsAdded Contributor[]
+  contributorsAdded Contributor[] @relation("ContributorCreatedBy")
+  collectsFrom      Contributor[] @relation("ContributorCollector")
   paymentsRecorded  Payment[]     @relation("PaymentRecordedBy")
   paymentsVoided    Payment[]     @relation("PaymentVoidedBy")
   sessions          Session[]
@@ -145,15 +146,20 @@ model Contributor {
   phone        String? // normalized E.164
   pledgeAmount Int      @default(0) // whole Tanzanian shillings; 0 = nothing promised yet
   createdById  String?
+  // The member whose person this is. Others who only collect can't see them.
+  // Null = not assigned: only members who see everyone's contributors do.
+  collectorId  String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
   event     Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  createdBy User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdBy User?     @relation("ContributorCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  collector User?     @relation("ContributorCollector", fields: [collectorId], references: [id], onDelete: SetNull)
   payments  Payment[]
 
   // Also keeps one person from being counted twice. Rows without a phone are exempt.
   @@unique([eventId, phone])
+  @@index([eventId, collectorId])
 }
 
 enum PaymentMethod {
