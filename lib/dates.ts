@@ -1,6 +1,6 @@
-// Days without a time, like the day a payment arrived. Written as
-// "2026-12-27" in forms, and stored as a Postgres date, which Prisma reads as
-// midnight UTC.
+// Two kinds of date. A day without a time, like the day a payment arrived, is
+// written as "2026-12-27" in forms and stored as a Postgres date, which Prisma
+// reads as midnight UTC. A moment, like when someone joined, has a time too.
 
 const TIME_ZONE = "Africa/Dar_es_Salaam";
 
@@ -33,4 +33,19 @@ const dayFormat = new Intl.DateTimeFormat("en", {
 /** Shows a stored day as "Dec 27, 2026". */
 export function formatDay(day: Date): string {
   return dayFormat.format(day);
+}
+
+const timeFormat = new Intl.DateTimeFormat("en", {
+  timeZone: TIME_ZONE,
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** Shows a moment in Tanzanian time, as "Dec 27, 2026, 14:05". */
+export function formatTime(moment: Date): string {
+  return timeFormat.format(moment);
 }
