@@ -1,6 +1,6 @@
 # 005: A page for payments, tied to pledges
 
-- **Status:** draft
+- **Status:** approved (2026-12-27)
 - **Phase:** 4b
 - **Created:** 2026-12-27
 
@@ -29,20 +29,21 @@ Checked in the code and the development database on 2026-12-27:
 - Base UI, already installed, has a combobox for picking a person. No new dependency.
 - 4 events, 1 contributor and no payments.
 
+Confirmed by the owner with the approval: "reference" means that pledges and payments show and link to each other, not that each gets a printed number.
+
 Assumed, not confirmed:
 
-- "Reference" means that pledges and payments show and link to each other, not that each gets a printed number.
 - An event has hundreds of payments, not tens of thousands.
 
 ## Decisions needed
 
 | # | Question | Recommendation | Why | Answer |
 |---|---|---|---|---|
-| 1 | Who can open the Payments page? | Whoever can open Contributors. A collector sees only payments from their own people; those who see everyone see all | The same rule as today, so nobody learns anything new. A collector can thank people who paid and remind those who haven't | |
-| 2 | What does the page open on for a treasurer who also collects? | All payments, with a "Collected by" column and no tabs | They answer for all the money. "My people" makes sense for who to ask, less for what arrived | |
-| 3 | What is shown of the pledge beside each payment? | Where the person stands now: "150,000 of 200,000 paid" | It stays right after a void or a changed pledge. "Left after this payment" would need rewriting history each time | |
-| 4 | Where can a payment be recorded? | On the Payments page by choosing the person, in the menu of the contributors list, and on the person's page as today | The treasurer usually starts from the money that arrived, not from the person | |
-| 5 | Do voided payments show in the list? | Yes, crossed out with the reason, as on the person's page | Hiding them would hide a correction from those checking the money | |
+| 1 | Who can open the Payments page? | Whoever can open Contributors. A collector sees only payments from their own people; those who see everyone see all | The same rule as today, so nobody learns anything new. A collector can thank people who paid and remind those who haven't | As recommended |
+| 2 | What does the page open on for a treasurer who also collects? | All payments, with a "Collected by" column and no tabs | They answer for all the money. "My people" makes sense for who to ask, less for what arrived | As recommended |
+| 3 | What is shown of the pledge beside each payment? | Where the person stands now: "150,000 of 200,000 paid" | It stays right after a void or a changed pledge. "Left after this payment" would need rewriting history each time | As recommended |
+| 4 | Where can a payment be recorded? | On the Payments page by choosing the person, in the menu of the contributors list, and on the person's page as today | The treasurer usually starts from the money that arrived, not from the person | As recommended |
+| 5 | Do voided payments show in the list? | Yes, crossed out with the reason, as on the person's page | Hiding them would hide a correction from those checking the money | As recommended |
 
 ## Proposed change
 
