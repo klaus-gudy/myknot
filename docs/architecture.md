@@ -60,7 +60,8 @@ Enforced so far: `members.invite`, `roles.manage`, `contributions.collect`, `con
 
 - Long lists are searched and paged by the database. `lib/list-params.ts` reads the search, page and page size from the address; `ListSearch` and `ListFooter` in `components/` are the controls. `pageOfContributors` is the example to copy.
 - Event pages live in `app/e/[slug]/` and share a layout with the sidebar. Navigation items are in `components/event/nav.ts`.
-- `cacheComponents` is on, so request-time data is read inside a `Suspense` boundary. Pages follow one shape: a sync page component, a `Suspense` with `PageSkeleton`, and an async component that does the work.
+- `cacheComponents` is on, so request-time data is read inside a `Suspense` boundary. For the pages of an event that is in the layout, in `PageArea`, so a page itself needs none. It does export `instant = false`.
+- **Links between pages of one event use `EventLink`** (`components/event/page-area.tsx`), not `Link`. The current page stays until the next is ready, and an outline shows only after 200 ms. A `Suspense` outline would hold every page back 300 ms, because React keeps one on screen that long.
 - **Contribution data is cached per event** (`lib/contribution-cache.ts`). The event and the scope are part of what is cached, and access is checked before every read. Every action that changes contributors, payments or pledges ends with `contributionsChanged(eventId)`. A change made by a script shows after about a minute.
 - Sessions, memberships, roles and permissions are never cached, and nor is the list of who may collect, so a change to them needs no clearing.
 - The browser keeps pages it has shown for 30 seconds (`staleTimes` in `next.config.ts`, an experimental setting). A change made in the same browser, or logging out, clears them. Someone else's change can show up to 30 seconds late there.
