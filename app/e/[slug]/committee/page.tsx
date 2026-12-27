@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { InviteDialog } from "@/components/committee/invite-dialog";
 import { RevokeInviteButton } from "@/components/committee/revoke-invite-button";
-import { PageHeading, PageSkeleton } from "@/components/event/page-heading";
+import { PageHeading, TablePageSkeleton } from "@/components/event/page-heading";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -18,6 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatTime } from "@/lib/dates";
 import { getEventContext } from "@/lib/event-context";
 import { listPendingInvitations } from "@/lib/invitations";
@@ -28,7 +29,7 @@ export default function CommitteePage({
   params,
 }: PageProps<"/e/[slug]/committee">) {
   return (
-    <Suspense fallback={<PageSkeleton />}>
+    <Suspense fallback={<TablePageSkeleton />}>
       <Committee params={params} />
     </Suspense>
   );
@@ -86,8 +87,13 @@ async function Committee({
         )}
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_300px]">
-        <div className="grid content-start gap-6">
+      <Tabs defaultValue="members" className="gap-4">
+        <TabsList>
+          <TabsTrigger value="members" className="px-3">Members</TabsTrigger>
+          <TabsTrigger value="roles" className="px-3">Roles</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="members" className="grid gap-6">
           <Card>
             <CardHeader>
               <CardTitle>Members</CardTitle>
@@ -114,14 +120,14 @@ async function Committee({
                           {m.userId === event.ownerId && <Badge variant="secondary">Owner</Badge>}
                         </span>
                         {/* Without room for every column, details sit under the name and role. */}
-                        <span className="block font-normal text-muted-foreground tabular-nums lg:hidden">
+                        <span className="block font-normal whitespace-nowrap text-muted-foreground tabular-nums lg:hidden">
                           {m.user.phone}
                         </span>
                       </TableCell>
                       <TableCell className="hidden text-muted-foreground tabular-nums lg:table-cell">
                         {m.user.phone}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="whitespace-normal">
                         {m.role.name}
                         <span className="block text-muted-foreground lg:hidden">
                           Joined {formatTime(m.joinedAt)}
@@ -190,35 +196,42 @@ async function Committee({
               </CardContent>
             </Card>
           )}
-        </div>
+        </TabsContent>
 
-        <Card className="self-start">
-          <CardHeader>
-            <CardTitle>Roles</CardTitle>
-            <CardDescription>
-              New invitees get the default role.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ul className="grid gap-1 text-sm">
-              {roles.map((role) => (
-                <li
-                  key={role.id}
-                  className="flex items-center justify-between rounded-md px-2 py-1.5"
-                >
-                  <span className="flex items-center gap-2">
-                    {role.name}
-                    {role.isDefault && <Badge variant="outline">Default</Badge>}
-                  </span>
-                  <span className="text-muted-foreground tabular-nums">
-                    {role._count.memberships}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
-      </div>
+        <TabsContent value="roles">
+          <Card>
+            <CardHeader>
+              <CardTitle>Roles</CardTitle>
+              <CardDescription>New invitees get the default role.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Role</TableHead>
+                    <TableHead className="text-right">Members</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {roles.map((role) => (
+                    <TableRow key={role.id}>
+                      <TableCell className="font-medium wrap-anywhere whitespace-normal">
+                        <span className="flex flex-wrap items-center gap-x-2">
+                          {role.name}
+                          {role.isDefault && <Badge variant="outline">Default</Badge>}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-right text-muted-foreground tabular-nums">
+                        {role._count.memberships}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
     </>
   );
 }
