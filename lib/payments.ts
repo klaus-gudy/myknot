@@ -27,6 +27,8 @@ export async function getContributorWithPayments(eventId: string, scope: Contrib
       name: true,
       phone: true,
       pledgeAmount: true,
+      collectorId: true,
+      collector: { select: { name: true, phone: true } },
       payments: {
         select: {
           id: true,
