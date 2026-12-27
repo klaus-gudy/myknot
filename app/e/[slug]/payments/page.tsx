@@ -5,7 +5,7 @@ import { PageHeading, TablePageSkeleton } from "@/components/event/page-heading"
 import { ListFooter } from "@/components/list-footer";
 import { ListSearch } from "@/components/list-search";
 import { PaymentAmount, PaymentDay, VoidNote, howPaid } from "@/components/payments/payment-parts";
-import { buttonVariants } from "@/components/ui/button";
+import { RecordPaymentDialog } from "@/components/payments/record-payment-dialog";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { memberName } from "@/lib/collectors";
@@ -42,14 +42,17 @@ async function Payments({ params, searchParams }: Pick<Props, "params" | "search
 
   return (
     <>
-      <PageHeading
-        title="Payments"
-        description={
-          onlyOwn
-            ? "Money received from your people, and where their pledges stand."
-            : "Money received, and where each person's pledge stands."
-        }
-      />
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <PageHeading
+          title="Payments"
+          description={
+            onlyOwn
+              ? "Money received from your people, and where their pledges stand."
+              : "Money received, and where each person's pledge stands."
+          }
+        />
+        {canRecord && <RecordPaymentDialog slug={event.slug} />}
+      </div>
 
       {total === 0 ? (
         <Card>
@@ -60,16 +63,11 @@ async function Payments({ params, searchParams }: Pick<Props, "params" | "search
             <h2 className="font-medium">No payments yet</h2>
             <p className="max-w-sm text-sm text-muted-foreground">
               {canRecord
-                ? "When money arrives, open the contributor it came from and record it there."
+                ? "When money arrives, record it here and choose who it came from."
                 : onlyOwn
                   ? "When your people pay, whoever handles the money records it, and it shows here."
                   : "Payments show here once they are recorded."}
             </p>
-            {canRecord && (
-              <Link href={contributorsPath} className={buttonVariants({ variant: "outline" })}>
-                See contributors
-              </Link>
-            )}
           </CardContent>
         </Card>
       ) : (
