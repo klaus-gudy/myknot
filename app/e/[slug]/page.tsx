@@ -20,9 +20,8 @@ export default function DashboardPage({ params }: PageProps<"/e/[slug]">) {
 
 async function Dashboard({ params }: { params: PageProps<"/e/[slug]">["params"] }) {
   const { slug } = await params;
-  const { event, membership, isOwner } = await getEventContext(slug);
+  const { event, membership, isOwner, me } = await getEventContext(slug);
 
-  const me = { isOwner, permissions: membership.role.permissions };
   const { memberCount, roleCount, contributions } = await getDashboardFigures(event.id, me);
 
   const steps: { label: string; done: boolean; href?: string }[] = [
