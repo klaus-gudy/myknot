@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import { voidPayment } from "@/app/actions/payments";
+import { recordPayment, searchPayers, voidPayment } from "@/app/actions/payments";
+import { pageOfContributors } from "@/lib/contributors";
 import { visibleNav } from "@/components/event/nav";
 import { getDashboardFigures } from "@/lib/dashboard";
 import { requireContributorView } from "@/lib/event-context";
@@ -7,7 +8,7 @@ import { getEventForMember } from "@/lib/events";
 import { getContributorWithPayments } from "@/lib/payments";
 import { pageOfPayments, pledgeStanding } from "@/lib/payment-list";
 import { prisma } from "@/lib/prisma";
-import { addMember, createEvent, signInAs } from "./helpers";
+import { addMember, createEvent, redirectOf, signInAs, signOut } from "./helpers";
 
 type Paid = { amount: number; day: string; reference?: string; at?: string };
 
@@ -190,6 +191,70 @@ describe("who sees which payments", () => {
     await expect(pageFor(world.other.owner)).rejects.toMatchObject({ digest: expect.stringContaining("404") });
     const found = await pageOfPayments(world.other.event.id, "everyone", { search: "", page: 1, pageSize: 10 });
     expect(amounts(found)).toEqual([99_000]);
+  });
+});
+
+describe("recording from the lists", () => {
+  const find = (search: string) => searchPayers(world.event.slug, search);
+  function pay(contributorId: string, submissionId = crypto.randomUUID() as string) {
+    const form = new FormData();
+    for (const [key, value] of Object.entries({ amount: "5,000", receivedOn: "2026-12-12", method: "CASH" })) {
+      form.set(key, value);
+    }
+    return recordPayment(world.event.slug, contributorId, submissionId, undefined, form);
+  }
+
+  test("a Treasurer finds a person with enough to tell them apart, records once, and every screen shows it", async () => {
+    await signInAs(world.treasurer);
+    const { people, matches } = await find("0712 000 001");
+    expect(matches).toBe(1);
+    expect(people).toEqual([
+      { id: world.asha.id, name: "Asha Ali", phone: "0712 000 001", standing: "TZS 25,000 of 50,000 paid", owed: 25_000 },
+    ]);
+    // The same form twice, also at the same moment.
+    await Promise.all([pay(people[0].id, "one-form"), pay(people[0].id, "one-form")]);
+
+    expect((await find("asha")).people[0]).toMatchObject({ standing: "TZS 30,000 of 50,000 paid", owed: 20_000 });
+    expect(amounts(await pageFor(world.treasurer, "asha"))).toEqual([5_000, 15_000, 10_000]);
+    const own = await getContributorWithPayments(world.event.id, "everyone", world.asha.id);
+    expect(own).toMatchObject({ paid: 30_000, owed: 20_000 });
+  });
+
+  test("what each person paid is the same on the contributors list, and adds up to the dashboard", async () => {
+    await prisma.payment.updateMany({ where: { amount: 10_000 }, data: { voidedAt: new Date(), voidReason: "Wrong" } });
+    const { contributors } = await pageOfContributors(world.event.id, "everyone", { search: "", page: 1, pageSize: 10 });
+    expect(Object.fromEntries(contributors.map((c) => [c.name, c.paid]))).toEqual({
+      "Asha Ali": 15_000,
+      "Baraka Ali": 25_000,
+      Zawadi: 7_000,
+    });
+    const access = await getEventForMember(world.event.slug, world.treasurer.id);
+    expect((await getDashboardFigures(world.event.id, access!.me)).contributions?.totalReceived).toBe(47_000);
+  });
+
+  test("the search shows a few, counts all, and stays in this event", async () => {
+    await prisma.contributor.createMany({
+      data: Array.from({ length: 10 }, (_, i) => ({ eventId: world.event.id, name: `Extra ${i}` })),
+    });
+    await signInAs(world.treasurer);
+    expect(await find("  ")).toMatchObject({ matches: 13, people: { length: 8 } });
+    expect(await find("Other")).toEqual({ people: [], matches: 0 });
+    await expect(searchPayers(world.event.slug, { not: "text" } as unknown as string)).rejects.toThrow("Invalid search");
+  });
+
+  test("collectors, viewers and everyone else can neither search nor record", async () => {
+    const viewer = await addMember(world.event, "Member");
+    await prisma.membership.updateMany({ where: { userId: viewer.id }, data: { extraPermissions: ["contributions.view"] } });
+    for (const user of [world.neema, viewer, await addMember(world.event, "Secretary"), await addMember(world.event, "Member")]) {
+      await signInAs(user);
+      await expect(find("")).rejects.toThrow("Not allowed");
+      await expect(pay(world.asha.id)).rejects.toThrow("Not allowed");
+    }
+    await signInAs(world.other.owner);
+    await expect(find("")).rejects.toThrow("Not a member");
+    signOut();
+    expect(await redirectOf(find(""))).toBe("/login");
+    expect(await prisma.payment.count({ where: { eventId: world.event.id } })).toBe(4);
   });
 });
 
