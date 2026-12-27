@@ -8,8 +8,8 @@ import { addMember, createEvent, signInAs } from "./helpers";
 /** The figures the signed-in user would get on this event's dashboard. */
 async function figuresFor(user: { id: string }, slug: string) {
   await signInAs(user);
-  const { event, membership, isOwner } = await getEventContext(slug);
-  return getDashboardFigures(event.id, { isOwner, permissions: membership.role.permissions });
+  const { event, me } = await getEventContext(slug);
+  return getDashboardFigures(event.id, me);
 }
 
 const pledge = (event: { id: string }, ...amounts: number[]) =>
@@ -27,13 +27,14 @@ describe("dashboard figures", () => {
     expect(await figuresFor(owner, event.slug)).toEqual({
       memberCount: 1,
       roleCount: 5,
-      contributions: { count: 3, totalPledged: 75_000, totalReceived: 0, totalOwed: 75_000 },
+      contributions: { onlyOwn: false, count: 3, totalPledged: 75_000, totalReceived: 0, totalOwed: 75_000 },
     });
   });
 
   test("are zero before anyone is added", async () => {
     const { event, owner } = await createEvent();
     expect((await figuresFor(owner, event.slug)).contributions).toEqual({
+      onlyOwn: false,
       count: 0,
       totalPledged: 0,
       totalReceived: 0,
@@ -47,7 +48,7 @@ describe("dashboard figures", () => {
     expect((await figuresFor(owner, event.slug)).contributions?.totalPledged).toBe(5 * MAX_AMOUNT);
   });
 
-  test.each(["Chairperson", "Treasurer", "Committee"])("a %s sees contributions", async (roleName) => {
+  test.each(["Chairperson", "Treasurer"])("a %s sees everyone's contributions", async (roleName) => {
     const { event } = await createEvent();
     await pledge(event, 50_000);
     const figures = await figuresFor(await addMember(event, roleName), event.slug);
