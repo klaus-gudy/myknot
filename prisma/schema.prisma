@@ -31,6 +31,8 @@ model User {
   invitesSent       Invitation[]  @relation("InvitationInvitedBy")
   invitesAccepted   Invitation[]  @relation("InvitationAcceptedBy")
   contributorsAdded Contributor[]
+  paymentsRecorded  Payment[]     @relation("PaymentRecordedBy")
+  paymentsVoided    Payment[]     @relation("PaymentVoidedBy")
   sessions          Session[]
 }
 
@@ -49,6 +51,7 @@ model Event {
   memberships  Membership[]
   invitations  Invitation[]
   contributors Contributor[]
+  payments     Payment[]
   sessions     Session[]
 
   @@index([ownerId])
@@ -143,11 +146,45 @@ model Contributor {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  event     Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  event     Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  createdBy User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  payments  Payment[]
 
   // Also keeps one person from being counted twice. Rows without a phone are exempt.
   @@unique([eventId, phone])
+}
+
+enum PaymentMethod {
+  CASH
+  MOBILE_MONEY
+  BANK
+}
+
+// Money received from a contributor. Never edited or deleted: a wrong payment
+// is voided, stays visible, and counts for nothing.
+model Payment {
+  id            String        @id @default(cuid())
+  eventId       String
+  contributorId String
+  amount        Int // whole Tanzanian shillings; the database refuses less than 1
+  receivedOn    DateTime      @db.Date // the day in Tanzania, without a time
+  method        PaymentMethod
+  reference     String? // e.g. the M-Pesa code
+  submissionId  String // made when the form opens, so one form saves once
+  recordedById  String?
+  createdAt     DateTime      @default(now())
+  voidedAt      DateTime?
+  voidedById    String?
+  voidReason    String?
+
+  event       Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  // Someone who has paid cannot be deleted, or the money history would go too.
+  contributor Contributor @relation(fields: [contributorId], references: [id], onDelete: Restrict)
+  recordedBy  User?       @relation("PaymentRecordedBy", fields: [recordedById], references: [id], onDelete: SetNull)
+  voidedBy    User?       @relation("PaymentVoidedBy", fields: [voidedById], references: [id], onDelete: SetNull)
+
+  @@unique([eventId, submissionId])
+  @@index([contributorId])
 }
 
 model Session {
