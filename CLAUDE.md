@@ -9,6 +9,7 @@ Event planning for committees: one event, its members and roles, and (planned) t
 - `npm run db:up` starts Postgres on port 5450. If it fails after a Docker restart, use `npm run db:recreate`; data is kept.
 - `npm run dev` serves http://localhost:4100.
 - `npm run db:migrate -- --name <change>` creates and applies a migration. Run `npx prisma generate` afterwards.
+- `npm run db:demo` adds "Demo Wedding", a large made-up event, to the local database. Its accounts and password are at the top of `scripts/seed-demo.ts`. Add `-- --reset` to replace it with a fresh one.
 - `npm run check` runs types, lint and tests. Run it before every commit; the database container must be up.
 - `npm test` runs only the tests, on a separate `myknot_test` database that it creates and empties. Helpers are in `tests/helpers.ts`.
 
