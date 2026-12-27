@@ -4,6 +4,19 @@ Newest first. Add an entry when a choice would be expensive to reverse, or when 
 
 Entries dated before 2026-12-26 were reconstructed from code comments and commits.
 
+## 2026-12-27: Powers are separate from roles, and collecting is a power
+
+From ticket [004](tickets/004-collecting-pledges.md). Approved, not built yet:
+
+- What a member may do is their role's permissions plus extra powers given to them personally. Extras only add; they never take away.
+- The owner and anyone with `roles.manage` can change roles and give extras. Nobody can give a power they lack, or change their own extras.
+- Three levels for contributions: collect (own people only), view (everyone), record (everyone, and the money). The treasurer sees everyone, because they record money from all sides.
+- The Committee role will see only its own people, in existing events too. This replaces the 2026-12-26 rule that it sees all contributions.
+- Only people who can record handle money. Collectors see who has paid.
+- A pledge from a public link counts only after the member accepts it, because anyone can type anything into a public form.
+- A person belongs to one member. If they pledge through two, they stay with the first until someone who can record moves them.
+- Pledge link codes are stored readable, unlike invites, so members can copy them again. They open only an empty form.
+
 ## 2026-12-27: Lists are tables, and totals live on the dashboard
 
 - The contributors page is a searchable, paged table with no summary cards. The dashboard shows pledged, received and still expected. This replaces the totals on the list from ticket [003](tickets/003-payments.md).
