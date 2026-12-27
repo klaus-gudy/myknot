@@ -1,6 +1,6 @@
 # Roadmap
 
-**Now:** Phase 3 is done. Ticket [004-collecting-pledges](tickets/004-collecting-pledges.md) is a draft waiting for approval. It proposes to come before phase 4 (Budget).
+**Now:** Phase 3 is done. Phase 4 is approved and not started. Next: `/build-slice 004 1`.
 
 Status words: `planned`, `in progress`, `done`. A phase is done only when every line under "Done when" has been checked in the running app or by a test. The order after phase 2 is a proposal.
 
@@ -34,17 +34,23 @@ Outcome: the treasurer records money received, and balances are correct. Must al
 
 Ticket: [003-payments](tickets/003-payments.md). Its acceptance checks are the finish line.
 
-## Phase 4: Budget (planned)
+## Phase 4: Collecting pledges (planned)
+
+Outcome: each member collects pledges from their own people through their own link, overseers see the whole picture, and powers can be given to a role or to one person.
+
+Ticket: [004-collecting-pledges](tickets/004-collecting-pledges.md). Its acceptance checks are the finish line. Supporters can only open the links after phase 7 puts myknot online.
+
+## Phase 5: Budget (planned)
 
 Outcome: the committee compares planned and actual spending.
 
-## Phase 5: Tasks (planned)
+## Phase 6: Tasks (planned)
 
 Outcome: committee work has an owner and a due date.
 
-## Phase 6: Launch (planned)
+## Phase 7: Launch (planned)
 
-Outcome: real events can use it safely. Includes phone verification by code (OTP), password reset, event settings, role editing, login rate limiting, backups and deployment.
+Outcome: real events can use it safely. Includes phone verification by code (OTP), password reset, event settings, creating and deleting roles, login rate limiting, backups and deployment.
 
 ## Unscheduled
 
