@@ -23,6 +23,7 @@ From ticket [006](tickets/006-simpler-collecting.md), after the owner tried the 
 - A payment is an amount, who recorded it and when. There is no day received, method or reference.
 - "By member" is a report, so it lives on the dashboard.
 - Contribution data may be cached per event. Who someone is and what they may see is never cached.
+- When a page is opened, the one before stays until the new one is ready. An outline shows only after 200 ms, because showing it at once made every page take 300 ms.
 
 ## 2026-12-27: Payments have their own page, beside the pledges they go towards
 
