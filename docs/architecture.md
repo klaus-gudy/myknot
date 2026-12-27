@@ -37,6 +37,8 @@ Enforced so far: `members.invite`, `roles.manage`, `contributions.collect`, `con
 - A `Contributor` is a name with an optional phone and one pledge, not an account. A phone can appear once per event, enforced by the database.
 - `Contributor.collectorId` is the member whose person this is. Null means not assigned.
 - **Which contributors a member may see or change is decided only in `lib/contributor-access.ts`.** `visibleContributors` and `editableContributors` give a scope: everyone, only their own, or none. Every contributor query takes a scope and builds its filter with `contributorsIn`. New queries must do the same.
+- `lib/collectors.ts` holds who a contributor can be assigned to and the totals by member. Those totals add up the same list as the dashboard. `moveContributor` is the only way to change `collectorId` after a contributor is added.
+- The tabs of the contributors page are in `lib/contributor-views.ts`, and only exist for members who see everyone. A collector's address settings for them are ignored.
 - Amounts are whole Tanzanian shillings. `lib/money.ts` reads and shows them.
 - Dashboard figures come from `lib/dashboard.ts`, which covers only the people the member may see.
 
