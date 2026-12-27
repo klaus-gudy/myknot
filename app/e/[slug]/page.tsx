@@ -5,10 +5,10 @@ import { Figure } from "@/components/contributors/figure";
 import { PageHeading, PageSkeleton } from "@/components/event/page-heading";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { editableContributors } from "@/lib/contributor-access";
 import { getDashboardFigures } from "@/lib/dashboard";
 import { getEventContext } from "@/lib/event-context";
 import { formatAmount } from "@/lib/money";
-import { can } from "@/lib/permissions";
 
 export default function DashboardPage({ params }: PageProps<"/e/[slug]">) {
   return (
@@ -33,7 +33,7 @@ async function Dashboard({ params }: { params: PageProps<"/e/[slug]">["params"] 
       label: "Add contributors",
       done: contributions.count > 0,
       // Members who can only view get the step as progress, not as something to do.
-      href: can(me, "contributions.record") ? `/e/${event.slug}/contributors` : undefined,
+      href: editableContributors(me) ? `/e/${event.slug}/contributors` : undefined,
     });
   }
 
@@ -67,12 +67,15 @@ async function Dashboard({ params }: { params: PageProps<"/e/[slug]">["params"] 
       {contributions && (
         <div className="grid gap-4 lg:grid-cols-3">
           <Figure
-            label="Contributors"
+            label={contributions.onlyOwn ? "Your people" : "Contributors"}
             value={String(contributions.count)}
             note={`${formatAmount(contributions.totalPledged)} pledged`}
           />
-          <Figure label="Received" value={formatAmount(contributions.totalReceived)} />
-          <Figure label="Still expected" value={formatAmount(contributions.totalOwed)} />
+          <Figure label={contributions.onlyOwn ? "Received from your people" : "Received"} value={formatAmount(contributions.totalReceived)} />
+          <Figure
+            label={contributions.onlyOwn ? "Still expected from your people" : "Still expected"}
+            value={formatAmount(contributions.totalOwed)}
+          />
         </div>
       )}
 
