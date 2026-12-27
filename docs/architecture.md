@@ -16,11 +16,13 @@ An `Event` is the tenant. A `User` is one global identity, found by phone, who j
 
 Permission keys live in `lib/permissions.ts`. Roles store a list of them per event, copied from `DEFAULT_ROLES` when the event is created. So **changing `DEFAULT_ROLES` does not change existing events**; that needs a data migration.
 
+What a member may do is their role's permissions plus `Membership.extraPermissions`, given to that person only. `getEventForMember` combines them into `me`; check access with `can(me, …)`, never with the role's own list. `setExtraPowers` changes the extras: it needs `roles.manage`, refuses powers the giver lacks, and refuses your own. Joining an event again clears them. `POWERS` in `lib/permissions.ts` lists the ones offered on screen; add a key there when a feature starts checking it.
+
 The owner passes every `can` check. Others can only assign roles whose permissions they hold (`canAssignRole`).
 
 Pages that need more than membership call `requireEventPermission(slug, permission)` from the same file, which shows a 404 without it. Navigation items can name a permission in `components/event/nav.ts`; that only hides the link.
 
-Enforced so far: `members.invite`, `contributions.view` and `contributions.record`. The other keys are defined for features that are not built.
+Enforced so far: `members.invite`, `roles.manage`, `contributions.view` and `contributions.record`. The other keys are defined for features that are not built.
 
 ## Sessions and invitations
 
