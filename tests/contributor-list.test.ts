@@ -18,18 +18,18 @@ describe("a page of contributors", () => {
     const { event } = await createEvent();
     await add(event, Array.from({ length: 23 }, (_, i) => ({ name: `Person ${i + 1}` })));
 
-    const pages = await Promise.all([1, 2, 3].map((page) => pageOfContributors(event.id, { ...ALL, page })));
+    const pages = await Promise.all([1, 2, 3].map((page) => pageOfContributors(event.id, "everyone", { ...ALL, page })));
     expect(pages.map((p) => p.contributors.length)).toEqual([10, 10, 3]);
     expect(pages.flatMap((p) => p.contributors.map((c) => c.name))).toEqual(
       Array.from({ length: 23 }, (_, i) => `Person ${23 - i}`),
     );
     expect(pages[0]).toMatchObject({ total: 23, matches: 23, page: 1, pageCount: 3 });
-    expect((await pageOfContributors(event.id, { ...ALL, pageSize: 50 })).contributors).toHaveLength(23);
+    expect((await pageOfContributors(event.id, "everyone", { ...ALL, pageSize: 50 })).contributors).toHaveLength(23);
   });
 
   test("past the end is the last page, and an empty event has one empty page", async () => {
     const { event } = await createEvent();
-    expect(await pageOfContributors(event.id, { ...ALL, page: 9 })).toEqual({
+    expect(await pageOfContributors(event.id, "everyone", { ...ALL, page: 9 })).toEqual({
       contributors: [],
       total: 0,
       matches: 0,
@@ -37,7 +37,7 @@ describe("a page of contributors", () => {
       pageCount: 1,
     });
     await add(event, Array.from({ length: 11 }, (_, i) => ({ name: `Person ${i + 1}` })));
-    const last = await pageOfContributors(event.id, { ...ALL, page: 9 });
+    const last = await pageOfContributors(event.id, "everyone", { ...ALL, page: 9 });
     expect([last.page, last.contributors.map((c) => c.name)]).toEqual([2, ["Person 1"]]);
   });
 
@@ -53,7 +53,7 @@ describe("a page of contributors", () => {
         { ...payment, amount: 9_000, submissionId: "b", voidedAt: new Date() },
       ],
     });
-    expect((await pageOfContributors(event.id, ALL)).contributors).toMatchObject([
+    expect((await pageOfContributors(event.id, "everyone", ALL)).contributors).toMatchObject([
       { paid: 20_000, owed: 30_000, extra: 0 },
     ]);
   });
@@ -92,7 +92,7 @@ describe("searching contributors", () => {
     // The same people elsewhere must never show up or be counted.
     await add(other.event, [{ name: "Asha Juma 0 7 % _", phone: "+255712345678" }]);
 
-    const found = await pageOfContributors(event.id, { ...ALL, search });
+    const found = await pageOfContributors(event.id, "everyone", { ...ALL, search });
     expect(found.contributors.map((c) => c.name)).toEqual(names);
     expect([found.matches, found.total]).toEqual([names.length, 5]);
   });
