@@ -1,10 +1,11 @@
 "use client"
 
 import { useState, useTransition } from "react"
-import { ArrowRightLeft, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
+import { ArrowRightLeft, HandCoins, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
 import { deleteContributor, updateContributor } from "@/app/actions/contributors"
 import { MoveContributorForm } from "@/components/contributors/move-contributor-form"
 import { ContributorForm } from "@/components/contributors/contributor-form"
+import { RecordPaymentSteps } from "@/components/payments/record-payment-dialog"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -29,19 +30,24 @@ type Contributor = {
   phone: string | null
   pledgeAmount: number
   collectorId: string | null
+  standing: string
+  owed: number
 }
 
-/** The menu at the end of a contributor's row: edit, move to another member, or delete after confirming. */
+/** The menu at the end of a contributor's row: record a payment, edit, move to another member, or delete after confirming. */
 export function ContributorActions({
   slug,
   contributor,
   collectors,
+  canRecord,
 }: {
   slug: string
   contributor: Contributor
   /** The members this person can move to. Left out for those who may not move people. */
   collectors?: { userId: string; name: string }[]
+  canRecord: boolean
 }) {
+  const [recording, setRecording] = useState(false)
   const [moving, setMoving] = useState(false)
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -58,7 +64,18 @@ export function ContributorActions({
         >
           <MoreHorizontal />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent align="end" className="w-auto">
+          {canRecord && (
+            <DropdownMenuItem
+              onClick={() => {
+                setFormKey((k) => k + 1)
+                setRecording(true)
+              }}
+            >
+              <HandCoins />
+              Record payment
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             onClick={() => {
               setFormKey((k) => k + 1)
@@ -88,6 +105,19 @@ export function ContributorActions({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+
+      {canRecord && (
+        <Dialog open={recording} onOpenChange={setRecording}>
+          <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
+            <RecordPaymentSteps
+              key={formKey}
+              slug={slug}
+              person={contributor}
+              onSaved={() => setRecording(false)}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
 
       <Dialog open={editing} onOpenChange={setEditing}>
         <DialogContent className="sm:max-w-md">
