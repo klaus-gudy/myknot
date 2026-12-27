@@ -4,6 +4,14 @@ Newest first. Add an entry when a choice would be expensive to reverse, or when 
 
 Entries dated before 2026-12-26 were reconstructed from code comments and commits.
 
+## 2026-12-27: Payments have their own page, beside the pledges they go towards
+
+From ticket [005](tickets/005-payments-page.md). Approved, not built yet:
+
+- Whoever sees a contributor sees their payments, on the Payments page too. Collectors see only those of their own people.
+- Beside each payment is where the pledge stands now, not what was left at the time. That stays right after a void or a changed pledge.
+- Pledges and payments are tied through the contributor, who has one pledge. They have no numbers of their own.
+
 ## 2026-12-27: Permissions are separate from roles, and collecting is a permission
 
 From ticket [004](tickets/004-collecting-pledges.md):
