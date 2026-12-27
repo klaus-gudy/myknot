@@ -8,6 +8,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { ImportDialog } from "@/components/contributors/import-dialog";
 import { AddContributorDialog } from "@/components/contributors/add-contributor-dialog";
 import { ContributorActions } from "@/components/contributors/contributor-actions";
+import { StatusBadge } from "@/components/contributors/status-badge";
 import { PageHeading, TablePageSkeleton } from "@/components/event/page-heading";
 import { ListFooter } from "@/components/list-footer";
 import { ListSearch } from "@/components/list-search";
@@ -28,6 +29,7 @@ import { requireContributorView } from "@/lib/event-context";
 import { readListParams } from "@/lib/list-params";
 import { formatAmount } from "@/lib/money";
 import { pledgeStanding } from "@/lib/payment-list";
+import { pledgeStatus } from "@/lib/payments";
 import { can } from "@/lib/permissions";
 import { formatPhone } from "@/lib/phone";
 import { findOwnLinkCode } from "@/lib/pledges";
@@ -102,6 +104,7 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
     ...c,
     phone: c.phone && formatPhone(c.phone),
     standing: pledgeStanding(c.pledgeAmount, c.paid),
+    status: pledgeStatus(c.pledgeAmount, c.paid),
     collectorName: collector ? memberName(collector) : "Not assigned",
   }));
   const isMine = scope !== "everyone" && scope.collectorId === me.userId;
@@ -169,9 +172,10 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
                   <TableHead>Name</TableHead>
                   <TableHead className="hidden sm:table-cell">Phone</TableHead>
                   {showsCollector && <TableHead className="hidden xl:table-cell">Collected by</TableHead>}
-                  <TableHead className="text-right">Pledge</TableHead>
+                  <TableHead className="text-right">Pledged</TableHead>
                   <TableHead className="hidden text-right lg:table-cell">Paid</TableHead>
                   <TableHead className="hidden text-right lg:table-cell">Balance</TableHead>
+                  <TableHead className="hidden lg:table-cell">Status</TableHead>
                   {editable && (
                     <TableHead className="w-0">
                       <span className="sr-only">Actions</span>
@@ -182,7 +186,7 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
               <TableBody>
                 {contributors.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={7} className="py-10 text-center wrap-anywhere whitespace-normal text-muted-foreground">
+                    <TableCell colSpan={8} className="py-10 text-center wrap-anywhere whitespace-normal text-muted-foreground">
                       No one matches “{search}”.
                     </TableCell>
                   </TableRow>
@@ -205,6 +209,9 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
                       {showsCollector && (
                         <span className="block font-normal text-muted-foreground xl:hidden">{c.collectorName}</span>
                       )}
+                      <span className="mt-1 block lg:hidden">
+                        <StatusBadge status={c.status} />
+                      </span>
                     </TableCell>
                     <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">
                       {c.phone ?? "—"}
@@ -232,6 +239,9 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
                     <TableCell className="hidden text-right text-muted-foreground tabular-nums lg:table-cell">
                       {balanceText(c) ?? "—"}
                     </TableCell>
+                    <TableCell className="hidden lg:table-cell">
+                      <StatusBadge status={c.status} />
+                    </TableCell>
                     {editable && (
                       <TableCell>
                         {(editable === "everyone" || c.collectorId === editable.collectorId) && (
@@ -258,9 +268,8 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
   );
 }
 
-/** Where someone stands, or null if they have neither pledged nor paid. */
-function balanceText({ pledgeAmount, owed, extra }: { pledgeAmount: number; owed: number; extra: number }) {
+/** What is left to pay, or came on top of the pledge. Null if neither. */
+function balanceText({ owed, extra }: { owed: number; extra: number }) {
   if (owed > 0) return `${formatAmount(owed)} owed`;
-  if (extra > 0) return `${formatAmount(extra)} extra`;
-  return pledgeAmount > 0 ? "Paid in full" : null;
+  return extra > 0 ? `${formatAmount(extra)} extra` : null;
 }
