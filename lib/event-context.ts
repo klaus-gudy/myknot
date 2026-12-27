@@ -21,12 +21,10 @@ export const getEventContext = cache(async (slug: string) => {
 });
 
 /**
- * Like getEventContext, but also 404s for members whose role lacks the
- * permission, so the page doesn't reveal that there is something to see.
+ * Like getEventContext, but also 404s for members without the permission, so the page doesn't reveal that there is something to see.
  */
 export async function requireEventPermission(slug: string, permission: Permission) {
   const context = await getEventContext(slug);
-  const me = { isOwner: context.isOwner, permissions: context.membership.role.permissions };
-  if (!can(me, permission)) notFound();
-  return { ...context, me };
+  if (!can(context.me, permission)) notFound();
+  return context;
 }
