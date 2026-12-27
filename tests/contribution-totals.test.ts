@@ -86,11 +86,12 @@ test("received money adds up past the size of one stored amount", async () => {
   expect((await listContributors(event.id, "everyone")).totalReceived).toBe(5 * MAX_AMOUNT);
 });
 
-test("recording and voiding refresh the contributor's page, the list and the dashboard", async () => {
+test("recording and voiding refresh the contributor's page, both lists and the dashboard", async () => {
   const { event, owner } = await createEvent();
   const asha = await person(event, "Asha", 50_000);
   await signInAs(owner);
-  const pages = [`/e/${event.slug}`, `/e/${event.slug}/contributors`, `/e/${event.slug}/contributors/${asha.id}`];
+  const base = `/e/${event.slug}`;
+  const pages = [base, `${base}/contributors`, `${base}/contributors/${asha.id}`, `${base}/payments`];
   const refreshed = () => vi.mocked(revalidatePath).mock.calls.map(([path]) => path).sort();
 
   const form = new FormData();
