@@ -1,16 +1,14 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import {
-  acceptPledge,
   createPledgeLink,
-  declinePledge,
   submitPledge,
   turnOffPledgeLink,
 } from "@/app/actions/pledges";
-import { editableContributors, type ContributorScope } from "@/lib/contributor-access";
 import { getDashboardFigures } from "@/lib/dashboard";
 import { requireContributorView } from "@/lib/event-context";
 import type { Permission } from "@/lib/permissions";
-import { MAX_PER_HOUR, MAX_WAITING, findOwnLinkCode, findWorkingLink, listWaitingPledges } from "@/lib/pledges";
+import { getContributorWithPayments } from "@/lib/payments";
+import { MAX_PER_HOUR, findOwnLinkCode, findWorkingLink } from "@/lib/pledges";
 import { prisma } from "@/lib/prisma";
 import { addMember, createEvent, signInAs, signOut } from "./helpers";
 
@@ -44,20 +42,10 @@ function send(code: string, values: Record<string, string> = {}) {
   return submitPledge(code, undefined, form);
 }
 
-const accept = (id: string, seen: number | null = null) => acceptPledge(world.event.slug, id, seen);
-const decline = (id: string) => declinePledge(world.event.slug, id);
-const onlyRequest = () => prisma.pledgeRequest.findFirstOrThrow();
 const addContributor = (collectorId: string | null, pledgeAmount = 10_000) =>
   prisma.contributor.create({
     data: { eventId: world.event.id, name: "Baraka", phone: "+255712000001", pledgeAmount, collectorId },
   });
-
-/** What waits for this user, in the part of the list they look at. */
-async function waitingFor(user: User, shown?: ContributorScope) {
-  await signInAs(user);
-  const { event, me, scope } = await requireContributorView(world.event.slug);
-  return listWaitingPledges(event.id, editableContributors(me)!, shown ?? scope);
-}
 
 async function dashboardFor(user: User) {
   await signInAs(user);
@@ -101,7 +89,7 @@ describe("a pledge link", () => {
     }
     // The browser can send anything in place of the code.
     expect(await send({ not: "x" } as unknown as string)).toMatchObject({ status: "error" });
-    expect(await prisma.pledgeRequest.count()).toBe(0);
+    expect(await prisma.contributor.count()).toBe(0);
   });
 
   test("stops when its member leaves or may no longer collect", async () => {
@@ -113,7 +101,7 @@ describe("a pledge link", () => {
     const role = await prisma.role.findFirstOrThrow({ where: { eventId: world.event.id, name: "Member" } });
     await prisma.membership.updateMany({ ...membership, data: { status: "ACTIVE", roleId: role.id } });
     expect(await send(code)).toMatchObject({ status: "error" });
-    expect(await prisma.pledgeRequest.count()).toBe(0);
+    expect(await prisma.contributor.count()).toBe(0);
   });
 
   test("can only be made or turned off by someone who may collect", async () => {
@@ -133,25 +121,16 @@ describe("a pledge link", () => {
 });
 
 describe("pledging through a link", () => {
-  test("reaches the right member and changes no total until accepted", async () => {
+  test("adds the person to the link's member at once, and counts", async () => {
     const code = await linkOf(world.neema);
     expect(await send(code, { name: "  Baraka \n Ali\0 " })).toEqual({ status: "sent" });
-
-    expect(await waitingFor(world.neema)).toMatchObject({
-      total: 1,
-      pledges: [{ name: "Baraka Ali", phone: "+255712000001", amount: 50_000, existing: null, elsewhere: false }],
-    });
-    expect((await waitingFor(world.juma)).total).toBe(0);
-    expect((await waitingFor(world.treasurer)).total).toBe(1);
-    expect(await dashboardFor(world.treasurer)).toMatchObject({ count: 0, totalPledged: 0, totalOwed: 0 });
-
-    await signInAs(world.neema);
-    expect(await accept((await onlyRequest()).id)).toBeUndefined();
     expect(await prisma.contributor.findMany()).toMatchObject([
-      { name: "Baraka Ali", phone: "+255712000001", pledgeAmount: 50_000, collectorId: world.neema.id },
+      { eventId: world.event.id, name: "Baraka Ali", phone: "+255712000001", pledgeAmount: 50_000, collectorId: world.neema.id },
     ]);
-    expect(await dashboardFor(world.neema)).toMatchObject({ count: 1, totalPledged: 50_000 });
-    expect((await waitingFor(world.neema)).total).toBe(0);
+    const counted = { count: 1, totalPledged: 50_000, totalReceived: 0, totalOwed: 50_000 };
+    expect(await dashboardFor(world.neema)).toMatchObject(counted);
+    expect(await dashboardFor(world.treasurer)).toMatchObject(counted);
+    expect(await dashboardFor(world.juma)).toMatchObject({ count: 0, totalPledged: 0 });
   });
 
   test.each([
@@ -166,17 +145,55 @@ describe("pledging through a link", () => {
   ])("explains what is wrong with %j", async (values, field) => {
     const code = await linkOf(world.neema);
     expect(await send(code, values)).toMatchObject({ status: "error", fieldErrors: { [field]: expect.any(String) } });
-    expect(await prisma.pledgeRequest.count()).toBe(0);
+    expect(await prisma.contributor.count()).toBe(0);
   });
 
-  test("gives the same thank you whether or not the phone is known", async () => {
+  test("changes only the pledge of a phone already in the event, whoever's person it is", async () => {
     const code = await linkOf(world.neema);
     const unknown = await send(code, { phone: "0712 000 009" });
-    await addContributor(world.juma.id);
-    expect(await send(code)).toEqual(unknown);
-    expect(await send(code, { amount: "70,000" })).toEqual(unknown);
-    // A stranger can't change the real record.
-    expect(await prisma.contributor.findFirst()).toMatchObject({ name: "Baraka", pledgeAmount: 10_000 });
+    const { id } = await addContributor(world.juma.id);
+    // The answer doesn't tell a stranger who is contributing.
+    expect(await send(code, { name: "Somebody Else" })).toEqual(unknown);
+    expect(await prisma.contributor.findUnique({ where: { id } })).toMatchObject({
+      name: "Baraka",
+      pledgeAmount: 50_000,
+      collectorId: world.juma.id,
+    });
+
+    // The last word counts, and what was sent before can still be seen.
+    await send(code, { name: "Somebody Else", amount: "20,000" });
+    const found = await getContributorWithPayments(world.event.id, { collectorId: world.juma.id }, id);
+    expect(found).toMatchObject({
+      contributor: { pledgeAmount: 20_000 },
+      pledgeRequests: [
+        { name: "Somebody Else", amount: 20_000 },
+        { name: "Somebody Else", amount: 50_000 },
+      ],
+    });
+    // It reached Juma's person through Neema's link. That doesn't show them to Neema.
+    expect(await getContributorWithPayments(world.event.id, { collectorId: world.neema.id }, id)).toBeNull();
+  });
+
+  test("never touches the same phone in another event, or a payment", async () => {
+    const other = await createEvent("Other");
+    await prisma.contributor.create({
+      data: { eventId: other.event.id, name: "There", phone: "+255712000001", pledgeAmount: 5 },
+    });
+    const { id } = await addContributor(world.neema.id);
+    await signInAs(world.treasurer);
+    await prisma.payment.create({
+      data: {
+        eventId: world.event.id,
+        contributorId: id,
+        amount: 7_000,
+        receivedOn: new Date("2026-12-01"),
+        method: "CASH",
+        submissionId: "one",
+      },
+    });
+    await send(await linkOf(world.neema));
+    expect(await prisma.contributor.findFirst({ where: { eventId: other.event.id } })).toMatchObject({ pledgeAmount: 5 });
+    expect(await dashboardFor(world.neema)).toMatchObject({ totalPledged: 50_000, totalReceived: 7_000 });
   });
 
   test("keeps the same form sent twice only once, also at the same moment", async () => {
@@ -184,12 +201,29 @@ describe("pledging through a link", () => {
     await Promise.all([send(code), send(code)]);
     expect(await send(code, { phone: "+255712000001" })).toEqual({ status: "sent" });
     expect(await prisma.pledgeRequest.count()).toBe(1);
+    expect(await prisma.contributor.count()).toBe(1);
+  });
+
+  test("through two links at the same moment adds one person", async () => {
+    const codes = [await linkOf(world.neema), await linkOf(world.juma), await linkOf(world.treasurer)];
+    const answers = await Promise.all(codes.map((code, i) => send(code, { amount: `${i + 1}0,000` })));
+    expect(answers).toEqual(codes.map(() => ({ status: "sent" })));
+    expect(await prisma.contributor.count()).toBe(1);
+    expect(await prisma.pledgeRequest.count({ where: { contributorId: { not: null } } })).toBe(3);
+  });
+
+  test("someone pledged and deleted can pledge again", async () => {
+    const code = await linkOf(world.neema);
+    await send(code);
+    await prisma.contributor.deleteMany();
+    await send(code);
+    expect(await prisma.contributor.count()).toBe(1);
   });
 
   test("lets a bot think it worked", async () => {
     const code = await linkOf(world.neema);
     expect(await send(code, { extra: "http://spam" })).toEqual({ status: "sent" });
-    expect(await prisma.pledgeRequest.count()).toBe(0);
+    expect(await prisma.contributor.count()).toBe(0);
   });
 });
 
@@ -208,7 +242,6 @@ describe("a flood of pledges", () => {
       })),
     });
   }
-  const TOO_MANY = { status: "error", formError: expect.stringContaining("try again later") };
 
   test("is stopped each hour, even when sent all at once, without stopping other links", async () => {
     const code = await linkOf(world.neema);
@@ -220,117 +253,12 @@ describe("a flood of pledges", () => {
     expect(await send(other)).toEqual({ status: "sent" });
   });
 
-  test("is stopped when too many wait, and starts again once some are handled", async () => {
+  test("lets pledges in again after an hour", async () => {
     const code = await linkOf(world.neema);
-    await fill(code, MAX_WAITING, 120);
-    expect(await send(code)).toMatchObject(TOO_MANY);
-    await signInAs(world.neema);
-    await decline((await onlyRequest()).id);
+    await fill(code, MAX_PER_HOUR, 5);
+    expect(await send(code)).toMatchObject({ status: "error", formError: expect.stringContaining("try again later") });
+    expect(await prisma.contributor.count()).toBe(0);
+    await prisma.pledgeRequest.updateMany({ data: { createdAt: new Date(Date.now() - 61 * 60_000) } });
     expect(await send(code)).toEqual({ status: "sent" });
-  });
-});
-
-describe("accepting and declining", () => {
-  let id: string;
-  beforeEach(async () => {
-    await send(await linkOf(world.neema));
-    id = (await onlyRequest()).id;
-  });
-  const status = async () => (await onlyRequest()).status;
-
-  test("is refused to other collectors, viewers and other events", async () => {
-    await signInAs(world.juma);
-    expect(await accept(id)).toMatchObject({ error: expect.any(String) });
-    expect(await decline(id)).toMatchObject({ error: expect.any(String) });
-
-    // Seeing everyone is not enough to accept for them.
-    await prisma.membership.updateMany({
-      where: { userId: world.juma.id },
-      data: { extraPermissions: ["contributions.view"] satisfies Permission[] },
-    });
-    expect((await waitingFor(world.juma)).total).toBe(0);
-    expect(await accept(id)).toMatchObject({ error: expect.any(String) });
-
-    const other = await createEvent("Other");
-    await signInAs(other.owner);
-    expect(await acceptPledge(other.event.slug, id, null)).toMatchObject({ error: expect.any(String) });
-    await expect(accept(id)).rejects.toThrow("Not a member");
-
-    await signInAs(await addMember(world.event, "Member"));
-    await expect(accept(id)).rejects.toThrow("Not allowed");
-    await expect(decline(id)).rejects.toThrow("Not allowed");
-    expect(await status()).toBe("WAITING");
-    expect(await prisma.contributor.count()).toBe(0);
-  });
-
-  test("by someone who handles money still gives the person to the link's member", async () => {
-    await signInAs(world.treasurer);
-    expect(await accept(id)).toBeUndefined();
-    expect(await prisma.contributor.findFirst()).toMatchObject({
-      collectorId: world.neema.id,
-      createdById: world.treasurer.id,
-    });
-  });
-
-  test("happens once, even when clicked twice", async () => {
-    await signInAs(world.neema);
-    const results = await Promise.all([accept(id), accept(id)]);
-    expect(results.filter((r) => r === undefined)).toHaveLength(1);
-    expect(await prisma.contributor.count()).toBe(1);
-    expect(await decline(id)).toMatchObject({ error: expect.stringContaining("already") });
-    expect(await status()).toBe("ACCEPTED");
-  });
-
-  test("declining adds nobody and is final", async () => {
-    await signInAs(world.neema);
-    expect(await decline(id)).toBeUndefined();
-    expect(await accept(id)).toMatchObject({ error: expect.stringContaining("already") });
-    expect(await prisma.pledgeRequest.findFirst()).toMatchObject({ status: "DECLINED", decidedById: world.neema.id });
-    expect(await prisma.contributor.count()).toBe(0);
-  });
-
-  test("changes the pledge of someone already with the member, after showing both amounts", async () => {
-    await addContributor(world.neema.id, 10_000);
-    expect((await waitingFor(world.neema)).pledges[0]).toMatchObject({
-      amount: 50_000,
-      existing: { name: "Baraka", pledgeAmount: 10_000 },
-    });
-    // What was on screen is out of date: nothing is saved, and it can be tried again.
-    expect(await accept(id, null)).toMatchObject({ error: expect.any(String) });
-    expect(await accept(id, 9_000)).toMatchObject({ error: expect.stringContaining("just changed") });
-    expect(await status()).toBe("WAITING");
-
-    expect(await accept(id, 10_000)).toBeUndefined();
-    expect(await prisma.contributor.findMany()).toMatchObject([
-      { name: "Baraka", pledgeAmount: 50_000, collectorId: world.neema.id },
-    ]);
-  });
-
-  test("leaves another member's person alone, and doesn't tell whose they are", async () => {
-    await addContributor(world.juma.id);
-    const waiting = await waitingFor(world.neema);
-    expect(waiting.pledges[0]).toMatchObject({ existing: null, elsewhere: true });
-    for (const seen of [null, 10_000]) expect(await accept(id, seen)).toMatchObject({ error: expect.any(String) });
-    expect(await status()).toBe("WAITING");
-
-    // Someone who handles money can, and the person stays with their first member.
-    expect((await waitingFor(world.treasurer)).pledges[0]).toMatchObject({ existing: { pledgeAmount: 10_000 } });
-    expect(await accept(id, 10_000)).toBeUndefined();
-    expect(await prisma.contributor.findMany()).toMatchObject([{ pledgeAmount: 50_000, collectorId: world.juma.id }]);
-  });
-
-  test("looking at one member shows only what came through their link", async () => {
-    const people = (user: User) => ({ collectorId: user.id });
-    expect((await waitingFor(world.treasurer, people(world.neema))).total).toBe(1);
-    expect((await waitingFor(world.treasurer, people(world.juma))).total).toBe(0);
-    expect((await waitingFor(world.treasurer, { collectorId: null })).total).toBe(0);
-  });
-
-  test("pledges stay when the link is turned off or the member leaves", async () => {
-    await signInAs(world.neema);
-    await turnOffPledgeLink(world.event.slug);
-    expect((await waitingFor(world.neema)).total).toBe(1);
-    await prisma.membership.updateMany({ where: { userId: world.neema.id }, data: { status: "LEFT" } });
-    expect((await waitingFor(world.treasurer)).total).toBe(1);
   });
 });
