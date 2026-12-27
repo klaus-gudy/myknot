@@ -1,6 +1,6 @@
 # 006: Simpler collecting, after trying it with a lot of data
 
-- **Status:** draft
+- **Status:** in progress (approved 2026-12-28)
 - **Phase:** 4c
 - **Created:** 2026-12-28
 
@@ -51,13 +51,13 @@ Assumed, not confirmed:
 
 | # | Question | Recommendation | Why | Answer |
 |---|---|---|---|---|
-| 1 | What happens to a pledge sent through a link? | It becomes a contributor of that link's member at once, and counts | What was asked. It reverses the decision of 2026-12-27 | |
-| 2 | What if that phone is already on the list? | Their pledge becomes the new amount. Their name and their member stay. The person's page lists every pledge sent, with its time | People correct themselves, and the last word is usually right. The history shows if a stranger did it, and it can be put back | |
-| 3 | What happens to pledges waiting now? | They are accepted, oldest first, by the same rules | Otherwise they would disappear | |
-| 4 | What happens to the date, method and reference of a payment? | Removed from the form, the lists and the database. The time recorded is the only time | Keeping hidden fields means maintaining them for nobody. No real payment has them | |
-| 5 | Which statuses do contributors have? | "Owed", "Fully paid", and "No pledge" for those who promised and paid nothing | Two don't cover everyone: 10% of the demo has no pledge. Paying extra, or without a pledge, is "Fully paid" | |
-| 6 | Where does "By member" go? | To the dashboard, as "Collections by member", with how much of the pledges has arrived. The tab goes | It answers "how are we doing?", like the totals beside it. A reports page for one table is too much; look again when Budget exists | |
-| 7 | How is it made faster? | Three things: a command that runs the real build, contribution data cached per event and refreshed by every change, and pages already seen shown again at once for 30 seconds | The first is what will be noticed now, the others once it is online | |
+| 1 | What happens to a pledge sent through a link? | It becomes a contributor of that link's member at once, and counts | What was asked. It reverses the decision of 2026-12-27 | As recommended |
+| 2 | What if that phone is already on the list? | Their pledge becomes the new amount. Their name and their member stay. The person's page lists every pledge sent, with its time | People correct themselves, and the last word is usually right. The history shows if a stranger did it, and it can be put back | As recommended |
+| 3 | What happens to pledges waiting now? | They are accepted, oldest first, by the same rules | Otherwise they would disappear | As recommended |
+| 4 | What happens to the date, method and reference of a payment? | Removed from the form, the lists and the database. The time recorded is the only time | Keeping hidden fields means maintaining them for nobody. No real payment has them | As recommended |
+| 5 | Which statuses do contributors have? | "Owed", "Fully paid", and "No pledge" for those who promised and paid nothing | Two don't cover everyone: 10% of the demo has no pledge. Paying extra, or without a pledge, is "Fully paid" | As recommended |
+| 6 | Where does "By member" go? | To the dashboard, as "Collections by member", with how much of the pledges has arrived. The tab goes | It answers "how are we doing?", like the totals beside it. A reports page for one table is too much; look again when Budget exists | As recommended |
+| 7 | How is it made faster? | Three things: a command that runs the real build, contribution data cached per event and refreshed by every change, and pages already seen shown again at once for 30 seconds | The first is what will be noticed now, the others once it is online | As recommended |
 
 ## Proposed change
 
@@ -140,7 +140,7 @@ Everywhere:
 - **Result:** a pledge through a link is a contributor right away, with its history.
 - **Touches:** a migration, `submitPledge`, removing accept and decline, the contributors page, a contributor's page, the demo data.
 - **Checks:** 1 to 4.
-- **Status:** planned
+- **Status:** in progress
 
 ### Slice 2: A payment is one number
 
