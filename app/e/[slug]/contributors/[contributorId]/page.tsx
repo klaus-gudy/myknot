@@ -39,7 +39,7 @@ async function ContributorDetails({ params }: { params: Props["params"] }) {
   const { event, me, scope } = await requireContributorView(slug);
   const found = await getContributorWithPayments(event.id, scope, contributorId);
   if (!found) notFound();
-  const { contributor, payments, paid, owed, extra } = found;
+  const { contributor, payments, pledgeRequests, paid, owed, extra } = found;
   const showsCollector = scope === "everyone";
   const canRecord = can(me, "contributions.record");
   const voidedCount = payments.filter((p) => p.voidedAt).length;
@@ -149,6 +149,35 @@ async function ContributorDetails({ params }: { params: Props["params"] }) {
           </CardContent>
         )}
       </Card>
+
+      {pledgeRequests.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Pledges sent through a link</CardTitle>
+            <CardDescription>Each one replaced the pledge they had. If one is wrong, edit their pledge on Contributors.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Sent</TableHead>
+                  <TableHead>Name typed</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {pledgeRequests.map((p) => (
+                  <TableRow key={p.id}>
+                    <TableCell className="whitespace-normal text-muted-foreground">{formatTime(p.createdAt)}</TableCell>
+                    <TableCell className="wrap-anywhere whitespace-normal">{p.name}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatAmount(p.amount)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
     </>
   );
 }
