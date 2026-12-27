@@ -47,8 +47,8 @@ export function MyLinkDialog({ slug, eventName, code }: Props) {
             <DialogHeader>
               <DialogTitle>Let your people pledge themselves</DialogTitle>
               <DialogDescription>
-                Make your own link and send it to them. They type their name, phone and amount, without an account. You
-                accept each pledge before it counts.
+                Make your own link and send it to them. They type their name, phone and amount, without an account. Each
+                pledge joins your people right away.
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
@@ -63,7 +63,7 @@ export function MyLinkDialog({ slug, eventName, code }: Props) {
               <DialogTitle>{asking === "replace" ? "Replace your link?" : "Turn off your link?"}</DialogTitle>
               <DialogDescription>
                 The link you already sent will stop working
-                {asking === "replace" ? ", and you'll get a new one to send" : ""}. Pledges already waiting stay.
+                {asking === "replace" ? ", and you'll get a new one to send" : ""}. Pledges already sent stay.
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
@@ -112,7 +112,7 @@ function ShareLink({
       <DialogHeader>
         <DialogTitle>My link</DialogTitle>
         <DialogDescription>
-          Send it to your own people. What they pledge waits here until you accept it.
+          Send it to your own people only. What they pledge joins your list right away.
         </DialogDescription>
       </DialogHeader>
       <div className="grid gap-3">
