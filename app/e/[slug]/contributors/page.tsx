@@ -28,6 +28,7 @@ import { pageOfContributors } from "@/lib/contributors";
 import { requireContributorView } from "@/lib/event-context";
 import { readListParams } from "@/lib/list-params";
 import { formatAmount } from "@/lib/money";
+import { pledgeStanding } from "@/lib/payment-list";
 import { can } from "@/lib/permissions";
 import { formatPhone } from "@/lib/phone";
 import { findOwnLinkCode, listWaitingPledges } from "@/lib/pledges";
@@ -92,15 +93,17 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
     : path;
 
   const { search, page: asked, pageSize } = readListParams(query);
+  const canRecord = can(me, "contributions.record");
   const [found, waiting, collectors] = await Promise.all([
     pageOfContributors(event.id, scope, { search, page: asked, pageSize }),
     editable && listWaitingPledges(event.id, editable, scope),
-    can(me, "contributions.record") ? listCollectors(event.id) : undefined,
+    canRecord ? listCollectors(event.id) : undefined,
   ]);
   const { total, matches, page, pageCount } = found;
   const contributors = found.contributors.map(({ collector, ...c }) => ({
     ...c,
     phone: c.phone && formatPhone(c.phone),
+    standing: pledgeStanding(c.pledgeAmount, c.paid),
     collectorName: collector ? memberName(collector) : "Not assigned",
   }));
   const isMine = scope !== "everyone" && scope.collectorId === me.userId;
@@ -168,8 +171,9 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
                 <TableRow>
                   <TableHead>Name</TableHead>
                   <TableHead className="hidden sm:table-cell">Phone</TableHead>
-                  {showsCollector && <TableHead className="hidden lg:table-cell">Collected by</TableHead>}
+                  {showsCollector && <TableHead className="hidden xl:table-cell">Collected by</TableHead>}
                   <TableHead className="text-right">Pledge</TableHead>
+                  <TableHead className="hidden text-right lg:table-cell">Paid</TableHead>
                   <TableHead className="hidden text-right lg:table-cell">Balance</TableHead>
                   {editable && (
                     <TableHead className="w-0">
@@ -181,7 +185,7 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
               <TableBody>
                 {contributors.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={6} className="py-10 text-center wrap-anywhere whitespace-normal text-muted-foreground">
+                    <TableCell colSpan={7} className="py-10 text-center wrap-anywhere whitespace-normal text-muted-foreground">
                       No one matches “{search}”.
                     </TableCell>
                   </TableRow>
@@ -202,14 +206,14 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
                         </span>
                       )}
                       {showsCollector && (
-                        <span className="block font-normal text-muted-foreground lg:hidden">{c.collectorName}</span>
+                        <span className="block font-normal text-muted-foreground xl:hidden">{c.collectorName}</span>
                       )}
                     </TableCell>
                     <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">
                       {c.phone ?? "—"}
                     </TableCell>
                     {showsCollector && (
-                      <TableCell className="hidden wrap-anywhere whitespace-normal text-muted-foreground lg:table-cell">
+                      <TableCell className="hidden wrap-anywhere whitespace-normal text-muted-foreground xl:table-cell">
                         {c.collectorName}
                       </TableCell>
                     )}
@@ -219,7 +223,14 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
                       ) : (
                         <span className="text-muted-foreground">Not yet</span>
                       )}
+                      {/* Without room for every column, what was paid and is owed sits under the pledge. */}
+                      {c.paid > 0 && (
+                        <span className="block text-muted-foreground lg:hidden">{formatAmount(c.paid)} paid</span>
+                      )}
                       <span className="block whitespace-normal text-muted-foreground lg:hidden">{balanceText(c)}</span>
+                    </TableCell>
+                    <TableCell className="hidden text-right tabular-nums lg:table-cell">
+                      {c.paid > 0 ? formatAmount(c.paid) : <span className="text-muted-foreground">—</span>}
                     </TableCell>
                     <TableCell className="hidden text-right text-muted-foreground tabular-nums lg:table-cell">
                       {balanceText(c) ?? "—"}
@@ -227,7 +238,7 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
                     {editable && (
                       <TableCell>
                         {(editable === "everyone" || c.collectorId === editable.collectorId) && (
-                          <ContributorActions slug={event.slug} contributor={c} collectors={collectors} />
+                          <ContributorActions slug={event.slug} contributor={c} collectors={collectors} canRecord={canRecord} />
                         )}
                       </TableCell>
                     )}
