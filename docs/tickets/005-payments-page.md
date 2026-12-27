@@ -101,15 +101,15 @@ Payments page:
 
 Together with pledges:
 - [x] 7. Each payment shows where the person's pledge stands now and links to them, also with no pledge or extra paid
-- [ ] 8. The contributors list shows what each person paid, equal to their own page, and the dashboard's "Received" equals the total
+- [x] 8. The contributors list shows what each person paid, equal to their own page, and the dashboard's "Received" equals the total
 
 Recording:
-- [ ] 9. A Treasurer records a payment from the Payments page and from the contributors list, and every screen shows it
-- [ ] 10. A collector cannot search people to record for, record or void, also not by calling the actions directly
-- [ ] 11. The same form sent twice records one payment
+- [x] 9. A Treasurer records a payment from the Payments page and from the contributors list, and every screen shows it
+- [x] 10. A collector cannot search people to record for, record or void, also not by calling the actions directly
+- [x] 11. The same form sent twice records one payment
 
 Everywhere:
-- [ ] 12. Every new or changed screen fits at phone width (375px)
+- [x] 12. Every new or changed screen fits at phone width (375px)
 
 ## Slices
 
@@ -125,7 +125,7 @@ Everywhere:
 - **Result:** the contributors list shows what was paid, and money can be recorded from either list.
 - **Touches:** the contributors list and its menu, the payment form, a person picker with its own checked search.
 - **Checks:** 8 to 11, and 12.
-- **Status:** planned
+- **Status:** done (2026-12-27)
 
 ## Build notes
 
@@ -137,3 +137,9 @@ Slice 1:
 - How a payment looks is shared with the person's page, in `components/payments/payment-parts.tsx`.
 - "Collected by" has its own column only on wide screens. On smaller ones it sits under the name.
 - Until slice 2, an empty page sends those who record money to Contributors.
+
+Slice 2:
+- The person is chosen in the dialog's first step, from a search with tappable results, not in a combobox. It leaves room on a phone for the phone number and balance.
+- The search shows 8 people and says how many more match. While an answer is on its way it says "Searching…", never that nobody matches.
+- One dialog saves at most one payment, also when the person is changed in between.
+- On the contributors list, "Collected by" moved under the name below 1280px, to make room for "Paid".
