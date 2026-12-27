@@ -12,7 +12,7 @@ An `Event` is the tenant. A `User` is one global identity, found by phone, who j
 |---|---|---|
 | Proxy | `proxy.ts` | Sends visitors with no session cookie to login. A convenience, not security |
 | Page | `lib/event-context.ts` | `getEventContext(slug)`: valid session and active membership, or login / 404. Cached per request |
-| Action | `app/actions/*.ts` | Each action checks session, membership and permission itself |
+| Action | `app/actions/*.ts` | Each action checks session, membership and permission itself. `lib/action-context.ts` holds the check shared by contributors and payments |
 
 Permission keys live in `lib/permissions.ts`. Roles store a list of them per event, copied from `DEFAULT_ROLES` when the event is created. So **changing `DEFAULT_ROLES` does not change existing events**; that needs a data migration.
 
@@ -34,6 +34,14 @@ Enforced so far: `members.invite`, `contributions.view` and `contributions.recor
 - A `Contributor` is a name with an optional phone and one pledge, not an account. A phone can appear once per event, enforced by the database.
 - Amounts are whole Tanzanian shillings. `lib/money.ts` reads and shows them.
 - Dashboard figures come from `lib/dashboard.ts`, which skips the contribution query for members without `contributions.view`.
+
+## Payments
+
+- A `Payment` belongs to one contributor. It is never edited or deleted; the columns for voiding exist, but no screen sets them yet.
+- Paid amounts and balances are calculated in `lib/payments.ts`, never stored. Voided payments are left out.
+- Each opened form has a `submissionId`, unique per event, so sending it twice saves one payment.
+- The database refuses to delete a contributor who has payments, and refuses amounts below 1.
+- `receivedOn` is a day without a time. `lib/dates.ts` decides what "today" is in Tanzania, wherever the server runs.
 
 ## Interface
 
