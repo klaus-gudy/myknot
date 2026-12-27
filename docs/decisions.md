@@ -6,7 +6,7 @@ Entries dated before 2026-12-26 were reconstructed from code comments and commit
 
 ## 2026-12-27: Permissions are separate from roles, and collecting is a permission
 
-From ticket [004](tickets/004-collecting-pledges.md). Approved, not built yet:
+From ticket [004](tickets/004-collecting-pledges.md):
 
 - What a member may do is their role's permissions plus extra permissions given to them personally. Extras only add; they never take away.
 - The owner and anyone with `roles.manage` can change roles and give extras. Nobody can give a permission they lack, or change their own extras.
