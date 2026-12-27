@@ -19,6 +19,7 @@ import { memberName } from "@/lib/collectors";
 import { formatTime } from "@/lib/dates";
 import { requireContributorView } from "@/lib/event-context";
 import { formatAmount } from "@/lib/money";
+import { pledgeStanding } from "@/lib/payment-list";
 import { getContributorWithPayments } from "@/lib/payments";
 import { can } from "@/lib/permissions";
 import { formatPhone } from "@/lib/phone";
@@ -71,7 +72,18 @@ async function ContributorDetails({ params }: { params: Props["params"] }) {
               }
             />
           </div>
-          {canRecord && <RecordPaymentDialog slug={event.slug} contributor={contributor} />}
+          {canRecord && (
+            <RecordPaymentDialog
+              slug={event.slug}
+              person={{
+                id: contributor.id,
+                name: contributor.name,
+                phone: contributor.phone && formatPhone(contributor.phone),
+                standing: pledgeStanding(contributor.pledgeAmount, paid),
+                owed,
+              }}
+            />
+          )}
         </div>
       </div>
 
