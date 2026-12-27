@@ -2,20 +2,23 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth/session";
 import { getEventForMember } from "@/lib/events";
-import { can } from "@/lib/permissions";
+import { can, type Permission } from "@/lib/permissions";
 
 // Checks shared by server actions. Kept out of the "use server" files, where
 // every export becomes an endpoint anyone can call.
 
-/** Loads the signed-in user's membership in the event and checks they may record contributions. */
-export async function requireRecorder(slug: string) {
+/** Loads the signed-in user's membership in the event, or throws unless they hold the permission. */
+export async function requirePermission(slug: string, permission: Permission, doing: string) {
   const session = await getSession();
   if (!session) redirect("/login");
   const access = await getEventForMember(slug, session.userId);
   if (!access) throw new Error("Not a member of this event");
-  const me = { isOwner: access.isOwner, permissions: access.membership.role.permissions };
-  if (!can(me, "contributions.record")) throw new Error("Not allowed to record contributions");
-  return { session, event: access.event };
+  if (!can(access.me, permission)) throw new Error(`Not allowed to ${doing}`);
+  return { session, ...access };
+}
+
+export function requireRecorder(slug: string) {
+  return requirePermission(slug, "contributions.record", "record contributions");
 }
 
 /** Arguments come from the browser, where a query object could be sent instead of an id. */
