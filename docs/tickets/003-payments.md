@@ -1,6 +1,6 @@
 # 003: Payments and balances
 
-- **Status:** approved (2026-12-27)
+- **Status:** in progress (approved 2026-12-27)
 - **Phase:** 3
 - **Created:** 2026-12-27
 
@@ -85,12 +85,12 @@ Collecting money, matching M-Pesa messages, receipts, reminders, refunds, import
 
 ## Acceptance checks
 
-- [ ] 1. A Treasurer records a payment and sees it on the contributor's page, with the right paid amount and balance
-- [ ] 2. A zero, negative, decimal or non-number amount, a future date, or an unknown method shows an error and keeps what was typed
-- [ ] 3. Sending the same form twice records one payment
-- [ ] 4. A contributor with a payment cannot be deleted, and the screen says why. One without payments still can
+- [x] 1. A Treasurer records a payment and sees it on the contributor's page, with the right paid amount and balance
+- [x] 2. A zero, negative, decimal or non-number amount, a future date, or an unknown method shows an error and keeps what was typed
+- [x] 3. Sending the same form twice records one payment
+- [x] 4. A contributor with a payment cannot be deleted, and the screen says why. One without payments still can
 - [ ] 5. A Committee member sees payments but no record or void buttons, and cannot do either by calling the action directly
-- [ ] 6. A Secretary or Member sees no payment data and gets "not found" on the contributor's page
+- [x] 6. A Secretary or Member sees no payment data and gets "not found" on the contributor's page
 - [ ] 7. Nobody can see, record or void a payment through another event
 - [ ] 8. A Treasurer voids a payment with a reason. It stays visible, crossed out, with who and why, and the balance goes back up
 - [ ] 9. A payment cannot be voided twice or without a reason
@@ -105,7 +105,7 @@ Collecting money, matching M-Pesa messages, receipts, reminders, refunds, import
 - **Result:** a Treasurer opens a contributor, records a payment and sees the balance. Contributors with payments are protected.
 - **Touches:** schema and migration, `lib/payments.ts`, `lib/money.ts`, `app/actions/payments.ts`, `deleteContributor` and its dialog, a new contributor page, a payment form
 - **Checks:** 1 to 7 except voiding, and 12
-- **Status:** planned
+- **Status:** done (2026-12-27)
 
 ### Slice 2: Void a payment
 
@@ -123,4 +123,13 @@ Collecting money, matching M-Pesa messages, receipts, reminders, refunds, import
 
 ## Build notes
 
-Filled in while building: surprises, and changes from the plan.
+Slice 1:
+
+- Checks 5, 7 and 12 passed for everything built so far. They stay open because slices 2 and 3 add to them.
+- `requireRecorder` and `requireId` moved to `lib/action-context.ts`, so both action files share them. Exporting them from a "use server" file would have made them public endpoints.
+- If a form that was already saved is sent again with something changed, it shows what was recorded instead of "saved". Otherwise a corrected amount could be lost without anyone noticing.
+- The database also refuses amounts below 1. Prisma can't express that rule, so it was added to the migration by hand.
+- The void columns are already in the table, and the paid amount already leaves voided payments out. Nothing can set them until slice 2.
+- Days before 2000 are refused, to catch a half-typed year.
+- `lib/money.ts` needed no change. The action refuses zero.
+- The invite dialog's Role list changes its default after an error in the same way that made Base UI log a warning in the payment form. Harmless, not changed here.
