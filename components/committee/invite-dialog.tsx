@@ -90,6 +90,7 @@ function InviteForm({
         eventName={eventName}
         token={state.token}
         phone={state.phone}
+        phoneText={state.phoneText}
         roleName={state.roleName}
         onDone={onDone}
       />
@@ -152,12 +153,14 @@ function InviteLink({
   eventName,
   token,
   phone,
+  phoneText,
   roleName,
   onDone,
 }: {
   eventName: string
   token: string
   phone: string
+  phoneText: string
   roleName: string
   onDone: () => void
 }) {
@@ -177,7 +180,7 @@ function InviteLink({
       <DialogHeader>
         <DialogTitle>Invite link ready</DialogTitle>
         <DialogDescription>
-          Send this link to {phone}. They&apos;ll join as {roleName}. It can&apos;t be shown again, so
+          Send this link to {phoneText}. They&apos;ll join as {roleName}. It can&apos;t be shown again, so
           share it now.
         </DialogDescription>
       </DialogHeader>
