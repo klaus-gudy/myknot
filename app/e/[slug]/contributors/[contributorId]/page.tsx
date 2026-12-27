@@ -16,7 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatDay } from "@/lib/dates";
+import { formatDay, formatTime } from "@/lib/dates";
 import { requireEventPermission } from "@/lib/event-context";
 import { formatAmount } from "@/lib/money";
 import { PAYMENT_METHOD_LABELS } from "@/lib/payment-methods";
@@ -87,7 +87,7 @@ async function ContributorDetails({ params }: { params: Props["params"] }) {
                 <TableRow>
                   <TableHead>Received</TableHead>
                   <TableHead className="hidden lg:table-cell">Method</TableHead>
-                  <TableHead className="hidden lg:table-cell">Recorded by</TableHead>
+                  <TableHead className="hidden lg:table-cell">Recorded</TableHead>
                   <TableHead className="text-right">Amount</TableHead>
                 </TableRow>
               </TableHeader>
@@ -98,7 +98,7 @@ async function ContributorDetails({ params }: { params: Props["params"] }) {
                   const day = formatDay(p.receivedOn);
                   const voidNote = p.voidedAt && (
                     <span className="block text-muted-foreground">
-                      Voided by {p.voidedBy?.name ?? "—"}: {p.voidReason}
+                      Voided by {p.voidedBy?.name ?? "—"}, {formatTime(p.voidedAt)}: {p.voidReason}
                     </span>
                   );
                   return (
@@ -110,7 +110,9 @@ async function ContributorDetails({ params }: { params: Props["params"] }) {
                         </span>
                         {/* Without room for every column, details sit under the date. */}
                         <span className="block text-muted-foreground lg:hidden">{how}</span>
-                        <span className="block text-muted-foreground lg:hidden">By {by}</span>
+                        <span className="block text-muted-foreground lg:hidden">
+                          By {by}, {formatTime(p.createdAt)}
+                        </span>
                         <span className="lg:hidden">{voidNote}</span>
                       </TableCell>
                       <TableCell className="hidden wrap-anywhere whitespace-normal lg:table-cell">
@@ -119,6 +121,7 @@ async function ContributorDetails({ params }: { params: Props["params"] }) {
                       </TableCell>
                       <TableCell className="hidden wrap-anywhere whitespace-normal text-muted-foreground lg:table-cell">
                         {by}
+                        <span className="block whitespace-nowrap">{formatTime(p.createdAt)}</span>
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-col items-end gap-1 tabular-nums lg:flex-row-reverse lg:items-center lg:gap-3">
