@@ -13,6 +13,8 @@ vi.mock("next/headers", async () => {
     }),
   };
 });
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+// Tests always read the database: "use cache" does nothing here. What they can
+// check is that every change clears the cache.
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), updateTag: vi.fn(), cacheTag: vi.fn(), cacheLife: vi.fn() }));
 
 beforeEach(() => cookieJar.clear());
