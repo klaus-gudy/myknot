@@ -1,5 +1,10 @@
 import { prisma } from "@/lib/prisma";
 
+/** What payments add up to. A voided payment counts for nothing. */
+export function sumPaid(payments: { amount: number; voidedAt: Date | null }[]) {
+  return payments.reduce((sum, p) => (p.voidedAt ? sum : sum + p.amount), 0);
+}
+
 /**
  * What someone still owes, and what they paid beyond their pledge. At most one
  * of the two is above zero.
@@ -40,7 +45,6 @@ export async function getContributorWithPayments(eventId: string, contributorId:
   if (!contributor) return null;
 
   const { payments, ...person } = contributor;
-  // A voided payment counts for nothing.
-  const paid = payments.reduce((sum, p) => (p.voidedAt ? sum : sum + p.amount), 0);
+  const paid = sumPaid(payments);
   return { contributor: person, payments, paid, ...balanceOf(person.pledgeAmount, paid) };
 }
