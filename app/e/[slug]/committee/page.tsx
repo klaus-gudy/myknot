@@ -1,10 +1,9 @@
 import { cn } from "cn";
-import { Suspense } from "react";
 import { PermissionsDialog } from "@/components/committee/permissions-dialog";
 import { InviteDialog } from "@/components/committee/invite-dialog";
 import { RolePermissionsDialog } from "@/components/committee/role-permissions-dialog";
 import { RevokeInviteButton } from "@/components/committee/revoke-invite-button";
-import { PageHeading, TablePageSkeleton } from "@/components/event/page-heading";
+import { PageHeading } from "@/components/event/page-heading";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -29,21 +28,10 @@ import { formatPhone } from "@/lib/phone";
 import { PERMISSIONS, can, canAssignRole, combinePermissions, compareRoles, extraPermissionLabels, permissionLabels } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 
-export default function CommitteePage({
-  params,
-}: PageProps<"/e/[slug]/committee">) {
-  return (
-    <Suspense fallback={<TablePageSkeleton />}>
-      <Committee params={params} />
-    </Suspense>
-  );
-}
+// The page before stays until this one is ready: see components/event/page-area.tsx.
+export const instant = false;
 
-async function Committee({
-  params,
-}: {
-  params: PageProps<"/e/[slug]/committee">["params"];
-}) {
+export default async function CommitteePage({ params }: PageProps<"/e/[slug]/committee">) {
   const { slug } = await params;
   const { session, event, membership, me } = await getEventContext(slug);
   const canInvite = can(me, "members.invite");
