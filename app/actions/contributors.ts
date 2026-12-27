@@ -4,7 +4,7 @@ import { requireContributorEditor, requireId, requireRecorder, revalidateContrib
 import { listCollectors } from "@/lib/collectors";
 import { contributorsIn, visibleContributors } from "@/lib/contributor-access";
 import { Prisma } from "@/lib/generated/prisma/client";
-import { MAX_AMOUNT, formatAmount, parseAmount } from "@/lib/money";
+import { AMOUNT_ERROR, parseAmount } from "@/lib/money";
 import { can } from "@/lib/permissions";
 import { PHONE_ERROR, normalizePhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
@@ -35,9 +35,7 @@ function readContributorForm(formData: FormData) {
   const phone = values.phone ? normalizePhone(values.phone) : null;
   if (values.phone && !phone) fieldErrors.phone = PHONE_ERROR;
   const pledgeAmount = values.pledge ? parseAmount(values.pledge) : 0;
-  if (pledgeAmount === null) {
-    fieldErrors.pledge = `Enter a whole amount like 50,000, up to ${formatAmount(MAX_AMOUNT)}.`;
-  }
+  if (pledgeAmount === null) fieldErrors.pledge = AMOUNT_ERROR;
 
   if (Object.keys(fieldErrors).length > 0 || pledgeAmount === null) {
     return { values, fieldErrors, data: null };
