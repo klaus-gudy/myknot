@@ -1,6 +1,8 @@
 import { HandCoins } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
+import { MyLinkDialog } from "@/components/pledges/my-link-dialog";
+import { WaitingPledges } from "@/components/pledges/waiting-pledges";
 import { LinkTabs } from "@/components/link-tabs";
 import { MembersTable } from "@/components/contributors/members-table";
 import { buttonVariants } from "@/components/ui/button";
@@ -27,6 +29,7 @@ import { readListParams } from "@/lib/list-params";
 import { formatAmount } from "@/lib/money";
 import { can } from "@/lib/permissions";
 import { formatPhone } from "@/lib/phone";
+import { findOwnLinkCode, listWaitingPledges } from "@/lib/pledges";
 
 type Props = PageProps<"/e/[slug]/contributors">;
 
@@ -46,6 +49,7 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
   const editable = editableContributors(me);
   const path = `/e/${event.slug}/contributors`;
 
+  const collects = can(me, "contributions.collect");
   const heading = (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <PageHeading
@@ -56,7 +60,12 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
             : "People supporting this event and what they've pledged and paid."
         }
       />
-      {editable && <AddContributorDialog slug={event.slug} />}
+      <div className="flex flex-wrap gap-2">
+        {collects && (
+          <MyLinkDialog slug={event.slug} eventName={event.name} code={await findOwnLinkCode(event.id, me.userId)} />
+        )}
+        {editable && <AddContributorDialog slug={event.slug} />}
+      </div>
     </div>
   );
 
@@ -81,8 +90,9 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
     : path;
 
   const { search, page: asked, pageSize } = readListParams(query);
-  const [found, collectors] = await Promise.all([
+  const [found, waiting, collectors] = await Promise.all([
     pageOfContributors(event.id, scope, { search, page: asked, pageSize }),
+    editable && listWaitingPledges(event.id, editable, scope),
     can(me, "contributions.record") ? listCollectors(event.id) : undefined,
   ]);
   const { total, matches, page, pageCount } = found;
@@ -97,6 +107,7 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
     <>
       {heading}
       {tabs}
+      {waiting && <WaitingPledges slug={event.slug} showsMember={showsCollector} {...waiting} />}
 
       {total === 0 ? (
         <Card>
@@ -107,7 +118,7 @@ async function Contributors({ params, searchParams }: Pick<Props, "params" | "se
             <h2 className="font-medium">{isMine ? "No people of your own yet" : "No contributors yet"}</h2>
             <p className="max-w-sm text-sm text-muted-foreground">
               {isMine
-                ? "Add the people you collect from and what each of them has promised."
+                ? "Send your people your link to pledge themselves, or add them here."
                 : filter
                   ? "Nobody here right now."
                   : editable
