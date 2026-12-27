@@ -1,6 +1,6 @@
 # Roadmap
 
-**Now:** Phase 3. [003-payments](tickets/003-payments.md) is approved. Next: `/build-slice 003 1`.
+**Now:** Phase 3. Slice 1 of 3 of [003-payments](tickets/003-payments.md) is done. Next: `/build-slice 003 2`.
 
 Status words: `planned`, `in progress`, `done`. A phase is done only when every line under "Done when" has been checked in the running app or by a test. The order after phase 2 is a proposal.
 
@@ -28,7 +28,7 @@ Outcome: the committee can list who is supporting the event and what each person
 
 Ticket: [001-contributors](tickets/001-contributors.md). Its acceptance checks are the finish line.
 
-## Phase 3: Payments (planned)
+## Phase 3: Payments (in progress)
 
 Outcome: the treasurer records money received, and balances are correct. Must also stop anyone deleting a contributor who has paid.
 
