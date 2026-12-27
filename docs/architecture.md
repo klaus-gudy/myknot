@@ -38,6 +38,8 @@ Enforced so far: `members.invite`, `roles.manage`, `contributions.collect`, `con
 - `Contributor.collectorId` is the member whose person this is. Null means not assigned.
 - **Which contributors a member may see or change is decided only in `lib/contributor-access.ts`.** `visibleContributors` and `editableContributors` give a scope: everyone, only their own, or none. Every contributor query takes a scope and builds its filter with `contributorsIn`. New queries must do the same.
 - `lib/collectors.ts` holds who a contributor can be assigned to and the totals by member. Those totals add up the same list as the dashboard. `moveContributor` is the only way to change `collectorId` after a contributor is added.
+- **Pledge links (`/p/<code>`) are the only place someone without an account can write event data.** `submitPledge` takes the event from the link, only adds a `PledgeRequest`, and never looks up contributors, so its answer can't tell who is contributing. A `PledgeRequest` counts for nothing until `acceptPledge` turns it into a contributor.
+- Link codes are stored readable, unlike invite tokens, because they open only an empty form. The limits, and the filter for whose pledges a member may handle, are in `lib/pledges.ts`.
 - The tabs of the contributors page are in `lib/contributor-views.ts`, and only exist for members who see everyone. A collector's address settings for them are ignored.
 - Amounts are whole Tanzanian shillings. `lib/money.ts` reads and shows them.
 - Dashboard figures come from `lib/dashboard.ts`, which covers only the people the member may see.
