@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { ExtraPowersDialog } from "@/components/committee/extra-powers-dialog";
+import { PermissionsDialog } from "@/components/committee/permissions-dialog";
 import { InviteDialog } from "@/components/committee/invite-dialog";
 import { RevokeInviteButton } from "@/components/committee/revoke-invite-button";
 import { PageHeading, TablePageSkeleton } from "@/components/event/page-heading";
@@ -24,7 +24,7 @@ import { formatTime } from "@/lib/dates";
 import { getEventContext } from "@/lib/event-context";
 import { listPendingInvitations } from "@/lib/invitations";
 import { formatPhone } from "@/lib/phone";
-import { PERMISSIONS, can, canAssignRole, combinePermissions, compareRoles, extraPowerLabels } from "@/lib/permissions";
+import { PERMISSIONS, can, canAssignRole, combinePermissions, compareRoles, extraPermissionLabels } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 
 export default function CommitteePage({
@@ -45,7 +45,7 @@ async function Committee({
   const { slug } = await params;
   const { session, event, me } = await getEventContext(slug);
   const canInvite = can(me, "members.invite");
-  const canGivePowers = can(me, "roles.manage");
+  const canManagePermissions = can(me, "roles.manage");
 
   const [members, roles] = await Promise.all([
     prisma.membership.findMany({
@@ -111,7 +111,7 @@ async function Committee({
                     <TableHead className="hidden lg:table-cell">Phone</TableHead>
                     <TableHead>Role</TableHead>
                     <TableHead className="hidden text-right lg:table-cell">Joined</TableHead>
-                    {canGivePowers && <TableHead className="w-0"><span className="sr-only">Extra powers</span></TableHead>}
+                    {canManagePermissions && <TableHead className="w-0"><span className="sr-only">Permissions</span></TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -132,7 +132,7 @@ async function Committee({
                       </TableCell>
                       <TableCell className="whitespace-normal">
                         {m.role.name}
-                        {extraPowerLabels(m.role.permissions, m.extraPermissions).map((label) => (
+                        {extraPermissionLabels(m.role.permissions, m.extraPermissions).map((label) => (
                           <span key={label} className="block text-primary">+ {label}</span>
                         ))}
                         <span className="block text-muted-foreground lg:hidden">
@@ -142,10 +142,10 @@ async function Committee({
                       <TableCell className="hidden text-right text-muted-foreground lg:table-cell">
                         {formatTime(m.joinedAt)}
                       </TableCell>
-                      {canGivePowers && (
+                      {canManagePermissions && (
                         <TableCell className="text-right">
                           {m.userId !== event.ownerId && m.userId !== session.userId && (
-                            <ExtraPowersDialog
+                            <PermissionsDialog
                               slug={event.slug}
                               member={{ id: m.id, name: m.user.name ?? formatPhone(m.user.phone), roleName: m.role.name }}
                               fromRole={combinePermissions(m.role.permissions)}
