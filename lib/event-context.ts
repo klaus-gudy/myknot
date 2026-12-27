@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { getSession } from "@/lib/auth/session";
 import { getEventForMember } from "@/lib/events";
-import { can, type Permission } from "@/lib/permissions";
+import { visibleContributors } from "@/lib/contributor-access";
 
 /**
  * Resolves the signed-in user and their membership in the event at `slug`.
@@ -21,10 +21,12 @@ export const getEventContext = cache(async (slug: string) => {
 });
 
 /**
- * Like getEventContext, but also 404s for members without the permission, so the page doesn't reveal that there is something to see.
+ * Like getEventContext, with the contributors this member may see. 404s for
+ * members who may see none, so the page doesn't reveal that there is something.
  */
-export async function requireEventPermission(slug: string, permission: Permission) {
+export async function requireContributorView(slug: string) {
   const context = await getEventContext(slug);
-  if (!can(context.me, permission)) notFound();
-  return context;
+  const scope = visibleContributors(context.me);
+  if (!scope) notFound();
+  return { ...context, scope };
 }
