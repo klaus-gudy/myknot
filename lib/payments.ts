@@ -14,6 +14,14 @@ export function balanceOf(pledged: number, paid: number) {
   return { owed: Math.max(0, pledged - paid), extra: Math.max(0, paid - pledged) };
 }
 
+export type PledgeStatus = "Owed" | "Fully paid" | "No pledge";
+
+/** Where someone stands, in a word. Paid without a pledge, or more than it, is fully paid. */
+export function pledgeStatus(pledged: number, paid: number): PledgeStatus {
+  if (paid < pledged) return "Owed";
+  return paid > 0 ? "Fully paid" : "No pledge";
+}
+
 /**
  * One contributor of the event with their payments, latest first, what those
  * add up to, and the last pledges sent for them through a link. Null if they are not in this event, or outside the scope from
