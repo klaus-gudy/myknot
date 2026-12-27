@@ -158,9 +158,9 @@ Links:
 - [x] A flood of pledges through one link is stopped
 
 Import:
-- [ ] Numbers typed as 0…, 255… or +255… import as the same person
-- [ ] Bad and repeated rows are listed, and existing people are not changed
-- [ ] Imported people belong to the member who imported them
+- [x] Numbers typed as 0…, 255… or +255… import as the same person
+- [x] Bad and repeated rows are listed, and existing people are not changed
+- [x] Imported people belong to the member who imported them
 
 ## Slices
 
@@ -204,7 +204,7 @@ Import:
 - **Result:** a member brings in a list they already have.
 - **Touches:** a row reader in `lib/`, an import action, the preview dialog.
 - **Checks:** every "Import" check.
-- **Status:** planned
+- **Status:** done (2026-12-27)
 
 ## Build notes
 
@@ -246,3 +246,10 @@ Slice 5:
 - A link checks on every use that its member is still active and may collect. If they rejoin, the same link works again.
 - The same form sent twice is kept once while it waits.
 - Declined pledges are kept in the database, but no screen shows them.
+
+Slice 6:
+- Good rows are added and the rest left out, rather than refusing the whole list. Importing the corrected list again skips everyone already added.
+- Without a phone, only the name tells people apart. So a row without a phone is skipped if someone the member can see has that name, or importing twice would add everyone twice.
+- Columns are found by their titles, in English or Swahili, also below a heading. Without titles the order is name, phone, pledge. Columns not used are named in the preview.
+- An amount like 50,000 without quotes in a CSV file is reported, not read as 50. A "Total" row is reported, not added as a person.
+- The form and the import share their rules in `lib/contributor-input.ts`.
