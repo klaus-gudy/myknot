@@ -4,17 +4,17 @@ import { can } from "@/lib/permissions";
 // address, like the list's other settings.
 
 type Member = Parameters<typeof can>[0];
-export type ContributorTab = "mine" | "everyone" | "members";
+export type ContributorTab = "mine" | "everyone";
 /** `member` narrows the "everyone" tab to one member's people, or to NOT_ASSIGNED. */
 export type ContributorView = { tab: ContributorTab; member?: string };
 
 export const NOT_ASSIGNED = "none";
 
-const TITLES: Record<ContributorTab, string> = { mine: "My people", everyone: "Everyone", members: "By member" };
+const TITLES: Record<ContributorTab, string> = { mine: "My people", everyone: "Everyone" };
 
 /** The tabs this member has. The first is the one the page opens on. */
 function tabsFor(me: Member): ContributorTab[] {
-  return can(me, "contributions.collect") ? ["mine", "everyone", "members"] : ["everyone", "members"];
+  return can(me, "contributions.collect") ? ["mine", "everyone"] : ["everyone"];
 }
 
 export function readContributorView(
