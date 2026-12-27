@@ -1,7 +1,7 @@
-import Link from "next/link"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { EventLink } from "@/components/event/page-area"
 import type { contributionsByMember } from "@/lib/collectors"
 import { NOT_ASSIGNED, contributorViewHref } from "@/lib/contributor-views"
 import { formatAmount } from "@/lib/money"
@@ -36,12 +36,12 @@ export function CollectionsByMember({ path, rows, totals }: { path: string; rows
               <TableRow key={row.id}>
                 <TableCell className="font-medium wrap-anywhere whitespace-normal">
                   <span className="flex flex-wrap items-center gap-x-2">
-                    <Link
+                    <EventLink
                       href={contributorViewHref(path, { tab: "everyone", member: row.id })}
                       className="underline-offset-4 hover:underline"
                     >
                       {row.name}
-                    </Link>
+                    </EventLink>
                     {!row.collects && row.id !== NOT_ASSIGNED && <Badge variant="outline">No longer collects</Badge>}
                   </span>
                   <span className="block font-normal text-muted-foreground lg:hidden">{people(row.people)}</span>
