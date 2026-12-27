@@ -29,6 +29,8 @@ export async function getContributorWithPayments(eventId: string, contributorId:
           method: true,
           reference: true,
           voidedAt: true,
+          voidReason: true,
+          voidedBy: { select: { name: true } },
           recordedBy: { select: { name: true } },
         },
         orderBy: [{ receivedOn: "desc" }, { createdAt: "desc" }, { id: "desc" }],
