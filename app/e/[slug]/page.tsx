@@ -1,9 +1,8 @@
-import Link from "next/link";
 import { CircleCheck, Circle } from "lucide-react";
-import { Suspense } from "react";
 import { CollectionsByMember } from "@/components/contributors/collections-by-member";
 import { Figure } from "@/components/contributors/figure";
-import { PageHeading, PageSkeleton } from "@/components/event/page-heading";
+import { EventLink } from "@/components/event/page-area";
+import { PageHeading } from "@/components/event/page-heading";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { editableContributors } from "@/lib/contributor-access";
@@ -11,15 +10,10 @@ import { getDashboardFigures } from "@/lib/dashboard";
 import { getEventContext } from "@/lib/event-context";
 import { formatAmount } from "@/lib/money";
 
-export default function DashboardPage({ params }: PageProps<"/e/[slug]">) {
-  return (
-    <Suspense fallback={<PageSkeleton />}>
-      <Dashboard params={params} />
-    </Suspense>
-  );
-}
+// The page before stays until this one is ready: see components/event/page-area.tsx.
+export const instant = false;
 
-async function Dashboard({ params }: { params: PageProps<"/e/[slug]">["params"] }) {
+export default async function DashboardPage({ params }: PageProps<"/e/[slug]">) {
   const { slug } = await params;
   const { event, membership, isOwner, me } = await getEventContext(slug);
 
@@ -112,21 +106,21 @@ async function Dashboard({ params }: { params: PageProps<"/e/[slug]">["params"] 
                   <Circle className="size-5 text-muted-foreground" />
                 )}
                 {step.href && !step.done ? (
-                  <Link href={step.href} className="font-medium underline-offset-4 hover:underline">
+                  <EventLink href={step.href} className="font-medium underline-offset-4 hover:underline">
                     {step.label}
-                  </Link>
+                  </EventLink>
                 ) : (
                   <span className={step.done ? "text-muted-foreground line-through" : ""}>{step.label}</span>
                 )}
               </li>
             ))}
           </ul>
-          <Link
+          <EventLink
             href={`/e/${event.slug}/committee`}
             className={buttonVariants({ variant: "outline", className: "mt-6" })}
           >
             View committee
-          </Link>
+          </EventLink>
         </CardContent>
       </Card>
     </>
