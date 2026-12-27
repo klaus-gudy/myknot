@@ -119,8 +119,8 @@ Payments:
 - [x] 7. Totals before and after the migration are equal
 
 Screens:
-- [ ] 8. Every contributor has the right badge in its own column: owed, fully paid, or no pledge
-- [ ] 9. Invitations have their own tab, which someone who cannot invite does not see
+- [x] 8. Every contributor has the right badge in its own column: owed, fully paid, or no pledge
+- [x] 9. Invitations have their own tab, which someone who cannot invite does not see
 - [ ] 10. The dashboard shows collections by member, adding up to its own totals. A collector, Secretary or Member cannot see it, nor find it in the page source
 
 Speed:
@@ -154,14 +154,14 @@ Everywhere:
 - **Result:** who owes is seen at a glance, and invites have their place.
 - **Touches:** the contributors list, the committee page.
 - **Checks:** 8 and 9.
-- **Status:** in progress
+- **Status:** done (2026-12-28)
 
 ### Slice 4: Collections by member on the dashboard
 
 - **Result:** the dashboard shows how collecting goes for each member.
 - **Touches:** the dashboard, the tabs of the contributors page.
 - **Checks:** 10.
-- **Status:** planned
+- **Status:** in progress
 
 ### Slice 5: Speed
 
@@ -197,3 +197,8 @@ Slice 2:
 - "Collected by" left the payments list, to keep it to what was asked for. It is on the person's page.
 - The demo payments kept the time they were recorded, so the order changed a little where that differed from the day received.
 - A payment recorded late shows when it was recorded, not when the money arrived. That is the choice made in decision 4.
+
+Slice 3:
+- On a phone the badge sits under the name. There is no room there for a column.
+- The Balance column shows a dash for someone who paid exactly; the badge says the rest.
+- Someone who may not invite has neither the tab nor the invited numbers in the page source.
