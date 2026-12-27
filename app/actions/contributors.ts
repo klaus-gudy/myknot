@@ -113,11 +113,24 @@ export async function updateContributor(
   return { status: "saved" };
 }
 
-/** Deletes a contributor. Does nothing if they are already gone. */
-export async function deleteContributor(slug: string, contributorId: string) {
+/**
+ * Deletes a contributor, or returns why not. Does nothing if they are already
+ * gone. The database refuses anyone with payments, so a payment being saved at
+ * the same moment can't be lost.
+ */
+export async function deleteContributor(
+  slug: string,
+  contributorId: string,
+): Promise<{ error: string } | undefined> {
   const { event } = await requireRecorder(slug);
-  await prisma.contributor.deleteMany({
-    where: { id: requireId(contributorId, "contributor"), eventId: event.id },
-  });
+  const id = requireId(contributorId, "contributor");
+  try {
+    await prisma.contributor.deleteMany({ where: { id, eventId: event.id } });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
+      return { error: "They have payments recorded, so they can't be deleted. You can still edit their details." };
+    }
+    throw error;
+  }
   revalidateContributorPages(slug);
 }
