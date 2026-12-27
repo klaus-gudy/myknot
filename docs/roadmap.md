@@ -1,6 +1,6 @@
 # Roadmap
 
-**Now:** Phase 3. Slices 1 and 2 of 3 of [003-payments](tickets/003-payments.md) are done. Next: `/build-slice 003 3`.
+**Now:** Phase 3. All 3 slices of [003-payments](tickets/003-payments.md) are built. Next: `/close-phase 3`.
 
 Status words: `planned`, `in progress`, `done`. A phase is done only when every line under "Done when" has been checked in the running app or by a test. The order after phase 2 is a proposal.
 
