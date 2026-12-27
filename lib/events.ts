@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { DEFAULT_ROLES, OWNER_ROLE_NAME } from "@/lib/permissions";
+import { DEFAULT_ROLES, OWNER_ROLE_NAME, combinePermissions } from "@/lib/permissions";
 
 function slugify(name: string): string {
   const base = name
@@ -50,7 +50,8 @@ export async function createEventWithOwner(ownerId: string, name: string) {
 /**
  * Loads an event by slug together with the user's membership in it. Returns
  * null unless the user is an active member, so callers cannot read events
- * they do not belong to.
+ * they do not belong to. `me` is what they may do: check it with `can`, never
+ * the role's own permissions, which leave out powers given to this person.
  */
 export async function getEventForMember(slug: string, userId: string) {
   const event = await prisma.event.findUnique({
@@ -65,10 +66,12 @@ export async function getEventForMember(slug: string, userId: string) {
   const membership = event?.memberships[0];
   if (!event || !membership) return null;
 
+  const isOwner = event.ownerId === userId;
   return {
     event: { id: event.id, name: event.name, slug: event.slug, ownerId: event.ownerId },
     membership,
-    isOwner: event.ownerId === userId,
+    isOwner,
+    me: { isOwner, permissions: combinePermissions(membership.role.permissions, membership.extraPermissions) },
   };
 }
 
