@@ -4,9 +4,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Figure } from "@/components/contributors/figure";
 import { PageHeading, PageSkeleton } from "@/components/event/page-heading";
+import { PaymentAmount, PaymentDay, VoidNote, howPaid } from "@/components/payments/payment-parts";
 import { RecordPaymentDialog } from "@/components/payments/record-payment-dialog";
-import { VoidPaymentDialog } from "@/components/payments/void-payment-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -17,14 +16,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { memberName } from "@/lib/collectors";
-import { formatDay, formatTime } from "@/lib/dates";
+import { formatTime } from "@/lib/dates";
 import { requireContributorView } from "@/lib/event-context";
 import { formatAmount } from "@/lib/money";
-import { PAYMENT_METHOD_LABELS } from "@/lib/payment-methods";
 import { getContributorWithPayments } from "@/lib/payments";
 import { can } from "@/lib/permissions";
 import { formatPhone } from "@/lib/phone";
-import { cn } from "@/lib/utils";
 
 type Props = PageProps<"/e/[slug]/contributors/[contributorId]">;
 
@@ -109,53 +106,32 @@ async function ContributorDetails({ params }: { params: Props["params"] }) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {payments.map((p) => {
-                  const how = [PAYMENT_METHOD_LABELS[p.method], p.reference].filter(Boolean).join(" · ");
-                  const by = p.recordedBy?.name ?? "—";
-                  const day = formatDay(p.receivedOn);
-                  const voidNote = p.voidedAt && (
-                    <span className="block text-muted-foreground">
-                      Voided by {p.voidedBy?.name ?? "—"}, {formatTime(p.voidedAt)}: {p.voidReason}
-                    </span>
-                  );
-                  return (
-                    <TableRow key={p.id}>
-                      <TableCell className="w-full wrap-anywhere whitespace-normal lg:w-auto">
-                        <span className="flex flex-wrap items-center gap-x-2">
-                          <span className={cn(p.voidedAt && "line-through")}>{day}</span>
-                          {p.voidedAt && <Badge variant="secondary">Voided</Badge>}
+                {payments.map((p) => (
+                  <TableRow key={p.id}>
+                    <TableCell className="w-full wrap-anywhere whitespace-normal lg:w-auto">
+                      <PaymentDay payment={p} />
+                      {/* Without room for every column, details sit under the date. */}
+                      <div className="text-muted-foreground lg:hidden">
+                        <span className="block">{howPaid(p)}</span>
+                        <span className="block">
+                          By {p.recordedBy?.name ?? "—"}, {formatTime(p.createdAt)}
                         </span>
-                        {/* Without room for every column, details sit under the date. */}
-                        <span className="block text-muted-foreground lg:hidden">{how}</span>
-                        <span className="block text-muted-foreground lg:hidden">
-                          By {by}, {formatTime(p.createdAt)}
-                        </span>
-                        <span className="lg:hidden">{voidNote}</span>
-                      </TableCell>
-                      <TableCell className="hidden wrap-anywhere whitespace-normal lg:table-cell">
-                        {how}
-                        {voidNote}
-                      </TableCell>
-                      <TableCell className="hidden wrap-anywhere whitespace-normal text-muted-foreground lg:table-cell">
-                        {by}
-                        <span className="block whitespace-nowrap">{formatTime(p.createdAt)}</span>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col items-end gap-1 tabular-nums lg:flex-row-reverse lg:items-center lg:gap-3">
-                          <span className={cn(p.voidedAt && "text-muted-foreground line-through")}>
-                            {formatAmount(p.amount)}
-                          </span>
-                          {canRecord && (
-                            <VoidPaymentDialog
-                              slug={event.slug}
-                              payment={{ id: p.id, amount: formatAmount(p.amount), day, voided: p.voidedAt !== null }}
-                            />
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
+                        <VoidNote payment={p} />
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden wrap-anywhere whitespace-normal lg:table-cell">
+                      {howPaid(p)}
+                      <VoidNote payment={p} />
+                    </TableCell>
+                    <TableCell className="hidden wrap-anywhere whitespace-normal text-muted-foreground lg:table-cell">
+                      {p.recordedBy?.name ?? "—"}
+                      <span className="block whitespace-nowrap">{formatTime(p.createdAt)}</span>
+                    </TableCell>
+                    <TableCell>
+                      <PaymentAmount slug={event.slug} payment={p} canVoid={canRecord} />
+                    </TableCell>
+                  </TableRow>
+                ))}
               </TableBody>
             </Table>
           </CardContent>
