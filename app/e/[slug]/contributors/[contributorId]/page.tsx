@@ -2,6 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { Figure } from "@/components/contributors/figure";
 import { PageHeading, PageSkeleton } from "@/components/event/page-heading";
 import { RecordPaymentDialog } from "@/components/payments/record-payment-dialog";
 import { VoidPaymentDialog } from "@/components/payments/void-payment-dialog";
@@ -141,17 +142,5 @@ async function ContributorDetails({ params }: { params: Props["params"] }) {
         )}
       </Card>
     </>
-  );
-}
-
-function Figure({ label, value, note }: { label: string; value: string; note?: string }) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardDescription>{label}</CardDescription>
-        <CardTitle className="text-2xl tabular-nums">{value}</CardTitle>
-        {note && <CardDescription className="tabular-nums">{note}</CardDescription>}
-      </CardHeader>
-    </Card>
   );
 }
