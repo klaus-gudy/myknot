@@ -37,7 +37,7 @@ Enforced so far: `members.invite`, `contributions.view` and `contributions.recor
 
 ## Payments
 
-- A `Payment` belongs to one contributor. It is never edited or deleted; the columns for voiding exist, but no screen sets them yet.
+- A `Payment` belongs to one contributor. It is never edited or deleted. `voidPayment` marks a wrong one once, with who and why, and that is final.
 - Paid amounts and balances are calculated in `lib/payments.ts`, never stored. Voided payments are left out.
 - Each opened form has a `submissionId`, unique per event, so sending it twice saves one payment.
 - The database refuses to delete a contributor who has payments, and refuses amounts below 1.
