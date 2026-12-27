@@ -16,6 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { memberName } from "@/lib/collectors";
 import { formatDay, formatTime } from "@/lib/dates";
 import { requireContributorView } from "@/lib/event-context";
 import { formatAmount } from "@/lib/money";
@@ -41,6 +42,7 @@ async function ContributorDetails({ params }: { params: Props["params"] }) {
   const found = await getContributorWithPayments(event.id, scope, contributorId);
   if (!found) notFound();
   const { contributor, payments, paid, owed, extra } = found;
+  const showsCollector = scope === "everyone";
   const canRecord = can(me, "contributions.record");
   const voidedCount = payments.filter((p) => p.voidedAt).length;
 
@@ -48,15 +50,29 @@ async function ContributorDetails({ params }: { params: Props["params"] }) {
     <>
       <div className="grid gap-4">
         <Link
-          href={`/e/${event.slug}/contributors`}
+          href={`/e/${event.slug}/contributors${showsCollector && contributor.collectorId !== me.userId ? "?view=everyone" : ""}`}
           className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-4" />
-          {scope === "everyone" ? "All contributors" : "Your people"}
+          Contributors
         </Link>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0 wrap-anywhere">
-            <PageHeading title={contributor.name} description={contributor.phone ? formatPhone(contributor.phone) : "No phone number"} />
+            <PageHeading
+              title={contributor.name}
+              description={
+                <>
+                  {contributor.phone ? formatPhone(contributor.phone) : "No phone number"}
+                  {showsCollector && (
+                    <span className="block">
+                      {contributor.collector
+                        ? `Collected by ${memberName(contributor.collector)}`
+                        : "Not assigned to a member"}
+                    </span>
+                  )}
+                </>
+              }
+            />
           </div>
           {canRecord && <RecordPaymentDialog slug={event.slug} contributor={contributor} />}
         </div>
