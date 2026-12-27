@@ -1,4 +1,5 @@
 import type { Prisma } from "@/lib/generated/prisma/client";
+import { contributorsIn, type ContributorScope } from "@/lib/contributor-access";
 import type { ListParams } from "@/lib/list-params";
 import { balanceOf, sumPaid } from "@/lib/payments";
 import { normalizePhone } from "@/lib/phone";
@@ -11,6 +12,7 @@ const ROWS = {
     name: true,
     phone: true,
     pledgeAmount: true,
+    collectorId: true,
     payments: { select: { amount: true, voidedAt: true } },
   },
   orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -22,12 +24,12 @@ function withBalance({ payments, ...person }: Prisma.ContributorGetPayload<{ sel
 }
 
 /**
- * All of an event's contributors, newest first, with what each has paid and still
- * owes, and the event's totals. Callers must check `contributions.view` before
- * calling this.
+ * All the event's contributors in scope, newest first, with what each has paid
+ * and still owes, and their totals. Get the scope from `visibleContributors`.
  */
-export async function listContributors(eventId: string) {
-  const contributors = (await prisma.contributor.findMany({ where: { eventId }, ...ROWS })).map(withBalance);
+export async function listContributors(eventId: string, scope: ContributorScope) {
+  const where = contributorsIn(eventId, scope);
+  const contributors = (await prisma.contributor.findMany({ where, ...ROWS })).map(withBalance);
 
   const total = (amountOf: (c: (typeof contributors)[number]) => number) =>
     contributors.reduce((sum, c) => sum + amountOf(c), 0);
@@ -41,14 +43,19 @@ export async function listContributors(eventId: string) {
 }
 
 /**
- * One page of an event's contributors, newest first. `matches` counts those
- * found by the search and `total` everyone. A page past the end becomes the
- * last one. Callers must check `contributions.view` before calling this.
+ * One page of the event's contributors in scope, newest first. `matches` counts
+ * those found by the search and `total` everyone in scope. A page past the end
+ * becomes the last one. Get the scope from `visibleContributors`.
  */
-export async function pageOfContributors(eventId: string, { search, page, pageSize }: ListParams) {
-  const where = { eventId, ...matching(search) };
+export async function pageOfContributors(
+  eventId: string,
+  scope: ContributorScope,
+  { search, page, pageSize }: ListParams,
+) {
+  const inScope = contributorsIn(eventId, scope);
+  const where = { AND: [inScope, matching(search)] };
   const [total, matches] = await Promise.all([
-    prisma.contributor.count({ where: { eventId } }),
+    prisma.contributor.count({ where: inScope }),
     prisma.contributor.count({ where }),
   ]);
   const pageCount = Math.max(1, Math.ceil(matches / pageSize));
