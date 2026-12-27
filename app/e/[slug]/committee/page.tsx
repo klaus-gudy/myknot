@@ -18,6 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { formatTime } from "@/lib/dates";
 import { getEventContext } from "@/lib/event-context";
 import { listPendingInvitations } from "@/lib/invitations";
 import { can, canAssignRole, compareRoles } from "@/lib/permissions";
@@ -32,12 +33,6 @@ export default function CommitteePage({
     </Suspense>
   );
 }
-
-const joinedFormat = new Intl.DateTimeFormat("en", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
 
 async function Committee({
   params,
@@ -129,11 +124,11 @@ async function Committee({
                       <TableCell>
                         {m.role.name}
                         <span className="block text-muted-foreground lg:hidden">
-                          Joined {joinedFormat.format(m.joinedAt)}
+                          Joined {formatTime(m.joinedAt)}
                         </span>
                       </TableCell>
                       <TableCell className="hidden text-right text-muted-foreground lg:table-cell">
-                        {joinedFormat.format(m.joinedAt)}
+                        {formatTime(m.joinedAt)}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -173,14 +168,14 @@ async function Committee({
                         <TableCell className="whitespace-normal">
                           {invite.role?.name ?? defaultRole?.name}
                           <span className="block text-muted-foreground lg:hidden">
-                            Expires {joinedFormat.format(invite.expiresAt)}
+                            Expires {formatTime(invite.expiresAt)}
                           </span>
                         </TableCell>
                         <TableCell className="hidden text-muted-foreground lg:table-cell">
                           {invite.invitedBy.name ?? "—"}
                         </TableCell>
                         <TableCell className="hidden text-muted-foreground lg:table-cell">
-                          {joinedFormat.format(invite.expiresAt)}
+                          {formatTime(invite.expiresAt)}
                         </TableCell>
                         <TableCell>
                           <RevokeInviteButton
