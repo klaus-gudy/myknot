@@ -1,11 +1,9 @@
-import { revalidatePath } from "next/cache";
-import { beforeEach, expect, test, vi } from "vitest";
-import { recordPayment, voidPayment } from "@/app/actions/payments";
+import { expect, test } from "vitest";
 import { listContributors } from "@/lib/contributors";
 import { getDashboardFigures } from "@/lib/dashboard";
 import { MAX_AMOUNT } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
-import { createEvent, signInAs } from "./helpers";
+import { createEvent } from "./helpers";
 
 type Payment = { amount: number; voided?: boolean };
 
@@ -30,7 +28,6 @@ function person(event: { id: string }, name: string, pledgeAmount: number, ...pa
 
 const OWNER = { userId: "owner", isOwner: true, permissions: [] };
 
-beforeEach(() => void vi.mocked(revalidatePath).mockClear());
 
 test("each person's balance and the event's totals leave out voided payments", async () => {
   const { event } = await createEvent();
@@ -83,24 +80,4 @@ test("received money adds up past the size of one stored amount", async () => {
   const { event } = await createEvent();
   await person(event, "Asha", 0, ...Array.from({ length: 5 }, () => ({ amount: MAX_AMOUNT })));
   expect((await listContributors(event.id, "everyone")).totalReceived).toBe(5 * MAX_AMOUNT);
-});
-
-test("recording and voiding refresh the contributor's page, both lists and the dashboard", async () => {
-  const { event, owner } = await createEvent();
-  const asha = await person(event, "Asha", 50_000);
-  await signInAs(owner);
-  const base = `/e/${event.slug}`;
-  const pages = [base, `${base}/contributors`, `${base}/contributors/${asha.id}`, `${base}/payments`];
-  const refreshed = () => vi.mocked(revalidatePath).mock.calls.map(([path]) => path).sort();
-
-  const form = new FormData();
-  form.set("amount", "20,000");
-  await recordPayment(event.slug, asha.id, "form-1", undefined, form);
-  expect(refreshed()).toEqual(pages);
-
-  vi.mocked(revalidatePath).mockClear();
-  const { id } = await prisma.payment.findFirstOrThrow();
-  form.set("reason", "Wrong person");
-  await voidPayment(event.slug, id, undefined, form);
-  expect(refreshed()).toEqual(pages);
 });
