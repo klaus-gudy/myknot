@@ -32,8 +32,6 @@ async function sideBySide() {
           create: {
             eventId: event.id,
             amount: paid,
-            receivedOn: new Date("2026-12-01"),
-            method: "CASH",
             submissionId: name,
           },
         },
@@ -139,7 +137,7 @@ describe("a collector", () => {
 
   test("cannot record or void a payment, even for their own person", async () => {
     await signInAs(world.neema);
-    const payment = form({ amount: "1,000", receivedOn: "2026-12-01", method: "CASH", reason: "Wrong amount" });
+    const payment = form({ amount: "1,000", reason: "Wrong amount" });
     await expect(recordPayment(world.event.slug, world.asha.id, "form", undefined, payment)).rejects.toThrow("Not allowed");
     const { id } = await prisma.payment.findFirstOrThrow({ where: { contributorId: world.asha.id } });
     await expect(voidPayment(world.event.slug, id, undefined, payment)).rejects.toThrow("Not allowed");
