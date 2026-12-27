@@ -4,6 +4,12 @@ Newest first. Add an entry when a choice would be expensive to reverse, or when 
 
 Entries dated before 2026-12-26 were reconstructed from code comments and commits.
 
+## 2026-12-27: Lists are tables, and totals live on the dashboard
+
+- The contributors page is a searchable, paged table with no summary cards. The dashboard shows pledged, received and still expected. This replaces the totals on the list from ticket [003](tickets/003-payments.md).
+- The committee page has a tab each for members and roles, both as tables.
+- Dates show a time wherever one is stored. The day a payment was received has none, so the time it was recorded is shown beside it.
+
 ## 2026-12-27: How payments work
 
 From ticket [003](tickets/003-payments.md):
