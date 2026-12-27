@@ -1,6 +1,6 @@
 # 004: Collecting pledges, and giving people extra permissions
 
-- **Status:** in progress (approved 2026-12-27)
+- **Status:** done (2026-12-27)
 - **Phase:** 4
 - **Created:** 2026-12-27
 
@@ -253,3 +253,7 @@ Slice 6:
 - Columns are found by their titles, in English or Swahili, also below a heading. Without titles the order is name, phone, pledge. Columns not used are named in the preview.
 - An amount like 50,000 without quotes in a CSV file is reported, not read as 50. A "Total" row is reported, not added as a person.
 - The form and the import share their rules in `lib/contributor-input.ts`.
+
+Closing review (2026-12-27):
+- Every acceptance check passed again, by test, and by opening each page as each role with two collectors side by side. The page source was searched too, not only what shows.
+- Fixed: the invite window suggested the default role even when a changed role put it beyond what the inviter may give, so sending was refused. It now suggests one they can give.
