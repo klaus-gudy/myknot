@@ -3,7 +3,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AddContributorDialog } from "@/components/contributors/add-contributor-dialog";
 import { ContributorActions } from "@/components/contributors/contributor-actions";
-import { PageHeading, PageSkeleton } from "@/components/event/page-heading";
+import { PageHeading, TablePageSkeleton } from "@/components/event/page-heading";
+import { ListFooter } from "@/components/list-footer";
+import { ListSearch } from "@/components/list-search";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -13,24 +15,33 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { listContributors } from "@/lib/contributors";
+import { pageOfContributors } from "@/lib/contributors";
 import { requireEventPermission } from "@/lib/event-context";
+import { readListParams } from "@/lib/list-params";
 import { formatAmount } from "@/lib/money";
 import { can } from "@/lib/permissions";
 
-export default function ContributorsPage({ params }: PageProps<"/e/[slug]/contributors">) {
+type Props = PageProps<"/e/[slug]/contributors">;
+
+export default function ContributorsPage({ params, searchParams }: Props) {
   return (
-    <Suspense fallback={<PageSkeleton />}>
-      <Contributors params={params} />
+    <Suspense fallback={<TablePageSkeleton />}>
+      <Contributors params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Contributors({ params }: { params: PageProps<"/e/[slug]/contributors">["params"] }) {
+async function Contributors({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
   const { slug } = await params;
   const { event, me } = await requireEventPermission(slug, "contributions.view");
   const canRecord = can(me, "contributions.record");
-  const { contributors } = await listContributors(event.id);
+  const { search, page: asked, pageSize } = readListParams(await searchParams);
+  const { contributors, total, matches, page, pageCount } = await pageOfContributors(event.id, {
+    search,
+    page: asked,
+    pageSize,
+  });
+  const path = `/e/${event.slug}/contributors`;
 
   return (
     <>
@@ -39,7 +50,7 @@ async function Contributors({ params }: { params: PageProps<"/e/[slug]/contribut
         {canRecord && <AddContributorDialog slug={event.slug} />}
       </div>
 
-      {contributors.length === 0 ? (
+      {total === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
             <div className="flex size-12 items-center justify-center rounded-full bg-muted">
@@ -54,72 +65,89 @@ async function Contributors({ params }: { params: PageProps<"/e/[slug]/contribut
           </CardContent>
         </Card>
       ) : (
-        <>
-          <Card>
-            <CardHeader>
-              <CardTitle>Contributors</CardTitle>
-              <CardDescription>
-                {contributors.length} {contributors.length === 1 ? "person" : "people"}
+        <Card>
+          <CardHeader className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <CardTitle>All contributors</CardTitle>
+              <CardDescription aria-live="polite">
+                {search && `${matches} of `}
+                {total} {total === 1 ? "person" : "people"}
               </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader>
+            </div>
+            <ListSearch path={path} search={search} pageSize={pageSize} label="Search name or phone" />
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead className="hidden sm:table-cell">Phone</TableHead>
+                  <TableHead className="text-right">Pledge</TableHead>
+                  <TableHead className="hidden text-right lg:table-cell">Balance</TableHead>
+                  {canRecord && (
+                    <TableHead className="w-0">
+                      <span className="sr-only">Actions</span>
+                    </TableHead>
+                  )}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {contributors.length === 0 && (
                   <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead className="hidden sm:table-cell">Phone</TableHead>
-                    <TableHead className="text-right">Pledge</TableHead>
-                    <TableHead className="hidden text-right lg:table-cell">Balance</TableHead>
+                    <TableCell colSpan={5} className="py-10 text-center wrap-anywhere whitespace-normal text-muted-foreground">
+                      No one matches “{search}”.
+                    </TableCell>
+                  </TableRow>
+                )}
+                {contributors.map((c) => (
+                  <TableRow key={c.id}>
+                    <TableCell className="font-medium wrap-anywhere whitespace-normal">
+                      <Link
+                        href={`${path}/${c.id}`}
+                        className="underline-offset-4 hover:underline"
+                      >
+                        {c.name}
+                      </Link>
+                      {/* On phones the number sits under the name, so the pledge and menu fit. */}
+                      {c.phone && (
+                        <span className="block font-normal whitespace-nowrap text-muted-foreground tabular-nums sm:hidden">
+                          {c.phone}
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">
+                      {c.phone ?? "—"}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {c.pledgeAmount > 0 ? (
+                        formatAmount(c.pledgeAmount)
+                      ) : (
+                        <span className="text-muted-foreground">Not yet</span>
+                      )}
+                      <span className="block whitespace-normal text-muted-foreground lg:hidden">{balanceText(c)}</span>
+                    </TableCell>
+                    <TableCell className="hidden text-right text-muted-foreground tabular-nums lg:table-cell">
+                      {balanceText(c) ?? "—"}
+                    </TableCell>
                     {canRecord && (
-                      <TableHead className="w-0">
-                        <span className="sr-only">Actions</span>
-                      </TableHead>
+                      <TableCell>
+                        <ContributorActions slug={event.slug} contributor={c} />
+                      </TableCell>
                     )}
                   </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {contributors.map((c) => (
-                    <TableRow key={c.id}>
-                      <TableCell className="font-medium wrap-anywhere whitespace-normal">
-                        <Link
-                          href={`/e/${event.slug}/contributors/${c.id}`}
-                          className="underline-offset-4 hover:underline"
-                        >
-                          {c.name}
-                        </Link>
-                        {/* On phones the number sits under the name, so the pledge and menu fit. */}
-                        {c.phone && (
-                          <span className="block font-normal whitespace-nowrap text-muted-foreground tabular-nums sm:hidden">
-                            {c.phone}
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">
-                        {c.phone ?? "—"}
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {c.pledgeAmount > 0 ? (
-                          formatAmount(c.pledgeAmount)
-                        ) : (
-                          <span className="text-muted-foreground">Not yet</span>
-                        )}
-                        <span className="block whitespace-normal text-muted-foreground lg:hidden">{balanceText(c)}</span>
-                      </TableCell>
-                      <TableCell className="hidden text-right text-muted-foreground tabular-nums lg:table-cell">
-                        {balanceText(c) ?? "—"}
-                      </TableCell>
-                      {canRecord && (
-                        <TableCell>
-                          <ContributorActions slug={event.slug} contributor={c} />
-                        </TableCell>
-                      )}
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        </>
+                ))}
+              </TableBody>
+            </Table>
+            <ListFooter
+              path={path}
+              search={search}
+              page={page}
+              pageSize={pageSize}
+              pageCount={pageCount}
+              matches={matches}
+            />
+          </CardContent>
+        </Card>
       )}
     </>
   );
