@@ -1,3 +1,4 @@
+import { contributorsIn, type ContributorScope } from "@/lib/contributor-access";
 import { prisma } from "@/lib/prisma";
 
 /** What payments add up to. A voided payment counts for nothing. */
@@ -15,12 +16,12 @@ export function balanceOf(pledged: number, paid: number) {
 
 /**
  * One contributor of the event with their payments, latest day first, and what
- * those add up to. Null if they are not in this event. Callers must check
- * `contributions.view` before calling this.
+ * those add up to. Null if they are not in this event, or outside the scope from
+ * `visibleContributors`.
  */
-export async function getContributorWithPayments(eventId: string, contributorId: string) {
+export async function getContributorWithPayments(eventId: string, scope: ContributorScope, contributorId: string) {
   const contributor = await prisma.contributor.findFirst({
-    where: { id: contributorId, eventId },
+    where: { ...contributorsIn(eventId, scope), id: contributorId },
     select: {
       id: true,
       name: true,
