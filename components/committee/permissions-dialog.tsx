@@ -3,8 +3,8 @@
 import { useState, useTransition } from "react"
 import { KeyRound } from "lucide-react"
 import { setExtraPermissions } from "@/app/actions/members"
+import { PermissionsChecklist } from "@/components/committee/permissions-checklist"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
   DialogContent,
@@ -14,8 +14,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { PERMISSION_CHOICES } from "@/lib/permissions"
+import { FieldError } from "@/components/ui/field"
 
 type Props = {
   slug: string
@@ -76,40 +75,16 @@ function PermissionsForm({ slug, member, fromRole, extra, mine, onDone }: Props 
           Extra permissions are only for {member.name}. Their role stays {member.roleName}.
         </DialogDescription>
       </DialogHeader>
-      <FieldGroup className="my-6 gap-4">
-        {PERMISSION_CHOICES.map(({ permission, label, description }) => {
-          const inRole = fromRole.includes(permission)
-          const parent = PERMISSION_CHOICES.find((p) => p.comesWith === permission && chosen.includes(p.permission))
-          const missing = !mine.includes(permission)
-          const note = inRole
-            ? `Comes with the ${member.roleName} role.`
-            : missing
-              ? "You can't change this, because you don't have it yourself."
-              : parent
-                ? `Comes with "${parent.label}".`
-                : undefined
-          return (
-            <Field key={permission} orientation="horizontal">
-              <Checkbox
-                id={`permission-${permission}`}
-                checked={inRole || parent !== undefined || chosen.includes(permission)}
-                disabled={note !== undefined || pending}
-                onCheckedChange={(checked) => {
-                  setError(undefined)
-                  setChosen((now) => (checked ? [...now, permission] : now.filter((p) => p !== permission)))
-                }}
-              />
-              <FieldContent>
-                <FieldLabel htmlFor={`permission-${permission}`}>{label}</FieldLabel>
-                <FieldDescription>
-                  {description}
-                  {note && <span className="block text-foreground">{note}</span>}
-                </FieldDescription>
-              </FieldContent>
-            </Field>
-          )
-        })}
-      </FieldGroup>
+      <PermissionsChecklist
+        chosen={chosen}
+        onChange={(next) => {
+          setError(undefined)
+          setChosen(next)
+        }}
+        fixed={(p) => (fromRole.includes(p) ? `Comes with the ${member.roleName} role.` : undefined)}
+        mine={mine}
+        disabled={pending}
+      />
       {error && <FieldError className="mb-4">{error}</FieldError>}
       <DialogFooter>
         <Button variant="outline" disabled={pending} onClick={onDone}>
