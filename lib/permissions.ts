@@ -41,7 +41,7 @@ const COMES_WITH: Partial<Record<Permission, Permission>> = {
 };
 
 /** Permissions that do something today, in plain words. Add one here when a feature starts checking it. */
-export const POWERS: { permission: Permission; label: string; description: string; comesWith?: Permission }[] = [
+export const PERMISSION_CHOICES: { permission: Permission; label: string; description: string; comesWith?: Permission }[] = [
   {
     permission: "members.invite",
     label: "Invite members",
@@ -60,8 +60,8 @@ export const POWERS: { permission: Permission; label: string; description: strin
   },
   {
     permission: "roles.manage",
-    label: "Give extra powers",
-    description: "Give other members powers this person has too.",
+    label: "Give extra permissions",
+    description: "Give other members permissions this person has too.",
   },
 ];
 
@@ -99,11 +99,11 @@ export function compareRoles(a: { name: string }, b: { name: string }): number {
   return rank(a.name) - rank(b.name) || a.name.localeCompare(b.name);
 }
 
-/** The powers a member has only because they were given to them, in plain words. */
-export function extraPowerLabels(rolePermissions: string[], extraPermissions: string[]): string[] {
+/** The permissions a member has only because they were given to them, in plain words. */
+export function extraPermissionLabels(rolePermissions: string[], extraPermissions: string[]): string[] {
   const fromRole = combinePermissions(rolePermissions);
   const extra = extraPermissions.filter((p) => !fromRole.includes(p));
   // One that comes with another goes without saying.
-  const implied = POWERS.filter((p) => extra.includes(p.permission)).map((p) => p.comesWith);
-  return POWERS.filter((p) => extra.includes(p.permission) && !implied.includes(p.permission)).map((p) => p.label);
+  const implied = PERMISSION_CHOICES.filter((p) => extra.includes(p.permission)).map((p) => p.comesWith);
+  return PERMISSION_CHOICES.filter((p) => extra.includes(p.permission) && !implied.includes(p.permission)).map((p) => p.label);
 }
