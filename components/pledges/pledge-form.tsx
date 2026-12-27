@@ -20,8 +20,8 @@ export function PledgeForm({ code, collector }: { code: string; collector: strin
         <div className="grid gap-1">
           <p className="font-medium">Thank you!</p>
           <p className="text-sm text-muted-foreground">
-            Your pledge was sent. {collector === "the committee" ? "The committee" : collector} will confirm it and
-            tell you how to pay.
+            Your pledge was received. {collector === "the committee" ? "The committee" : collector} will tell you how to
+            pay.
           </p>
         </div>
       </div>
