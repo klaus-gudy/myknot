@@ -1,0 +1,111 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requireId, requireRecorder } from "@/lib/action-context";
+import { formatDay, parseDay, todayInTanzania } from "@/lib/dates";
+import { Prisma } from "@/lib/generated/prisma/client";
+import { MAX_AMOUNT, formatAmount, parseAmount } from "@/lib/money";
+import { isPaymentMethod } from "@/lib/payment-methods";
+import { prisma } from "@/lib/prisma";
+
+type PaymentValues = { amount: string; receivedOn: string; method: string; reference: string };
+export type PaymentFormState =
+  | {
+      status: "error";
+      fieldErrors: Partial<PaymentValues>;
+      formError?: string;
+      values: PaymentValues;
+    }
+  | { status: "saved" }
+  | undefined;
+
+const MAX_REFERENCE = 60;
+// Catches a half-typed year such as 0026.
+const EARLIEST_DAY = "2000-01-01";
+
+/** Validates the payment form. Only the reference may be left empty. */
+function readPaymentForm(formData: FormData) {
+  const text = (name: string) => String(formData.get(name) ?? "").trim();
+  const values: PaymentValues = {
+    amount: text("amount"),
+    receivedOn: text("receivedOn"),
+    method: text("method"),
+    reference: text("reference"),
+  };
+  const fieldErrors: Partial<PaymentValues> = {};
+
+  const amount = parseAmount(values.amount);
+  if (!amount) {
+    fieldErrors.amount = `Enter a whole amount like 50,000, up to ${formatAmount(MAX_AMOUNT)}.`;
+  }
+  const receivedOn = parseDay(values.receivedOn);
+  if (!receivedOn || values.receivedOn < EARLIEST_DAY) {
+    fieldErrors.receivedOn = "Enter the day the money arrived.";
+  } else if (values.receivedOn > todayInTanzania()) {
+    fieldErrors.receivedOn = "This day is in the future.";
+  }
+  const method = isPaymentMethod(values.method) ? values.method : null;
+  if (!method) fieldErrors.method = "Choose how the money arrived.";
+  if (values.reference.length > MAX_REFERENCE) {
+    fieldErrors.reference = `Use at most ${MAX_REFERENCE} characters.`;
+  }
+
+  if (Object.keys(fieldErrors).length > 0 || !amount || !receivedOn || !method) {
+    return { values, fieldErrors, data: null };
+  }
+  return { values, fieldErrors, data: { amount, receivedOn, method, reference: values.reference || null } };
+}
+
+const CONTRIBUTOR_GONE = "This contributor is no longer on the list. Someone may have deleted them.";
+
+/**
+ * Records money received. `submissionId` is made when the form opens: sending
+ * the same form again, after a double tap or a lost connection, saves nothing new.
+ */
+export async function recordPayment(
+  slug: string,
+  contributorId: string,
+  submissionId: string,
+  _state: PaymentFormState,
+  formData: FormData,
+): Promise<PaymentFormState> {
+  const { session, event } = await requireRecorder(slug);
+  const contributor = { id: requireId(contributorId, "contributor"), eventId: event.id };
+  const submission = { eventId: event.id, submissionId: requireId(submissionId, "submission") };
+
+  const { values, fieldErrors, data } = readPaymentForm(formData);
+  if (!data) return { status: "error", fieldErrors, values };
+  const failed = (formError: string): PaymentFormState => ({ status: "error", fieldErrors: {}, formError, values });
+
+  if (!(await prisma.contributor.findFirst({ where: contributor, select: { id: true } }))) {
+    return failed(CONTRIBUTOR_GONE);
+  }
+
+  try {
+    await prisma.payment.create({
+      data: { ...data, ...submission, contributorId: contributor.id, recordedById: session.userId },
+    });
+  } catch (error) {
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError)) throw error;
+    // Deleted between the check above and saving.
+    if (error.code === "P2003") return failed(CONTRIBUTOR_GONE);
+    if (error.code !== "P2002") throw error;
+
+    // This form was saved before. If it was changed since, saying "saved" would be wrong.
+    const saved = await prisma.payment.findUniqueOrThrow({ where: { eventId_submissionId: submission } });
+    const same =
+      saved.contributorId === contributor.id &&
+      saved.amount === data.amount &&
+      saved.receivedOn.getTime() === data.receivedOn.getTime() &&
+      saved.method === data.method &&
+      saved.reference === data.reference;
+    if (!same) {
+      return failed(
+        `This form already recorded ${formatAmount(saved.amount)} for ${formatDay(saved.receivedOn)}. Close it and check the payments before recording another.`,
+      );
+    }
+  }
+
+  revalidatePath(`/e/${slug}/contributors/${contributor.id}`);
+  return { status: "saved" };
+}
