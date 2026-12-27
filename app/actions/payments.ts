@@ -94,6 +94,7 @@ export async function recordPayment(
     // This form was saved before. If it was changed since, saying "saved" would be wrong.
     const saved = await prisma.payment.findUniqueOrThrow({ where: { eventId_submissionId: submission } });
     const same =
+      !saved.voidedAt &&
       saved.contributorId === contributor.id &&
       saved.amount === data.amount &&
       saved.receivedOn.getTime() === data.receivedOn.getTime() &&
