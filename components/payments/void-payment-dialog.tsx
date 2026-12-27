@@ -15,8 +15,8 @@ import {
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 
-/** `from`, `amount` and `day` are ready to show, so people can see which payment they are voiding. */
-type Payment = { id: string; from: string; amount: string; day: string; voided: boolean }
+/** `from`, `amount` and `time` are ready to show, so people can see which payment they are voiding. */
+type Payment = { id: string; from: string; amount: string; time: string; voided: boolean }
 
 /**
  * The Void button and its dialog. Render it for voided payments too: it shows
@@ -39,7 +39,7 @@ export function VoidPaymentDialog({ slug, payment }: { slug: string; payment: Pa
       {!payment.voided && (
         <DialogTrigger
           render={
-            <Button variant="ghost" size="sm" aria-label={`Void ${payment.amount} from ${payment.from}, ${payment.day}`} />
+            <Button variant="ghost" size="sm" aria-label={`Void ${payment.amount} from ${payment.from}, ${payment.time}`} />
           }
         >
           Void
@@ -78,7 +78,7 @@ function VoidForm({
       <DialogHeader>
         <DialogTitle>Void this payment?</DialogTitle>
         <DialogDescription className="wrap-anywhere">
-          {payment.amount} from {payment.from}, received {payment.day}. It stays in the list, crossed out, and stops counting.
+          {payment.amount} from {payment.from}, recorded {payment.time}. It stays in the list, crossed out, and stops counting.
           This can&apos;t be undone.
         </DialogDescription>
       </DialogHeader>
