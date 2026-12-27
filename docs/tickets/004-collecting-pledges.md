@@ -1,7 +1,7 @@
 # 004: Collecting pledges, and giving people extra powers
 
-- **Status:** draft
-- **Phase:** proposed as the next one, before Budget (decision 8)
+- **Status:** approved (2026-12-27)
+- **Phase:** 4
 - **Created:** 2026-12-27
 
 Status moves `draft` → `approved` → `in progress` → `done`. Only the owner approves.
@@ -58,14 +58,14 @@ The owner and Chairperson have all three, so they hold the bigger picture. The t
 
 | # | Question | Recommendation | Why | Answer |
 |---|---|---|---|---|
-| 1 | Does the treasurer see everyone, or only their own people? | Everyone, but the page opens on "My people" | They record money from all sides. Opening on their own people avoids the confusion | |
-| 2 | Who gets a link by default? | Chairperson, Treasurer and Committee. Others get it as an extra power | These roles deal with contributions today. Secretary and Member stay out of money unless you say so | |
-| 3 | Should the Committee role stop seeing everyone's contributions? | Yes: only their own people. Applies to existing events too | Otherwise "only see your own side" is not true for the main people collecting. No current member has this role | |
-| 4 | Can a collector record money received? | No, only the treasurer level. The collector sees who has paid | One person answers for the cash. You can still give a collector the power, but then they see everyone | |
-| 5 | Does a pledge from the link count at once? | No: it waits until the collector accepts it | Anyone with the link can type any name and any amount. One tap keeps jokes and mistakes out of the totals | |
-| 6 | What if one person pledges through two members? | They stay with the first member, and the overseer can move them | Counting one person twice would make the totals wrong | |
-| 7 | Who can change roles and give extra powers? | The owner and anyone with `roles.manage` (the Chairperson). Nobody can give a power they lack, or change their own extras | Keeps the rule in `docs/decisions.md` that nobody grants more than they hold | |
-| 8 | Build this before Budget? | Yes | It decides how money comes in, and permissions get harder to change with every feature added | |
+| 1 | Does the treasurer see everyone, or only their own people? | Everyone, but the page opens on "My people" | They record money from all sides. Opening on their own people avoids the confusion | As recommended |
+| 2 | Who gets a link by default? | Chairperson, Treasurer and Committee. Others get it as an extra power | These roles deal with contributions today. Secretary and Member stay out of money unless you say so | As recommended |
+| 3 | Should the Committee role stop seeing everyone's contributions? | Yes: only their own people. Applies to existing events too | Otherwise "only see your own side" is not true for the main people collecting. No current member has this role | As recommended |
+| 4 | Can a collector record money received? | No, only the treasurer level. The collector sees who has paid | One person answers for the cash. You can still give a collector the power, but then they see everyone | As recommended |
+| 5 | Does a pledge from the link count at once? | No: it waits until the collector accepts it | Anyone with the link can type any name and any amount. One tap keeps jokes and mistakes out of the totals | As recommended |
+| 6 | What if one person pledges through two members? | They stay with the first member, and the overseer can move them | Counting one person twice would make the totals wrong | As recommended |
+| 7 | Who can change roles and give extra powers? | The owner and anyone with `roles.manage` (the Chairperson). Nobody can give a power they lack, or change their own extras | Keeps the rule in `docs/decisions.md` that nobody grants more than they hold | As recommended |
+| 8 | Build this before Budget? | Yes | It decides how money comes in, and permissions get harder to change with every feature added | As recommended |
 
 ## Proposed change
 
@@ -122,14 +122,14 @@ One function works out a member's powers (role plus extras) and replaces the six
 | A bad import fills the list with mistakes | Preview first, at most 500 rows, and existing people are skipped, never overwritten |
 | A member leaves | Their link stops. Their people stay, and an overseer moves them |
 
-**A link works for the public only when myknot is online.** Today it runs only on this computer. Everything here can be built and tested now, but supporters can use the links only after deployment, which is in phase 6 together with login rate limiting.
+**A link works for the public only when myknot is online.** Today it runs only on this computer. Everything here can be built and tested now, but supporters can use the links only after deployment, which is in phase 7 together with login rate limiting.
 
 ## Out of scope
 
 - Paying online. The page collects promises, not money.
 - Tracking cash a collector holds before it reaches the treasurer.
 - Taking a power away from one person while their role still has it. Extras only add; move them to another role instead.
-- Creating, renaming or deleting roles (stays in phase 6).
+- Creating, renaming or deleting roles (stays in phase 7).
 - Removing members (Unscheduled in the roadmap).
 - Messages or reminders to supporters, and checking their phone with a code.
 - Reading `.xlsx` files directly. Pasting from Excel works without a new dependency.
