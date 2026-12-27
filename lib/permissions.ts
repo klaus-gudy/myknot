@@ -57,7 +57,7 @@ export const PERMISSION_CHOICES: { permission: Permission; label: string; descri
   {
     permission: "contributions.collect",
     label: "Collect from their own people",
-    description: "Add contributors of their own, and see what those pledged and paid. Not anyone else's.",
+    description: "Share a link to pledge on, add contributors of their own, and see what those pledged and paid. Not anyone else's.",
   },
   {
     permission: "contributions.view",
