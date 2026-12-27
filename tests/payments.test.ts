@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { deleteContributor } from "@/app/actions/contributors";
-import { recordPayment } from "@/app/actions/payments";
+import { recordPayment, voidPayment } from "@/app/actions/payments";
 import { todayInTanzania } from "@/lib/dates";
 import { balanceOf, getContributorWithPayments } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
@@ -25,6 +25,29 @@ async function eventWithAsha(name?: string) {
     data: { eventId: event.id, name: "Asha Juma", pledgeAmount: 50_000 },
   });
   return { event, owner, asha };
+}
+
+/** An event where Asha has paid 20,000 of her 50,000. */
+async function eventWithPayment(name?: string) {
+  const world = await eventWithAsha(name);
+  const payment = await prisma.payment.create({
+    data: {
+      eventId: world.event.id,
+      contributorId: world.asha.id,
+      amount: 20_000,
+      receivedOn: new Date("2026-12-01"),
+      method: "CASH",
+      submissionId: "original",
+      recordedById: world.owner.id,
+    },
+  });
+  return { ...world, payment };
+}
+
+function voidIt(event: { slug: string }, paymentId: string, reason = "Wrong amount") {
+  const form = new FormData();
+  form.set("reason", reason);
+  return voidPayment(event.slug, paymentId, undefined, form);
 }
 
 const NOT_FOUND = expect.stringContaining("no longer on the list");
@@ -224,4 +247,102 @@ test("a voided payment is left out of the paid amount", async () => {
   await pay(world);
   await prisma.payment.updateMany({ data: { voidedAt: new Date() } });
   expect(await getContributorWithPayments(world.event.id, world.asha.id)).toMatchObject({ paid: 0, owed: 50_000 });
+});
+
+describe("voiding a payment", () => {
+  test("a Treasurer can, and it stays listed with who and why while the balance goes back up", async () => {
+    const { event, asha, payment } = await eventWithPayment();
+    const treasurer = await addMember(event, "Treasurer");
+    await signInAs(treasurer);
+
+    expect(await voidIt(event, payment.id, "  Typed twice ")).toEqual({ status: "saved" });
+    expect(await getContributorWithPayments(event.id, asha.id)).toMatchObject({
+      paid: 0,
+      owed: 50_000,
+      payments: [{ id: payment.id, amount: 20_000, voidReason: "Typed twice", voidedBy: { name: treasurer.name } }],
+    });
+    // Nothing else about the payment changes.
+    const after = await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } });
+    expect({ ...after, voidedAt: null, voidedById: null, voidReason: null }).toEqual(payment);
+  });
+
+  test("leaves other payments counting", async () => {
+    const world = await eventWithPayment();
+    await signInAs(world.owner);
+    await pay(world, { amount: "5,000" });
+    await voidIt(world.event, world.payment.id);
+    expect(await getContributorWithPayments(world.event.id, world.asha.id)).toMatchObject({ paid: 5_000, owed: 45_000 });
+  });
+
+  test.each(["", "  ", "no", "x".repeat(201)])("needs a real reason, not %j", async (reason) => {
+    const { event, owner, payment } = await eventWithPayment();
+    await signInAs(owner);
+    expect(await voidIt(event, payment.id, reason)).toEqual({
+      status: "error",
+      reason: reason.trim(),
+      reasonError: expect.stringContaining("Enter a reason"),
+    });
+    expect(await prisma.payment.findUnique({ where: { id: payment.id } })).toEqual(payment);
+  });
+
+  test("happens once: a later try keeps the first name and reason", async () => {
+    const { event, owner, payment } = await eventWithPayment();
+    await signInAs(owner);
+    await voidIt(event, payment.id, "First reason");
+    const first = await prisma.payment.findUnique({ where: { id: payment.id } });
+
+    await signInAs(await addMember(event, "Treasurer"));
+    expect(await voidIt(event, payment.id, "Second reason")).toMatchObject({
+      status: "error",
+      reason: "Second reason",
+      formError: expect.stringContaining("already voided"),
+    });
+    expect(await prisma.payment.findUnique({ where: { id: payment.id } })).toEqual(first);
+  });
+
+  test("two people at once: exactly one succeeds, and their reason is kept", async () => {
+    const { event, owner, payment } = await eventWithPayment();
+    await signInAs(owner);
+    const reasons = ["Reason A", "Reason B"];
+    const results = await Promise.all(reasons.map((reason) => voidIt(event, payment.id, reason)));
+
+    expect(results.map((r) => r?.status).sort()).toEqual(["error", "saved"]);
+    const winner = reasons[results.findIndex((r) => r?.status === "saved")];
+    expect((await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } })).voidReason).toBe(winner);
+  });
+
+  test.each(["Committee", "Secretary", "Member"])("a %s cannot", async (roleName) => {
+    const { event, payment } = await eventWithPayment();
+    await signInAs(await addMember(event, roleName));
+    await expect(voidIt(event, payment.id)).rejects.toThrow("Not allowed");
+    expect(await prisma.payment.findUnique({ where: { id: payment.id } })).toEqual(payment);
+  });
+
+  test("the owner of another event cannot, through either event, nor can a visitor", async () => {
+    const { event, payment } = await eventWithPayment("First");
+    const other = await createEvent("Second");
+    await signInAs(other.owner);
+    await expect(voidIt(event, payment.id)).rejects.toThrow("Not a member");
+    expect(await voidIt(other.event, payment.id)).toMatchObject({ formError: expect.stringContaining("not be found") });
+
+    signOut();
+    expect(await redirectOf(voidIt(event, payment.id))).toBe("/login");
+    expect(await prisma.payment.findUnique({ where: { id: payment.id } })).toEqual(payment);
+  });
+
+  test("a query object sent in place of an id is refused", async () => {
+    const { event, owner, payment } = await eventWithPayment();
+    await signInAs(owner);
+    await expect(voidIt(event, { not: "" } as unknown as string)).rejects.toThrow("Invalid payment id");
+    expect(await prisma.payment.findUnique({ where: { id: payment.id } })).toEqual(payment);
+  });
+
+  test("sending the original form again after voiding is not reported as saved", async () => {
+    const world = await eventWithAsha();
+    await signInAs(world.owner);
+    await pay(world, {}, "form-1");
+    const { id } = await prisma.payment.findFirstOrThrow();
+    await voidIt(world.event, id);
+    expect(await pay(world, {}, "form-1")).toMatchObject({ formError: expect.stringContaining("already recorded") });
+  });
 });
