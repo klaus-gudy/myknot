@@ -40,13 +40,14 @@ Enforced so far: `members.invite`, `contributions.view` and `contributions.recor
 
 - A `Payment` belongs to one contributor. It is never edited or deleted. `voidPayment` marks a wrong one once, with who and why, and that is final.
 - Paid amounts and balances are calculated in `lib/payments.ts`, never stored. Voided payments are left out.
-- Event totals come from `listContributors` in `lib/contributors.ts`, for both the contributors page and the dashboard. "Still expected" adds up what each person owes, so one person's extra never hides another's debt.
+- Event totals come from `listContributors` in `lib/contributors.ts` and show only on the dashboard. "Still expected" adds up what each person owes, so one person's extra never hides another's debt.
 - Each opened form has a `submissionId`, unique per event, so sending it twice saves one payment.
 - The database refuses to delete a contributor who has payments, and refuses amounts below 1.
-- `receivedOn` is a day without a time. `lib/dates.ts` decides what "today" is in Tanzania, wherever the server runs.
+- `receivedOn` is a day without a time. `lib/dates.ts` decides what "today" is in Tanzania, wherever the server runs. Moments, like when a payment was recorded, are shown with a time in Tanzania by `formatTime`.
 
 ## Interface
 
+- Long lists are searched and paged by the database. `lib/list-params.ts` reads the search, page and page size from the address; `ListSearch` and `ListFooter` in `components/` are the controls. `pageOfContributors` is the example to copy.
 - Event pages live in `app/e/[slug]/` and share a layout with the sidebar. Navigation items are in `components/event/nav.ts`.
 - `cacheComponents` is on, so request-time data is read inside a `Suspense` boundary. Pages follow one shape: a sync page component, a `Suspense` with `PageSkeleton`, and an async component that does the work.
 - Forms use server actions with `useActionState`. Expected mistakes come back as field errors with the typed values; broken access throws.
