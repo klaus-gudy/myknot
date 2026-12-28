@@ -4,6 +4,14 @@ Newest first. Add an entry when a choice would be expensive to reverse, or when 
 
 Entries dated before 2026-12-26 were reconstructed from code comments and commits.
 
+## 2026-12-28: Permissions are tags
+
+From ticket [008](tickets/008-permission-tags.md), after the owner tried the Roles page:
+
+- A permission has one name, such as `invite_members`, on screen, in the code and in the database. This replaces the names with a dot and the titles in plain words. Entries and tickets from before keep the old names.
+- What a tag means is explained beside the list, not in it, and the search also finds plain words.
+- A role's permissions are chosen first and saved together, like one person's. This replaces saving at each click. Not built yet: slice 2.
+
 ## 2026-12-28: A member can have several roles, and permissions are never kept in the login
 
 From ticket [007](tickets/007-roles-and-permissions.md). Built on 2026-12-28:
