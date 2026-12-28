@@ -3,12 +3,12 @@ import { recordPayment, searchPayers, voidPayment } from "@/app/actions/payments
 import { pageOfContributors } from "@/lib/contributors";
 import { visibleNav } from "@/components/event/nav";
 import { getDashboardFigures } from "@/lib/dashboard";
-import { requireContributorView } from "@/lib/event-context";
+import { requirePeopleView } from "@/lib/event-context";
 import { getEventForMember } from "@/lib/events";
 import { getContributorWithPayments } from "@/lib/payments";
 import { listRecorders, pageOfPayments, pledgeStanding, type PaymentSort } from "@/lib/payment-list";
 import { prisma } from "@/lib/prisma";
-import { addMember, createEvent, redirectOf, signInAs, signOut } from "./helpers";
+import { SEES_EVERYONES, addOverseer, addMember, createEvent, redirectOf, signInAs, signOut } from "./helpers";
 
 type Paid = { amount: number; day: string };
 
@@ -38,7 +38,7 @@ async function addPerson(
 /** Two collectors side by side, someone not assigned, and another event with a payment of its own. */
 async function sideBySide() {
   const { event, owner } = await createEvent();
-  const treasurer = await addMember(event, "Treasurer");
+  const treasurer = await addOverseer(event);
   const neema = await addMember(event, "Committee");
   const juma = await addMember(event, "Committee");
   const asha = await addPerson(
@@ -69,7 +69,7 @@ beforeEach(async () => void (world = await sideBySide()));
 /** What the Payments page shows this user. */
 async function pageFor(user: { id: string }, search = "", page = 1, pageSize = 10) {
   await signInAs(user);
-  const { event, scope } = await requireContributorView(world.event.slug);
+  const { event, scope } = await requirePeopleView(world.event.slug, "contributors");
   return pageOfPayments(event.id, scope, { search, page, pageSize });
 }
 const amounts = (found: { payments: { amount: number }[] }) => found.payments.map((p) => p.amount);
@@ -277,7 +277,7 @@ describe("recording from the lists", () => {
 
   test("collectors, viewers and everyone else can neither search nor record", async () => {
     const viewer = await addMember(world.event, "Member");
-    await prisma.membership.updateMany({ where: { userId: viewer.id }, data: { extraPermissions: ["see_all_contributions"] } });
+    await prisma.membership.updateMany({ where: { userId: viewer.id }, data: { extraPermissions: SEES_EVERYONES } });
     for (const user of [world.neema, viewer, await addMember(world.event, "Secretary"), await addMember(world.event, "Member")]) {
       await signInAs(user);
       await expect(find("")).rejects.toThrow("Not allowed");
