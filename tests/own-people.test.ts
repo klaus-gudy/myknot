@@ -109,6 +109,9 @@ describe("a collector", () => {
       totalPledged: 50_000,
       totalReceived: 10_000,
       totalOwed: 40_000,
+      receivedThisWeek: 10_000,
+      pledgedBy: 1,
+      owedBy: 1,
       byMember: null,
     });
   });
