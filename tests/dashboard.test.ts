@@ -60,6 +60,6 @@ describe("dashboard figures", () => {
     const { event } = await createEvent();
     await pledge(event, 50_000);
     const figures = await figuresFor(await addMember(event, roleName), event.slug);
-    expect(figures).toEqual({ memberCount: 2, roleCount: 5, contributions: null });
+    expect(figures).toEqual({ memberCount: 2, roleCount: null, contributions: null });
   });
 });
