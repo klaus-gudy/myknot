@@ -26,7 +26,7 @@ The contributor pages and the Payments page call `requireContributorView(slug)` 
 
 `createRole`, `renameRole` and `deleteRole` need `manage_permission`. The first two lock the event row, so two roles can't get names that differ only in capitals. A role can be deleted when it isn't the default, nobody active or suspended has it, and the person holds every permission it allows (`checkDelete` in `lib/roles.ts`, used by the page and the action). Open invites with a deleted role give the default role, so if there are any, the person must hold what that one allows too. `acceptInvitation` locks the role, so it can't be deleted while someone joins with it.
 
-The Roles pages call `requireRoleView(slug)`, a 404 without `view_roles`. Other pages must not send what a role allows to the browser of someone without it.
+The Roles pages call `requireRoleView(slug)`, a 404 without `view_roles`. Other pages must not send what a role allows, or another member's extras (`visibleExtras`), to the browser of someone without it.
 
 Enforced so far: `invite_members`, `manage_member_roles`, `view_roles`, `manage_permission`, `collect_contributions`, `see_all_contributions` and `handle_contribution`. The other keys are defined for features that are not built.
 
