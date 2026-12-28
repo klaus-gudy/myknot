@@ -8,7 +8,7 @@ import { requireContributorView } from "@/lib/event-context";
 import { getContributorWithPayments } from "@/lib/payments";
 import { DEFAULT_ROLES, type Permission } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
-import { addMember, createEvent, signInAs } from "./helpers";
+import { addMember, createEvent, joinAs, signInAs } from "./helpers";
 
 type User = { id: string };
 
@@ -204,8 +204,7 @@ describe("who sees everyone", () => {
 
 test("a collector in one event sees nothing through another", async () => {
   const other = await createEvent("Other");
-  const role = await prisma.role.findFirstOrThrow({ where: { eventId: other.event.id, name: "Committee" } });
-  await prisma.membership.create({ data: { eventId: other.event.id, userId: world.neema.id, roleId: role.id } });
+  await joinAs(other.event, world.neema, "Committee");
   await signInAs(world.neema);
   const { event, scope } = await requireContributorView(other.event.slug);
   expect(await pageOfContributors(event.id, scope, { search: "", page: 1, pageSize: 10 })).toMatchObject({ total: 0 });
@@ -214,7 +213,7 @@ test("a collector in one event sees nothing through another", async () => {
 
 test("the migration updates untouched default roles, and leaves changed ones alone", async () => {
   const OLD: Record<string, string[]> = {
-    Chairperson: DEFAULT_ROLES[0].permissions.filter((p) => p !== "contributions.collect"),
+    Chairperson: DEFAULT_ROLES[0].permissions.filter((p) => p !== "contributions.collect" && p !== "roles.view"),
     // Saved in another order, but still the old default.
     Treasurer: ["budget.manage", "contributions.record", "event.view", "contributions.view"],
     Committee: ["event.view", "tasks.manage", "contributions.view"],
@@ -237,6 +236,9 @@ test("the migration updates untouched default roles, and leaves changed ones alo
   expect(updates).toHaveLength(3);
   for (const statement of updates) await prisma.$executeRawUnsafe(statement);
 
-  expect(await rolesOf(world.event.id)).toEqual(Object.fromEntries(DEFAULT_ROLES.map((r) => [r.name, r.permissions])));
+  // "roles.view" came with a later migration.
+  expect(await rolesOf(world.event.id)).toEqual(
+    Object.fromEntries(DEFAULT_ROLES.map((r) => [r.name, r.permissions.filter((p) => p !== "roles.view")])),
+  );
   expect(await rolesOf(changed.id)).toEqual(before);
 });
