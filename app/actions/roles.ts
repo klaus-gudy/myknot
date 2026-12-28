@@ -20,12 +20,12 @@ async function lockRoleNames(tx: Prisma.TransactionClient, eventId: string) {
 
 /** Adds a role that allows no more than seeing the event, and opens its page. */
 export async function createRole(slug: string, _state: RoleNameState, formData: FormData): Promise<RoleNameState> {
-  const { event } = await requirePermission(slug, "roles.manage", "create roles");
+  const { event } = await requirePermission(slug, "manage_permission", "create roles");
   const result = await prisma.$transaction(async (tx) => {
     const roles = await lockRoleNames(tx, event.id);
     const { name, error } = checkRoleName(String(formData.get("name") ?? ""), roles.map((r) => r.name));
     if (error) return { status: "error" as const, error, name };
-    const role = await tx.role.create({ data: { eventId: event.id, name, permissions: ["event.view"] } });
+    const role = await tx.role.create({ data: { eventId: event.id, name, permissions: ["view_event"] } });
     return { status: "created" as const, id: role.id };
   });
   if (result.status === "error") return result;
@@ -40,7 +40,7 @@ export async function renameRole(
   _state: RoleNameState,
   formData: FormData,
 ): Promise<RoleNameState> {
-  const { event } = await requirePermission(slug, "roles.manage", "rename roles");
+  const { event } = await requirePermission(slug, "manage_permission", "rename roles");
   const id = requireId(roleId, "role");
   const refused = await prisma.$transaction(async (tx) => {
     const roles = await lockRoleNames(tx, event.id);
@@ -61,7 +61,7 @@ export async function renameRole(
  * the default role instead.
  */
 export async function deleteRole(slug: string, roleId: string): Promise<Refused> {
-  const { event, me } = await requirePermission(slug, "roles.manage", "delete roles");
+  const { event, me } = await requirePermission(slug, "manage_permission", "delete roles");
   const id = requireId(roleId, "role");
   const refused = await prisma.$transaction(async (tx): Promise<Refused> => {
     // Locked, so nobody can get the role between this check and the delete. The
@@ -99,15 +99,15 @@ export async function removeRolePermission(slug: string, roleId: string, permiss
 async function changeRole(
   slug: string,
   roleId: string,
-  permission: string,
+  chosen: string,
   change: (held: string[]) => string[],
 ): Promise<Refused> {
-  const { event, membership, me } = await requirePermission(slug, "roles.manage", "change roles");
+  const { event, membership, me } = await requirePermission(slug, "manage_permission", "change roles");
   const id = requireId(roleId, "role");
-  requireChoices([permission]);
+  const [permission] = requireChoices([chosen]);
 
   const refused = await prisma.$transaction(async (tx): Promise<Refused> => {
-    // Their own access too, so removing "Manage permissions" from two of their roles at once can't lock them out.
+    // Their own access too, so removing `manage_permission` from two of their roles at once can't lock them out.
     await tx.$queryRaw`SELECT 1 FROM "Membership" WHERE "id" = ${membership.id} AND "eventId" = ${event.id} FOR UPDATE`;
     await tx.$queryRaw`SELECT 1 FROM "Role" WHERE "id" = ${id} AND "eventId" = ${event.id} FOR UPDATE`;
     const role = await tx.role.findFirst({ where: { id, eventId: event.id } });
@@ -119,10 +119,10 @@ async function changeRole(
     if (!canChange(me, before, after)) {
       return { error: "You can only change permissions that you have yourself." };
     }
-    const removes = before.includes(permission) && !after.some((p) => p === permission);
+    const removes = before.includes(permission) && !after.includes(permission);
     const parent = broughtBy(before, permission);
-    if (removes && parent) return { error: `This comes with "${parent}". Remove that first.` };
-    if (removes && permission === "roles.manage" && !me.isOwner) {
+    if (removes && parent) return { error: `This comes with ${parent}. Remove that first.` };
+    if (removes && permission === "manage_permission" && !me.isOwner) {
       const now = await tx.membership.findFirstOrThrow({ where: { id: membership.id, eventId: event.id }, include: WITH_ROLES });
       if (onlyWayToManage(now, id)) {
         return { error: "Only this role lets you manage permissions, so you would lock yourself out." };
