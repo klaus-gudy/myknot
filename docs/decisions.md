@@ -4,6 +4,16 @@ Newest first. Add an entry when a choice would be expensive to reverse, or when 
 
 Entries dated before 2026-12-26 were reconstructed from code comments and commits.
 
+## 2026-12-29: People who haven't pledged are leads, on their own page
+
+From ticket [010](tickets/010-people-not-pledged-yet.md). Asked for by the owner:
+
+- A contributor has pledged, or has a payment that isn't voided. Everyone else is a lead. Counts of contributors leave leads out.
+- Both are the same record in the database. The pledge and payments decide which page someone is on, so they move by themselves and one phone can't be on both. A separate table would need people copied across.
+- Lists and contacts are imported on Leads. People whose pledge is in the list go straight to Contributors.
+- Importing fills in a pledge for someone who had none. It never replaces one.
+- A lead needs a phone number, because nothing else connects them to their pledge later. Those added before this rule stay.
+
 ## 2026-12-28: Contacts are chosen on Android, and come from a file on iPhone
 
 From ticket [009](tickets/009-import-from-contacts.md):
