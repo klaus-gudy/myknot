@@ -52,15 +52,15 @@ describe("adding a contributor", () => {
     expect(await prisma.contributor.count({ where: { createdById: treasurer.id } })).toBe(2);
   });
 
-  test("phone and pledge can be left empty, for more than one person", async () => {
+  test("the phone can be left empty, for more than one person", async () => {
     const { event, owner } = await createEvent();
     await signInAs(owner);
-    await add(event, { name: "First", phone: "", pledge: "" });
-    await add(event, { name: "Second", phone: "", pledge: "" });
+    await add(event, { name: "First", phone: "", pledge: "1,000" });
+    await add(event, { name: "Second", phone: "", pledge: "1,000" });
 
     const { contributors, totalPledged } = await listContributors(event.id, "everyone");
     expect(contributors).toHaveLength(2);
-    expect(totalPledged).toBe(0);
+    expect(totalPledged).toBe(2_000);
   });
 
   test.each([
@@ -87,16 +87,16 @@ describe("adding a contributor", () => {
     const { event, owner } = await createEvent("First");
     const other = await createEvent("Second");
     await signInAs(owner);
-    await add(event, { phone: "0712 345 678" });
+    await add(event, { phone: "0712 345 678", pledge: "1,000" });
 
-    expect(await add(event, { name: "Again", phone: "+255 712-345-678" })).toMatchObject({
+    expect(await add(event, { name: "Again", phone: "+255 712-345-678", pledge: "1,000" })).toMatchObject({
       status: "error",
       fieldErrors: { phone: expect.stringContaining("already on the list") },
-      values: { name: "Again", phone: "+255 712-345-678" },
+      values: { name: "Again", phone: "+255 712-345-678", pledge: "1,000" },
     });
 
     await signInAs(other.owner);
-    expect(await add(other.event, { phone: "0712 345 678" })).toEqual({ status: "saved" });
+    expect(await add(other.event, { phone: "0712 345 678", pledge: "1,000" })).toEqual({ status: "saved" });
     expect((await listContributors(event.id, "everyone")).contributors).toHaveLength(1);
     expect((await listContributors(other.event.id, "everyone")).contributors).toHaveLength(1);
   });
@@ -144,6 +144,7 @@ describe("editing and deleting a contributor", () => {
           extra: 0,
         },
       ],
+      leads: 0,
       totalPledged: 80_000,
       totalReceived: 0,
       totalOwed: 80_000,
@@ -162,7 +163,7 @@ describe("editing and deleting a contributor", () => {
   test("a phone already used by someone else, or a bad amount, changes nothing", async () => {
     const { event, owner, asha } = await eventWithAsha();
     await signInAs(owner);
-    await add(event, { name: "Baraka", phone: "0713 000 111" });
+    await add(event, { name: "Baraka", phone: "0713 000 111", pledge: "1,000" });
 
     expect(await edit(event, asha.id, { phone: "0713000111" })).toMatchObject({
       fieldErrors: { phone: expect.stringContaining("already on the list") },
@@ -245,6 +246,7 @@ describe("seeing contributors", () => {
     const { permissions } = DEFAULT_ROLES.find((role) => role.name === roleName)!;
     const links = visibleNav({ isOwner: false, permissions }).map((item) => item.title);
     expect(links.includes("Contributors")).toBe(sees);
+    expect(links.includes("Leads")).toBe(sees);
     expect(links).toEqual(expect.arrayContaining(["Dashboard", "Committee"]));
   });
 
