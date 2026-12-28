@@ -100,7 +100,7 @@ model Membership {
   event     Event            @relation(fields: [eventId], references: [id], onDelete: Cascade)
   user      User             @relation("MembershipUser", fields: [userId], references: [id], onDelete: Cascade)
   invitedBy User?            @relation("MembershipInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
-  // At least one, which the code checks.
+  // At least one, which the code checks. None once someone left and their role was deleted.
   roles     MembershipRole[]
 
   @@unique([eventId, userId])
