@@ -4,7 +4,7 @@
 - **Phase:** N
 - **Created:** YYYY-MM-DD
 
-Status moves `draft` → `approved` → `in progress` → `done`. Only the owner approves.
+Status moves `draft` → `approved` → `in progress` → `done`. Claude approves its own tickets; answers it chose are marked "(chosen by Claude)".
 
 ## Problem
 
