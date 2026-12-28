@@ -105,15 +105,15 @@ The tags:
 - [x] 1. After the migration every member may do exactly what they could before
 - [x] 2. No old name is left in the code, the tests or the database, except in tests that replay old migrations
 - [x] 3. Every tag on screen is the same word as in the code
-- [ ] 4. From the Roles page, a visible button opens each role's permissions, also on a phone
-- [ ] 5. The list shows one line per tag. Several can be picked, and show as badges before saving
-- [ ] 6. Nothing is stored until "Save". "Cancel" puts everything back
-- [ ] 7. Saving a role applies to everyone who has it on their next click. Saving one person's extras applies to nobody else
-- [ ] 8. Two people changing one role at the same time lose neither change
-- [ ] 9. Nobody can add or remove a permission they lack, change their own extras, or remove their own last `manage_permission`, also if they call the server directly
-- [ ] 10. Someone with only `view_roles` sees the tags, but no way to change them
-- [ ] 11. Searching "money" finds `handle_contribution`, and the list works with the keyboard
-- [ ] 12. Every changed screen fits at phone width (375px)
+- [x] 4. From the Roles page, a visible button opens each role's permissions, also on a phone
+- [x] 5. The list shows one line per tag. Several can be picked, and show as badges before saving
+- [x] 6. Nothing is stored until "Save". "Cancel" puts everything back
+- [x] 7. Saving a role applies to everyone who has it on their next click. Saving one person's extras applies to nobody else
+- [x] 8. Two people changing one role at the same time lose neither change
+- [x] 9. Nobody can add or remove a permission they lack, change their own extras, or remove their own last `manage_permission`, also if they call the server directly
+- [x] 10. Someone with only `view_roles` sees the tags, but no way to change them
+- [x] 11. Searching "money" finds `handle_contribution`, and the list works with the keyboard
+- [x] 12. Every changed screen fits at phone width (375px)
 
 ## Slices
 
@@ -129,7 +129,7 @@ The tags:
 - **Result:** permissions are easy to reach from the Roles page, and quick to choose for a role or for one person.
 - **Touches:** both Roles pages, `PermissionEditor`, the "Access" window, the Committee list, `app/actions/roles.ts` (save several changes at once).
 - **Checks:** 4 to 12.
-- **Status:** planned
+- **Status:** done (2026-12-28)
 
 ## Build notes
 
@@ -143,3 +143,11 @@ Filled in while building: surprises, and changes from the plan.
 - The titles are gone, so "money" moved into the description of `handle_contribution`. The search finds a tag with or without its underscores.
 - Refusals name tags too, also those that are on no screen yet, such as `manage_tasks`.
 - Until slice 2 the list still shows a description under each tag, and a role is still saved at each click.
+
+### Slice 2
+
+- The list always shows all seven tags, with a tick beside the chosen ones, so it can also take one away again. "Add permission" therefore stays when a role has everything.
+- The reason a tag can't be changed stands beside it in the list ("from Treasurer", "with handle_contribution"), and as a full line under the badges if it is chosen.
+- Saving a role is all or nothing: if one change is refused, none is stored.
+- Choosing `handle_contribution` shows `see_all_contributions` too. Taking the first back before saving takes both back. Once saved, the second stays until it is removed itself, as before.
+- At phone width the new button was cut off at first. The number of members now sits under the role's name there.
