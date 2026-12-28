@@ -1,32 +1,5 @@
 import type { Prisma } from "@/lib/generated/prisma/client";
-import { can } from "@/lib/permissions";
-
-/** Which of an event's contributors something covers: all, one member's own people, or (null) those not assigned. */
-export type ContributorScope = "everyone" | { collectorId: string | null };
-
-type Member = Parameters<typeof can>[0] & { userId: string };
-
-/** The contributors this member may see, or null for none. */
-export function visibleContributors(me: Member): ContributorScope | null {
-  if (can(me, "see_all_contributions")) return "everyone";
-  return can(me, "collect_contributions") ? { collectorId: me.userId } : null;
-}
-
-/** The contributors this member may add, edit and delete, or null for none. */
-export function editableContributors(me: Member): ContributorScope | null {
-  if (can(me, "handle_contribution")) return "everyone";
-  return can(me, "collect_contributions") ? { collectorId: me.userId } : null;
-}
-
-/** Whose person someone new becomes: the member who adds them, if they collect. Others can assign them later. */
-export function collectorOfNew(me: Member): string | null {
-  return can(me, "collect_contributions") ? me.userId : null;
-}
-
-/** The database filter for a scope. Every query for contributors starts from this. */
-export function contributorsIn(eventId: string, scope: ContributorScope) {
-  return scope === "everyone" ? { eventId } : { eventId, collectorId: scope.collectorId };
-}
+import { can, type Permission } from "@/lib/permissions";
 
 /**
  * The two pages people are on. Someone who pledged or paid is a contributor;
@@ -34,6 +7,88 @@ export function contributorsIn(eventId: string, scope: ContributorScope) {
  * and the payments decide, and only here.
  */
 export type PeopleList = "contributors" | "leads";
+
+/** Which of an event's people something covers: all, one member's own people, or (null) those not assigned. */
+export type ContributorScope = "everyone" | { collectorId: string | null };
+
+/** A scope for each list, or null for a list it doesn't cover at all. */
+export type PeopleScope = Record<PeopleList, ContributorScope | null>;
+
+type Member = Parameters<typeof can>[0] & { userId: string };
+
+/** Everyone, only their own, or null, by which of two permissions the member has. */
+function scopeOf(me: Member, all: Permission, own: Permission): ContributorScope | null {
+  if (can(me, all)) return "everyone";
+  return can(me, own) ? { collectorId: me.userId } : null;
+}
+
+// What a member may do with whom. Every page and action gets its scope from one
+// of these, and every query uses it, so nobody reaches people outside it.
+
+export const visiblePeople = (me: Member): PeopleScope => ({
+  contributors: scopeOf(me, "see_all_contributors", "see_own_contributors"),
+  leads: scopeOf(me, "see_all_leads", "see_own_leads"),
+});
+
+export const editablePeople = (me: Member): PeopleScope => ({
+  contributors: scopeOf(me, "edit_all_contributors", "edit_own_contributors"),
+  leads: scopeOf(me, "edit_all_leads", "edit_own_leads"),
+});
+
+export const deletablePeople = (me: Member): PeopleScope => ({
+  contributors: scopeOf(me, "delete_all_contributors", "delete_own_contributors"),
+  leads: scopeOf(me, "delete_all_leads", "delete_own_leads"),
+});
+
+/** Those the member may give to another member. There is no "own": it takes seeing everyone. */
+export const movablePeople = (me: Member): PeopleScope => ({
+  contributors: can(me, "move_contributors") ? "everyone" : null,
+  leads: can(me, "move_leads") ? "everyone" : null,
+});
+
+/** Whose totals are on the member's dashboard. */
+export const visibleTotals = (me: Member) => scopeOf(me, "see_all_totals", "see_own_totals");
+
+/** Whose payments the member may see. */
+export const visiblePayments = (me: Member) => scopeOf(me, "see_all_payments", "see_own_payments");
+
+/** Whose payments the member may void. */
+export const voidablePayments = (me: Member) => scopeOf(me, "void_all_payments", "void_own_payments");
+
+/** Those the member may record a payment for: only people they can see, as they have to be chosen. */
+export function payablePeople(me: Member): PeopleScope {
+  const record = scopeOf(me, "record_all_payments", "record_own_payments");
+  const visible = visiblePeople(me);
+  const both = (seen: ContributorScope | null) => (record === "everyone" ? seen : seen && record);
+  return { contributors: both(visible.contributors), leads: both(visible.leads) };
+}
+
+export const coversNobody = (people: PeopleScope) => !people.contributors && !people.leads;
+
+/** Whether a scope covers this person. */
+export function covers(scope: ContributorScope | null, person: { collectorId: string | null }): boolean {
+  return scope === "everyone" || (scope !== null && scope.collectorId === person.collectorId);
+}
+
+/** Whether everyone in the second scope is also in the first. */
+export function coversAll(scope: ContributorScope | null, other: ContributorScope): boolean {
+  return scope === "everyone" || (other !== "everyone" && covers(scope, other));
+}
+
+/**
+ * The database filter for a scope. Every query for contributors starts from this.
+ * Combine it with other conditions through `AND`, as it can hold an `OR` itself.
+ */
+export function contributorsIn(eventId: string, scope: ContributorScope | PeopleScope): Prisma.ContributorWhereInput {
+  if (scope === "everyone") return { eventId };
+  if (!("leads" in scope)) return { eventId, collectorId: scope.collectorId };
+  const lists = (["contributors", "leads"] as const).flatMap((list) => {
+    const people = scope[list];
+    return people ? [{ AND: [contributorsIn(eventId, people), onList(list)] }] : [];
+  });
+  // Without any list this matches nobody.
+  return { eventId, OR: lists };
+}
 
 const PLEDGED_OR_PAID: Prisma.ContributorWhereInput = {
   OR: [{ pledgeAmount: { gt: 0 } }, { payments: { some: { voidedAt: null } } }],
