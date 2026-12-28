@@ -1,12 +1,85 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { requireChoices, requireId, requirePermission } from "@/lib/action-context";
+import type { Prisma } from "@/lib/generated/prisma/client";
 import { onlyWayToManage } from "@/lib/member-roles";
 import { PERMISSIONS, broughtBy, canChange, combinePermissions } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
+import { checkRoleName, countHolders, whyNotDelete } from "@/lib/roles";
 
 type Refused = { error: string } | undefined;
+export type RoleNameState = { status: "error"; error: string; name: string } | { status: "saved" } | undefined;
+
+/** The names of the event's roles. Until the transaction ends, nobody else can add or rename one. */
+async function lockRoleNames(tx: Prisma.TransactionClient, eventId: string) {
+  await tx.$queryRaw`SELECT 1 FROM "Event" WHERE "id" = ${eventId} FOR NO KEY UPDATE`;
+  return tx.role.findMany({ where: { eventId }, select: { id: true, name: true } });
+}
+
+/** Adds a role that allows no more than seeing the event, and opens its page. */
+export async function createRole(slug: string, _state: RoleNameState, formData: FormData): Promise<RoleNameState> {
+  const { event } = await requirePermission(slug, "roles.manage", "create roles");
+  const result = await prisma.$transaction(async (tx) => {
+    const roles = await lockRoleNames(tx, event.id);
+    const { name, error } = checkRoleName(String(formData.get("name") ?? ""), roles.map((r) => r.name));
+    if (error) return { status: "error" as const, error, name };
+    const role = await tx.role.create({ data: { eventId: event.id, name, permissions: ["event.view"] } });
+    return { status: "created" as const, id: role.id };
+  });
+  if (result.status === "error") return result;
+
+  revalidatePath(`/e/${slug}/roles`);
+  redirect(`/e/${slug}/roles/${result.id}`);
+}
+
+export async function renameRole(
+  slug: string,
+  roleId: string,
+  _state: RoleNameState,
+  formData: FormData,
+): Promise<RoleNameState> {
+  const { event } = await requirePermission(slug, "roles.manage", "rename roles");
+  const id = requireId(roleId, "role");
+  const refused = await prisma.$transaction(async (tx) => {
+    const roles = await lockRoleNames(tx, event.id);
+    const others = roles.filter((r) => r.id !== id);
+    const { name, error } = checkRoleName(String(formData.get("name") ?? ""), others.map((r) => r.name));
+    if (error) return { status: "error" as const, error, name };
+    const { count } = await tx.role.updateMany({ where: { id, eventId: event.id }, data: { name } });
+    if (count === 0) return { status: "error" as const, error: "This role no longer exists.", name };
+  });
+  if (refused) return refused;
+
+  revalidatePath(`/e/${slug}/roles/${id}`);
+  return { status: "saved" };
+}
+
+/**
+ * Deletes a role nobody has, or returns why not. Invites waiting with it give
+ * the default role instead.
+ */
+export async function deleteRole(slug: string, roleId: string): Promise<Refused> {
+  const { event, me } = await requirePermission(slug, "roles.manage", "delete roles");
+  const id = requireId(roleId, "role");
+  const refused = await prisma.$transaction(async (tx): Promise<Refused> => {
+    // Locked, so nobody can get the role between this check and the delete.
+    await tx.$queryRaw`SELECT 1 FROM "Role" WHERE "id" = ${id} AND "eventId" = ${event.id} FOR UPDATE`;
+    const role = await tx.role.findFirst({ where: { id, eventId: event.id }, include: { _count: countHolders } });
+    if (!role) return { error: "This role no longer exists." };
+    const error = whyNotDelete(me, { ...role, holders: role._count.memberships });
+    if (error) return { error };
+
+    // What is left belongs to people who left. They get a new role if they are invited back.
+    await tx.membershipRole.deleteMany({ where: { roleId: id, eventId: event.id } });
+    await tx.role.delete({ where: { id, eventId: event.id } });
+  });
+  if (refused) return refused;
+
+  revalidatePath(`/e/${slug}/roles`);
+  redirect(`/e/${slug}/roles`);
+}
 
 /** Lets everyone who has the role do one more thing, or returns why not. */
 export async function addRolePermission(slug: string, roleId: string, permission: string): Promise<Refused> {
