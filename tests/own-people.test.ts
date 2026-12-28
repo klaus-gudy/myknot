@@ -4,11 +4,11 @@ import { createContributor, deleteContributor, updateContributor } from "@/app/a
 import { recordPayment, voidPayment } from "@/app/actions/payments";
 import { pageOfContributors } from "@/lib/contributors";
 import { getDashboardFigures } from "@/lib/dashboard";
-import { requireContributorView } from "@/lib/event-context";
+import { requirePeopleView } from "@/lib/event-context";
 import { getContributorWithPayments } from "@/lib/payments";
 import type { Permission } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
-import { addMember, createEvent, joinAs, signInAs } from "./helpers";
+import { EVERYONES, SEES_EVERYONES, addMember, createEvent, joinAs, signInAs } from "./helpers";
 
 type User = { id: string };
 
@@ -49,7 +49,7 @@ beforeEach(async () => void (world = await sideBySide()));
 /** What the contributors page shows this user for a search. */
 async function listFor(user: User, search = "") {
   await signInAs(user);
-  const { event, scope } = await requireContributorView(world.event.slug);
+  const { event, scope } = await requirePeopleView(world.event.slug, "contributors");
   const { contributors, total, matches } = await pageOfContributors(event.id, scope, { search, page: 1, pageSize: 10 });
   return { names: contributors.map((c) => c.name).sort(), total, matches };
 }
@@ -57,13 +57,13 @@ async function listFor(user: User, search = "") {
 /** What a contributor's own page shows this user. */
 async function openAs(user: User, contributorId: string) {
   await signInAs(user);
-  const { event, scope } = await requireContributorView(world.event.slug);
+  const { event, scope } = await requirePeopleView(world.event.slug, "contributors");
   return getContributorWithPayments(event.id, scope, contributorId);
 }
 
 async function dashboardFor(user: User) {
   await signInAs(user);
-  const { event, me } = await requireContributorView(world.event.slug);
+  const { event, me } = await requirePeopleView(world.event.slug, "contributors");
   return (await getDashboardFigures(event.id, me)).contributions;
 }
 
@@ -166,8 +166,11 @@ describe("a collector", () => {
 describe("who sees everyone", () => {
   const EVERYONE = ["Asha Juma", "Baraka Juma", "Zawadi Juma"];
 
-  test.each(["Chairperson", "Treasurer"])("a %s does, and adds people of their own", async (roleName) => {
+  test.each(["Chairperson", "Treasurer"])("a %s doesn't until it is given to them", async (roleName) => {
     const user = await addMember(world.event, roleName);
+    expect((await listFor(user)).names).toEqual([]);
+    expect(await dashboardFor(user)).toMatchObject({ onlyOwn: true, count: 0, totalPledged: 0 });
+    await giveExtra(user, ...EVERYONES);
     expect((await listFor(user)).names).toEqual(EVERYONE);
     expect(await dashboardFor(user)).toMatchObject({ onlyOwn: false, count: 3, totalPledged: 210_000 });
     await add({ phone: "0712 000 009" });
@@ -175,21 +178,21 @@ describe("who sees everyone", () => {
   });
 
   test("a collector allowed to see everyone still changes only their own", async () => {
-    await giveExtra(world.neema, "see_all_contributions");
+    await giveExtra(world.neema, ...SEES_EVERYONES);
     expect((await listFor(world.neema)).names).toEqual(EVERYONE);
     expect(await edit(world.baraka.id, {})).toMatchObject({ status: "error" });
     expect(await edit(world.asha.id, {})).toEqual({ status: "saved" });
   });
 
-  test("someone who only sees cannot add, and someone who handles money without collecting adds unassigned", async () => {
+  test("someone who only sees cannot add, and whoever adds someone is their collector", async () => {
     const member = await addMember(world.event, "Member");
-    await giveExtra(member, "see_all_contributions");
+    await giveExtra(member, ...SEES_EVERYONES);
     await signInAs(member);
     await expect(add({})).rejects.toThrow("Not allowed");
 
-    await giveExtra(member, "handle_contribution");
+    await giveExtra(member, "add_contributors", "edit_all_contributors");
     expect(await add({})).toEqual({ status: "saved" });
-    expect(await prisma.contributor.findFirst({ where: { name: "New Person" } })).toMatchObject({ collectorId: null });
+    expect(await prisma.contributor.findFirst({ where: { name: "New Person" } })).toMatchObject({ collectorId: member.id });
     // Editing someone else's person doesn't take them over.
     await edit(world.baraka.id, { phone: "0712000002" });
     expect(await stored(world.baraka.id)).toMatchObject({ name: "Changed", collectorId: world.juma.id });
@@ -198,10 +201,10 @@ describe("who sees everyone", () => {
   test("collecting can be given to one person without changing their role", async () => {
     const secretary = await addMember(world.event, "Secretary");
     await signInAs(secretary);
-    await expect(requireContributorView(world.event.slug)).rejects.toMatchObject({
+    await expect(requirePeopleView(world.event.slug, "contributors")).rejects.toMatchObject({
       digest: "NEXT_HTTP_ERROR_FALLBACK;404",
     });
-    await giveExtra(secretary, "collect_contributions");
+    await giveExtra(secretary, "see_own_contributors");
     expect(await listFor(secretary)).toEqual({ names: [], total: 0, matches: 0 });
   });
 });
@@ -210,7 +213,7 @@ test("a collector in one event sees nothing through another", async () => {
   const other = await createEvent("Other");
   await joinAs(other.event, world.neema, "Committee");
   await signInAs(world.neema);
-  const { event, scope } = await requireContributorView(other.event.slug);
+  const { event, scope } = await requirePeopleView(other.event.slug, "contributors");
   expect(await pageOfContributors(event.id, scope, { search: "", page: 1, pageSize: 10 })).toMatchObject({ total: 0 });
   expect(await getContributorWithPayments(event.id, scope, world.asha.id)).toBeNull();
 });
