@@ -18,7 +18,12 @@ const amountFormat = new Intl.NumberFormat("en");
 
 /** 50000 → "TZS 50,000" */
 export function formatAmount(amount: number): string {
-  return `TZS ${amountFormat.format(amount)}`;
+  return `TZS ${formatPlainAmount(amount)}`;
+}
+
+/** 50000 → "50,000", for where the currency is already shown nearby. */
+export function formatPlainAmount(amount: number): string {
+  return amountFormat.format(amount);
 }
 
 export const AMOUNT_ERROR = `Enter a whole amount like 50,000, up to ${formatAmount(MAX_AMOUNT)}.`;
