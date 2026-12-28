@@ -2,7 +2,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { CONTRIBUTIONS_LIFE, contributionsTag } from "@/lib/contribution-cache";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { contributorsIn, type ContributorScope } from "@/lib/contributor-access";
-import { contributorMatching } from "@/lib/contributors";
+import { contributorMatching, nameMatching } from "@/lib/contributors";
 import type { ListParams } from "@/lib/list-params";
 import { compareNames, sortRows, type ListSort } from "@/lib/list-sort";
 import { memberName } from "@/lib/collectors";
@@ -33,16 +33,22 @@ async function sortedPaymentIds(where: Prisma.PaymentWhereInput, { by, descendin
 
 /**
  * One page of the event's payments from contributors in scope, latest first or
- * in the order asked for, or only those one member recorded, each with the person and their pledge now. Voided payments are
- * included, marked by `voidedAt`. `matches` counts those found by the search and
- * `total` all in scope. A page past the end becomes the last one. Get the scope
- * from `visibleContributors`: whoever sees a contributor sees their payments.
+ * in the order asked for, or only those one member recorded, each with the
+ * person and their pledge now. Voided payments are included, marked by
+ * `voidedAt`. `matches` counts those found by the search and `total` all in
+ * scope. A page past the end becomes the last one. Get the scope from
+ * `visiblePayments`. With `namesOnly`, for those who may not see these people as
+ * contributors, nothing tells their phone or pledge: not the search or the order either.
  */
 export async function pageOfPayments(
   eventId: string,
   scope: ContributorScope,
   { search, page, pageSize }: ListParams,
-  { sort = null, recordedById }: { sort?: PaymentSort | null; recordedById?: string } = {},
+  {
+    sort: asked = null,
+    recordedById,
+    namesOnly = false,
+  }: { sort?: PaymentSort | null; recordedById?: string; namesOnly?: boolean } = {},
 ) {
   "use cache";
   cacheTag(contributionsTag(eventId));
@@ -52,7 +58,8 @@ export async function pageOfPayments(
     contributor: contributorsIn(eventId, scope),
     ...(recordedById && { recordedById }),
   };
-  const found = search ? { contributor: contributorMatching(search) } : {};
+  const sort = namesOnly && asked?.by === "pledged" ? null : asked;
+  const found = search ? { contributor: (namesOnly ? nameMatching : contributorMatching)(search) } : {};
   const where = { AND: [inScope, found] };
   const [total, matches] = await Promise.all([
     prisma.payment.count({ where: inScope }),
@@ -79,6 +86,7 @@ export async function pageOfPayments(
           name: true,
           phone: true,
           pledgeAmount: true,
+          collectorId: true,
         },
       },
     },
@@ -86,10 +94,20 @@ export async function pageOfPayments(
     ...(!ids && { skip, take: pageSize }),
   });
   if (ids) payments.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
-  return { payments, total, matches, page: shown, pageCount };
+  return {
+    payments: payments.map(({ contributor: { phone, pledgeAmount, ...person }, completesPledge, ...p }) => ({
+      ...p,
+      completesPledge: completesPledge && !namesOnly,
+      contributor: { ...person, phone: namesOnly ? null : phone, pledgeAmount: namesOnly ? null : pledgeAmount },
+    })),
+    total,
+    matches,
+    page: shown,
+    pageCount,
+  };
 }
 
-/** Who recorded the payments of contributors in scope, by name. Get the scope from `visibleContributors`. */
+/** Who recorded the payments of contributors in scope, by name. Get the scope from `visiblePayments`. */
 export async function listRecorders(eventId: string, scope: ContributorScope) {
   "use cache";
   cacheTag(contributionsTag(eventId));
