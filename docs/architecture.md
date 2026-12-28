@@ -47,7 +47,7 @@ Enforced so far: `invite_members`, `manage_member_roles`, `view_roles`, `manage_
 - **Pledge links (`/p/<code>`) are the only place someone without an account can write event data.** `submitPledge` takes the event from the link and adds a contributor for the link's member, or changes the pledge of the one with that phone. Its answer is always the same, so it can't tell who is contributing. Every pledge sent is kept as a `PledgeRequest`, shown on the person's page.
 - Lists are imported by `app/actions/contributor-import.ts`. The preview and the import both read the text again on the server, so a changed preview has no effect. The rules for a person typed in the form or imported are in `lib/contributor-input.ts`.
 - Link codes are stored readable, unlike invite tokens, because they open only an empty form. The limit per hour is in `lib/pledges.ts`.
-- The tabs of the contributors page are in `lib/contributor-views.ts`, and only exist for members who see everyone. A collector's address settings for them are ignored.
+- Whose people the contributors page shows is a filter kept in the address (`lib/contributor-views.ts`), only for members who see everyone. For a collector it is ignored.
 - Amounts are whole Tanzanian shillings. `lib/money.ts` reads and shows them.
 - Dashboard figures come from `lib/dashboard.ts`, which covers only the people the member may see.
 
@@ -55,6 +55,7 @@ Enforced so far: `invite_members`, `manage_member_roles`, `view_roles`, `manage_
 
 - A `Payment` belongs to one contributor. It is never edited or deleted. `voidPayment` marks a wrong one once, with who and why, and that is final.
 - Paid amounts and balances are calculated in `lib/payments.ts`, never stored. Voided payments are left out.
+- `Payment.completesPledge` marks the payment with which a pledge was fully paid. **Every change to a payment or a pledge must call `markCompletingPayments` (`lib/pledge-completion.ts`) in the same transaction**, after `lockContributor` if it changes a payment.
 - Event totals come from `listContributors` in `lib/contributors.ts` and show only on the dashboard. "Outstanding" adds up what each person owes, so one person's extra never hides another's debt.
 - The Payments page takes its list from `pageOfPayments` in `lib/payment-list.ts`, limited to contributors in the same scope as the contributors page. Each row has the person and their pledge now.
 - `RecordPaymentSteps` in `components/payments/` is the one form for recording, used on three screens. Without a person it starts with `PersonPicker`, whose search (`searchPayers`) is only for those who may record.
@@ -64,7 +65,7 @@ Enforced so far: `invite_members`, `manage_member_roles`, `view_roles`, `manage_
 
 ## Interface
 
-- Long lists are searched and paged by the database. `lib/list-params.ts` reads the search, page and page size from the address; `ListSearch` and `ListFooter` in `components/` are the controls. `pageOfContributors` is the example to copy. When contributors are sorted (`lib/contributor-sort.ts`), everyone found is read and sorted in the app, because a balance is not stored.
+- Long lists are searched and paged by the database. `lib/list-params.ts` reads the search, page and page size from the address; `ListSearch` and `ListFooter` in `components/` are the controls. `pageOfContributors` is the example to copy. The order is read by `lib/list-sort.ts` and changed with `SortHeading`; `ListFilter` narrows a list. When contributors or payments are sorted, everything found is read and sorted in the app, because a balance is not stored and names must sort the same way in both.
 - Event pages live in `app/e/[slug]/` and share a layout with the sidebar. Navigation items are in `components/event/nav.ts`.
 - `cacheComponents` is on, so request-time data is read inside a `Suspense` boundary. For the pages of an event that is in the layout, in `PageArea`, so a page itself needs none. It does export `instant = false`.
 - **Links between pages of one event use `EventLink`** (`components/event/page-area.tsx`), not `Link`. The current page stays until the next is ready, and an outline shows only after 200 ms. A `Suspense` outline would hold every page back 300 ms, because React keeps one on screen that long.
