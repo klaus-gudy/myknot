@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react"
 import { Ban, MoreHorizontal } from "lucide-react"
 import { voidPayment, type VoidFormState } from "@/app/actions/payments"
+import { tellMoved } from "@/components/moved-messages"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -89,7 +90,10 @@ function VoidForm({
 }) {
   const [state, action, pending] = useActionState<VoidFormState, FormData>(async (previous, formData) => {
     const next = await save(previous, formData)
-    if (next?.status === "saved") onSaved()
+    if (next?.status === "saved") {
+      tellMoved(payment.from, next.movedTo)
+      onSaved()
+    }
     return next
   }, undefined)
   const failed = state?.status === "error" ? state : undefined
