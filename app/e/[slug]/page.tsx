@@ -5,7 +5,7 @@ import { EventLink } from "@/components/event/page-area";
 import { PageHeading } from "@/components/event/page-heading";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { editableContributors } from "@/lib/contributor-access";
+import { visiblePayments } from "@/lib/contributor-access";
 import { getDashboardFigures } from "@/lib/dashboard";
 import { getEventContext } from "@/lib/event-context";
 import { formatPlainAmount } from "@/lib/money";
@@ -28,7 +28,7 @@ export default async function DashboardPage({ params }: PageProps<"/e/[slug]">) 
   const steps: { label: string; done: boolean; href?: string }[] = [
     { label: "Create your event", done: true },
   ];
-  if (can(me, "invite_members")) {
+  if (can(me, "invite_members") && memberCount !== null) {
     steps.push({ label: "Invite your committee", done: memberCount > 1, href: `/e/${event.slug}/committee` });
   }
   if (contributions) {
@@ -36,7 +36,7 @@ export default async function DashboardPage({ params }: PageProps<"/e/[slug]">) 
       label: "Add contributors",
       done: contributions.count + contributions.leads > 0,
       // Members who can only view get the step as progress, not as something to do.
-      href: editableContributors(me) ? `/e/${event.slug}/leads` : undefined,
+      href: can(me, "add_leads") ? `/e/${event.slug}/leads` : undefined,
     });
   }
 
@@ -52,13 +52,15 @@ export default async function DashboardPage({ params }: PageProps<"/e/[slug]">) 
         }
       />
 
-      <div className={roleCount === null ? "grid gap-4" : "grid grid-cols-2 gap-4"}>
-        <Card>
-          <CardHeader>
-            <CardDescription>Committee members</CardDescription>
-            <CardTitle className="text-3xl tabular-nums">{memberCount}</CardTitle>
-          </CardHeader>
-        </Card>
+      <div className={roleCount === null || memberCount === null ? "grid gap-4 empty:hidden" : "grid grid-cols-2 gap-4"}>
+        {memberCount !== null && (
+          <Card>
+            <CardHeader>
+              <CardDescription>Committee members</CardDescription>
+              <CardTitle className="text-3xl tabular-nums">{memberCount}</CardTitle>
+            </CardHeader>
+          </Card>
+        )}
         {roleCount !== null && (
           <Card>
             <CardHeader>
@@ -69,11 +71,16 @@ export default async function DashboardPage({ params }: PageProps<"/e/[slug]">) 
         )}
       </div>
 
-      {contributions && <MoneyFigures figures={contributions} paymentsHref={`/e/${event.slug}/payments`} />}
+      {contributions && (
+        <MoneyFigures
+          figures={contributions}
+          paymentsHref={visiblePayments(me) ? `/e/${event.slug}/payments` : undefined}
+        />
+      )}
 
       {contributions?.byMember && (
         <CollectionsByMember
-          path={`/e/${event.slug}/contributors`}
+          path={can(me, "see_all_contributors") ? `/e/${event.slug}/contributors` : undefined}
           rows={contributions.byMember}
           totals={{
             people: contributions.count,
@@ -121,7 +128,7 @@ export default async function DashboardPage({ params }: PageProps<"/e/[slug]">) 
 }
 
 /** The event's money in four cards. The first names the currency for all of them. */
-function MoneyFigures({ figures, paymentsHref }: { figures: Contributions; paymentsHref: string }) {
+function MoneyFigures({ figures, paymentsHref }: { figures: Contributions; paymentsHref?: string }) {
   const { onlyOwn, totalPledged, totalReceived, totalOwed, receivedThisWeek, pledgedBy, owedBy } = figures;
   const share = shareReceived(totalPledged, totalOwed);
   const collectedNote = [
@@ -143,7 +150,7 @@ function MoneyFigures({ figures, paymentsHref }: { figures: Contributions; payme
         value={formatPlainAmount(totalReceived)}
         note={collectedNote.join(" · ") || undefined}
         tone="good"
-        link={{ href: paymentsHref, label: "See the payments" }}
+        link={paymentsHref ? { href: paymentsHref, label: "See the payments" } : undefined}
       />
       <Figure
         label={onlyOwn ? "Outstanding from your people" : "Outstanding"}
