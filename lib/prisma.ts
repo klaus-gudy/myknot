@@ -8,6 +8,9 @@ function createPrismaClient() {
   return new PrismaClient({ adapter });
 }
 
-export const prisma = globalForPrisma.prisma ?? createPrismaClient();
+// In development the client is kept while files reload. After `prisma generate`
+// the class is a new one, and a client of the old one doesn't know new tables.
+const kept = globalForPrisma.prisma;
+export const prisma = kept instanceof PrismaClient ? kept : createPrismaClient();
 
 if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
