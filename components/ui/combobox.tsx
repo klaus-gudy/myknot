@@ -9,6 +9,8 @@ import { cn } from "cn"
 const Combobox = ComboboxPrimitive.Root
 const ComboboxTrigger = ComboboxPrimitive.Trigger
 const ComboboxItemIndicator = ComboboxPrimitive.ItemIndicator
+const ComboboxGroup = ComboboxPrimitive.Group
+const ComboboxCollection = ComboboxPrimitive.Collection
 
 function ComboboxContent({ className, children, ...props }: ComboboxPrimitive.Popup.Props) {
   return (
@@ -62,6 +64,16 @@ function ComboboxList({ className, ...props }: ComboboxPrimitive.List.Props) {
   )
 }
 
+function ComboboxGroupLabel({ className, ...props }: ComboboxPrimitive.GroupLabel.Props) {
+  return (
+    <ComboboxPrimitive.GroupLabel
+      data-slot="combobox-group-label"
+      className={cn("px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground", className)}
+      {...props}
+    />
+  )
+}
+
 function ComboboxItem({ className, ...props }: ComboboxPrimitive.Item.Props) {
   return (
     <ComboboxPrimitive.Item
@@ -75,4 +87,16 @@ function ComboboxItem({ className, ...props }: ComboboxPrimitive.Item.Props) {
   )
 }
 
-export { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxItemIndicator, ComboboxList, ComboboxTrigger }
+export {
+  Combobox,
+  ComboboxCollection,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxGroup,
+  ComboboxGroupLabel,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxItemIndicator,
+  ComboboxList,
+  ComboboxTrigger,
+}
