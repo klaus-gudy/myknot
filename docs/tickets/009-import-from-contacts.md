@@ -1,6 +1,6 @@
 # 009: Choose contributors from the phone's contacts
 
-- **Status:** approved (2026-12-28)
+- **Status:** in progress (approved 2026-12-28)
 - **Phase:** 4f
 - **Created:** 2026-12-28
 
@@ -67,14 +67,14 @@ Assumed, not confirmed:
 ## Acceptance checks
 
 - [ ] On an Android phone with Chrome, choosing three contacts shows them in the preview, and "Add" adds them as the member's own people
-- [ ] Someone whose number is already in the event is skipped and unchanged, however the number is written in the contact
-- [ ] Closing the picker, or closing the preview, saves nothing
-- [ ] Only names and numbers are asked for and sent
-- [ ] A name with a comma, tab, quote or line break stays one person
-- [ ] A contact with several numbers uses the first valid one
-- [ ] Without the picker, "Choose from contacts" is not in the menu and importing a list still works
+- [x] Someone whose number is already in the event is skipped and unchanged, however the number is written in the contact
+- [x] Closing the picker, or closing the preview, saves nothing
+- [x] Only names and numbers are asked for and sent
+- [x] A name with a comma, tab, quote or line break stays one person
+- [x] A contact with several numbers uses the first valid one
+- [x] Without the picker, "Choose from contacts" is not in the menu and importing a list still works
 - [ ] A contacts file exported from an iPhone shows its people in the preview
-- [ ] A Secretary or Member cannot import contacts, also not by calling the action directly
+- [x] A Secretary or Member cannot import contacts, also not by calling the action directly
 
 ## Slices
 
@@ -85,7 +85,7 @@ Each slice can be used or tested on its own.
 - **Result:** people are picked from the phone's contacts and added after the preview.
 - **Touches:** the "Add" menu, `import-steps.tsx`, a small new file in `lib/` that turns contacts into a list, tests.
 - **Checks:** all but the contacts file.
-- **Status:** planned
+- **Status:** in progress
 
 ### Slice 2: A contacts file, for iPhone
 
@@ -96,4 +96,6 @@ Each slice can be used or tested on its own.
 
 ## Build notes
 
-Filled in while building: surprises, and changes from the plan.
+- 2026-12-28, slice 1: built and tested, but **not yet tried on a real Android phone**; there was none to use. In the browser a stand-in took the place of the phone's picker. The slice is done when the first check passes on a phone.
+- All numbers of a contact travel in one cell, split by "|", and the server takes the first valid one. The rules for phone numbers stay on the server, so the browser doesn't download them. A pasted list with "|" between numbers now works the same way.
+- To try it: connect the phone by cable with USB debugging on, open `chrome://inspect` in Chrome on the Mac, forward port 4100 to `localhost:4100`, and open `http://localhost:4100` on the phone.
