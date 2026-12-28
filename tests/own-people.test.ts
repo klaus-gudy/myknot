@@ -6,7 +6,7 @@ import { pageOfContributors } from "@/lib/contributors";
 import { getDashboardFigures } from "@/lib/dashboard";
 import { requireContributorView } from "@/lib/event-context";
 import { getContributorWithPayments } from "@/lib/payments";
-import { DEFAULT_ROLES, type Permission } from "@/lib/permissions";
+import type { Permission } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { addMember, createEvent, joinAs, signInAs } from "./helpers";
 
@@ -171,7 +171,7 @@ describe("who sees everyone", () => {
   });
 
   test("a collector allowed to see everyone still changes only their own", async () => {
-    await giveExtra(world.neema, "contributions.view");
+    await giveExtra(world.neema, "see_all_contributions");
     expect((await listFor(world.neema)).names).toEqual(EVERYONE);
     expect(await edit(world.baraka.id, {})).toMatchObject({ status: "error" });
     expect(await edit(world.asha.id, {})).toEqual({ status: "saved" });
@@ -179,11 +179,11 @@ describe("who sees everyone", () => {
 
   test("someone who only sees cannot add, and someone who handles money without collecting adds unassigned", async () => {
     const member = await addMember(world.event, "Member");
-    await giveExtra(member, "contributions.view");
+    await giveExtra(member, "see_all_contributions");
     await signInAs(member);
     await expect(add({})).rejects.toThrow("Not allowed");
 
-    await giveExtra(member, "contributions.record");
+    await giveExtra(member, "handle_contribution");
     expect(await add({})).toEqual({ status: "saved" });
     expect(await prisma.contributor.findFirst({ where: { name: "New Person" } })).toMatchObject({ collectorId: null });
     // Editing someone else's person doesn't take them over.
@@ -197,7 +197,7 @@ describe("who sees everyone", () => {
     await expect(requireContributorView(world.event.slug)).rejects.toMatchObject({
       digest: "NEXT_HTTP_ERROR_FALLBACK;404",
     });
-    await giveExtra(secretary, "contributions.collect");
+    await giveExtra(secretary, "collect_contributions");
     expect(await listFor(secretary)).toEqual({ names: [], total: 0, matches: 0 });
   });
 });
@@ -212,8 +212,11 @@ test("a collector in one event sees nothing through another", async () => {
 });
 
 test("the migration updates untouched default roles, and leaves changed ones alone", async () => {
+  // It ran before permissions became tags, so it knows them by their old names.
+  const contributions = ["contributions.view", "contributions.record", "budget.manage"];
+  const chair = ["event.view", "event.settings", "members.invite", "members.manage", "roles.manage", "tasks.manage"];
   const OLD: Record<string, string[]> = {
-    Chairperson: DEFAULT_ROLES[0].permissions.filter((p) => p !== "contributions.collect" && p !== "roles.view"),
+    Chairperson: [...chair, ...contributions],
     // Saved in another order, but still the old default.
     Treasurer: ["budget.manage", "contributions.record", "event.view", "contributions.view"],
     Committee: ["event.view", "tasks.manage", "contributions.view"],
@@ -236,9 +239,10 @@ test("the migration updates untouched default roles, and leaves changed ones alo
   expect(updates).toHaveLength(3);
   for (const statement of updates) await prisma.$executeRawUnsafe(statement);
 
-  // "roles.view" came with a later migration.
-  expect(await rolesOf(world.event.id)).toEqual(
-    Object.fromEntries(DEFAULT_ROLES.map((r) => [r.name, r.permissions.filter((p) => p !== "roles.view")])),
-  );
+  expect(await rolesOf(world.event.id)).toMatchObject({
+    Chairperson: [...chair, "contributions.collect", ...contributions],
+    Treasurer: ["event.view", "contributions.collect", ...contributions],
+    Committee: ["event.view", "tasks.manage", "contributions.collect"],
+  });
   expect(await rolesOf(changed.id)).toEqual(before);
 });
