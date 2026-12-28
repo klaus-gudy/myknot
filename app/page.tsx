@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { getSession } from "@/lib/auth/session";
-import { prisma } from "@/lib/prisma";
+import { findEventToOpen } from "@/lib/events";
 
 export default function Home() {
   return (
@@ -19,7 +19,7 @@ export default function Home() {
   );
 }
 
-// Signed-in users go straight to their active event, or to onboarding if they
+// Signed-in users go straight to an event of theirs, or to onboarding if they
 // have none yet. Everyone else sees the sign-up and log-in links.
 async function SignedInRedirect() {
   const session = await getSession();
@@ -39,15 +39,6 @@ async function SignedInRedirect() {
     );
   }
 
-  const membership = await prisma.membership.findFirst({
-    where: {
-      userId: session.userId,
-      status: "ACTIVE",
-      ...(session.activeEventId ? { eventId: session.activeEventId } : {}),
-    },
-    orderBy: { joinedAt: "desc" },
-    select: { event: { select: { slug: true } } },
-  });
-
-  redirect(membership ? `/e/${membership.event.slug}` : "/onboarding");
+  const event = await findEventToOpen(session.userId, session.activeEventId);
+  redirect(event ? `/e/${event.slug}` : "/onboarding");
 }
