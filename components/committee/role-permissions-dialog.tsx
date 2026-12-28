@@ -24,8 +24,8 @@ type Props = {
   current: string[]
   /** What the person using the dialog may do, and so may change. */
   mine: string[]
-  /** They must not lock themselves out of this dialog. */
-  isOwnRole: boolean
+  /** Nothing else lets them manage permissions, so they must not lock themselves out. */
+  isOnlyWay: boolean
 }
 
 /** Changes what a role allows, for everyone who has it. */
@@ -55,7 +55,7 @@ export function RolePermissionsDialog(props: Props) {
   )
 }
 
-function RolePermissionsForm({ slug, role, current, mine, isOwnRole, onDone }: Props & { onDone: () => void }) {
+function RolePermissionsForm({ slug, role, current, mine, isOnlyWay, onDone }: Props & { onDone: () => void }) {
   const [chosen, setChosen] = useState<string[]>(() =>
     PERMISSION_CHOICES.map((choice) => choice.permission).filter((p) => current.includes(p))
   )
@@ -83,20 +83,22 @@ function RolePermissionsForm({ slug, role, current, mine, isOwnRole, onDone }: P
         <DialogTitle>Permissions of {role.name}</DialogTitle>
         <DialogDescription>{affected} To change one person, use the Members tab.</DialogDescription>
       </DialogHeader>
-      <PermissionsChecklist
-        chosen={chosen}
-        onChange={(next) => {
-          setError(undefined)
-          setChosen(next)
-        }}
-        fixed={(p) =>
-          p === "roles.manage" && isOwnRole && current.includes(p)
-            ? "This is your own role, so you would lock yourself out."
-            : undefined
-        }
-        mine={mine}
-        disabled={pending}
-      />
+      <div className="my-6">
+        <PermissionsChecklist
+          chosen={chosen}
+          onChange={(next) => {
+            setError(undefined)
+            setChosen(next)
+          }}
+          fixed={(p) =>
+            p === "roles.manage" && isOnlyWay && current.includes(p)
+              ? "Only this role lets you manage permissions, so you would lock yourself out."
+              : undefined
+          }
+          mine={mine}
+          disabled={pending}
+        />
+      </div>
       {error && <FieldError className="mb-4">{error}</FieldError>}
       <DialogFooter>
         <Button variant="outline" disabled={pending} onClick={onDone}>
