@@ -29,12 +29,13 @@ describe("dashboard figures", () => {
       roleCount: 5,
       contributions: {
         onlyOwn: false,
-        count: 3,
+        // The third person hasn't pledged, and is a lead.
+        count: 2,
+        leads: 1,
         totalPledged: 75_000,
         totalReceived: 0,
         totalOwed: 75_000,
         receivedThisWeek: 0,
-        // The third person is on the list without a pledge.
         pledgedBy: 2,
         owedBy: 2,
         byMember: expect.any(Array),
@@ -47,6 +48,7 @@ describe("dashboard figures", () => {
     expect((await figuresFor(owner, event.slug)).contributions).toEqual({
       onlyOwn: false,
       count: 0,
+      leads: 0,
       totalPledged: 0,
       totalReceived: 0,
       totalOwed: 0,
