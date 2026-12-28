@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { DEFAULT_ROLES, OWNER_ROLE_NAME, combinePermissions } from "@/lib/permissions";
+import { WITH_ROLES, memberPermissions, roleNames, rolesOf } from "@/lib/member-roles";
+import { DEFAULT_ROLES, OWNER_ROLE_NAME } from "@/lib/permissions";
 
 function slugify(name: string): string {
   const base = name
@@ -40,7 +41,7 @@ export async function createEventWithOwner(ownerId: string, name: string) {
     if (!ownerRole) throw new Error(`Default role "${OWNER_ROLE_NAME}" is missing`);
 
     await tx.membership.create({
-      data: { eventId: event.id, userId: ownerId, roleId: ownerRole.id },
+      data: { eventId: event.id, userId: ownerId, roles: { create: { roleId: ownerRole.id } } },
     });
 
     return event;
@@ -51,7 +52,7 @@ export async function createEventWithOwner(ownerId: string, name: string) {
  * Loads an event by slug together with the user's membership in it. Returns
  * null unless the user is an active member, so callers cannot read events
  * they do not belong to. `me` is what they may do: check it with `can`, never
- * the role's own permissions, which leave out permissions given to this person.
+ * one role's own list, which leaves out their other roles and their extras.
  */
 export async function getEventForMember(slug: string, userId: string) {
   const event = await prisma.event.findUnique({
@@ -59,7 +60,7 @@ export async function getEventForMember(slug: string, userId: string) {
     include: {
       memberships: {
         where: { userId, status: "ACTIVE" },
-        include: { role: true },
+        include: WITH_ROLES,
       },
     },
   });
@@ -70,8 +71,10 @@ export async function getEventForMember(slug: string, userId: string) {
   return {
     event: { id: event.id, name: event.name, slug: event.slug, ownerId: event.ownerId },
     membership,
+    /** Names, for showing. */
+    roleNames: roleNames(rolesOf(membership)),
     isOwner,
-    me: { userId, isOwner, permissions: combinePermissions(membership.role.permissions, membership.extraPermissions) },
+    me: { userId, isOwner, permissions: memberPermissions(membership) },
   };
 }
 
@@ -79,8 +82,8 @@ export async function getEventForMember(slug: string, userId: string) {
 export async function listUserEvents(userId: string) {
   const memberships = await prisma.membership.findMany({
     where: { userId, status: "ACTIVE" },
-    include: { event: { select: { id: true, name: true, slug: true } }, role: { select: { name: true } } },
+    include: { event: { select: { id: true, name: true, slug: true } }, ...WITH_ROLES },
     orderBy: { joinedAt: "desc" },
   });
-  return memberships.map((m) => ({ ...m.event, roleName: m.role.name }));
+  return memberships.map((m) => ({ ...m.event, roleNames: roleNames(rolesOf(m)) }));
 }
