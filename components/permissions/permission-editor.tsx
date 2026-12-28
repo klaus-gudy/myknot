@@ -12,11 +12,11 @@ import {
   ComboboxList,
   ComboboxTrigger,
 } from "@/components/ui/combobox"
-import { PERMISSION_CHOICES, broughtBy, searchPermission } from "@/lib/permissions"
+import { PERMISSION_CHOICES, broughtBy, searchPermission, type Permission } from "@/lib/permissions"
 
 type Choice = (typeof PERMISSION_CHOICES)[number]
 
-/** Permissions in plain words, with a search to add more and a button to remove each. */
+/** Permissions, with a search to add more and a button to remove each. */
 export function PermissionEditor({
   held,
   mine,
@@ -33,7 +33,7 @@ export function PermissionEditor({
   /** Shown when nothing is held. */
   empty: string
   /** Another reason why one can't be removed, if there is one. */
-  locked?: (permission: string) => string | undefined
+  locked?: (permission: Permission) => string | undefined
   /** What else already gives a permission, so that adding it changes nothing. */
   covered?: (permission: string) => string | undefined
   disabled?: boolean
@@ -45,9 +45,9 @@ export function PermissionEditor({
   const notMine = (permission: string) =>
     mine.includes(permission) ? undefined : "You can't change this, because you don't have it yourself."
 
-  function whyKept(permission: string) {
+  function whyKept(permission: Permission) {
     const parent = broughtBy(held, permission)
-    return covered?.(permission) ?? (parent && `Comes with "${parent}".`) ?? notMine(permission) ?? locked?.(permission)
+    return covered?.(permission) ?? (parent && `Comes with ${parent}.`) ?? notMine(permission) ?? locked?.(permission)
   }
 
   return (
@@ -61,7 +61,7 @@ export function PermissionEditor({
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label={`Remove ${choice.label}`}
+              aria-label={`Remove ${choice.permission}`}
               disabled={disabled}
               onClick={() => {
                 // This button is about to go. Without this, keyboard users would start over.
@@ -79,7 +79,7 @@ export function PermissionEditor({
           items={missing}
           value={null}
           onValueChange={(choice) => choice && onAdd(choice.permission)}
-          itemToStringLabel={(choice) => choice.label}
+          itemToStringLabel={(choice) => choice.permission}
           filter={(choice, query) => searchPermission(choice, query)}
           autoHighlight
         >
@@ -99,7 +99,7 @@ export function PermissionEditor({
                 const why = covered?.(choice.permission) ?? notMine(choice.permission)
                 return (
                   <ComboboxItem key={choice.permission} value={choice} disabled={why !== undefined}>
-                    <span className="block font-medium">{choice.label}</span>
+                    <span className="block font-medium">{choice.permission}</span>
                     <span className="block text-muted-foreground">{choice.description}</span>
                     {why && <span className="block">{why}</span>}
                   </ComboboxItem>
@@ -113,7 +113,7 @@ export function PermissionEditor({
   )
 }
 
-/** What a role or a member may do, in plain words. */
+/** What a role or a member may do, with what each permission means. */
 export function PermissionList({
   held,
   empty,
@@ -122,7 +122,7 @@ export function PermissionList({
 }: {
   held: string[]
   empty: string
-  note?: (permission: string) => string | undefined
+  note?: (permission: Permission) => string | undefined
   action?: (choice: Choice) => React.ReactNode
 }) {
   const choices = PERMISSION_CHOICES.filter((choice) => held.includes(choice.permission))
@@ -132,7 +132,7 @@ export function PermissionList({
       {choices.map((choice) => (
         <li key={choice.permission} className="flex items-start justify-between gap-3 py-3 first:pt-0">
           <div>
-            <p className="font-medium">{choice.label}</p>
+            <p className="font-medium">{choice.permission}</p>
             <p className="text-muted-foreground">{choice.description}</p>
             {note?.(choice.permission) && <p>{note(choice.permission)}</p>}
           </div>
