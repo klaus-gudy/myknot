@@ -1,6 +1,6 @@
 # 007: Roles have their own page, and a member can have several
 
-- **Status:** in progress (approved 2026-12-28)
+- **Status:** done (approved and finished 2026-12-28)
 - **Phase:** 4d
 - **Created:** 2026-12-28
 
@@ -194,3 +194,11 @@ Filled in while building: surprises, and changes from the plan.
 - "Delete" is always shown to those who may manage. If the role can't be deleted, the window says why instead of asking.
 - A suspended member still counts as having the role. Someone who left doesn't, and gets a new role if they are invited back.
 - Open invites with a deleted role give the default role. The window says how many there are before deleting.
+
+### Closing review
+
+All 15 checks were verified again on 2026-12-28, and the migration was replayed on the backup from before it: all 16 memberships keep their access. The review found and fixed:
+
+- Deleting a small role turned its open invites into the default role, even if that allows more than the person deleting may do. That is now refused.
+- Someone with two roles that let them manage permissions could remove it from both at the same moment and lock themselves out.
+- For an invite whose role was deleted, Committee could name another role than the one the invite gives.
