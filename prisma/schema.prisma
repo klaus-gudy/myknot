@@ -72,11 +72,12 @@ model Role {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  event       Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  memberships Membership[]
+  event       Event            @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  memberships MembershipRole[]
   invitations Invitation[]
 
   @@unique([eventId, name])
+  @@unique([id, eventId]) // for MembershipRole
 }
 
 enum MembershipStatus {
@@ -89,22 +90,38 @@ model Membership {
   id               String           @id @default(cuid())
   eventId          String
   userId           String
-  roleId           String
   status           MembershipStatus @default(ACTIVE)
   invitedById      String?
   joinedAt         DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
-  // Permissions given to this person on top of their role. Same keys as Role.permissions.
+  // Permissions given to this person on top of their roles. Same keys as Role.permissions.
   extraPermissions String[]         @default([])
 
-  event     Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  user      User  @relation("MembershipUser", fields: [userId], references: [id], onDelete: Cascade)
-  // A role still held by members cannot be deleted; reassign them first.
-  role      Role  @relation(fields: [roleId], references: [id], onDelete: Restrict)
-  invitedBy User? @relation("MembershipInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+  event     Event            @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user      User             @relation("MembershipUser", fields: [userId], references: [id], onDelete: Cascade)
+  invitedBy User?            @relation("MembershipInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+  // At least one, which the code checks.
+  roles     MembershipRole[]
 
   @@unique([eventId, userId])
+  @@unique([id, eventId]) // for MembershipRole
   @@index([userId])
+}
+
+// The roles a member has. Both relations include the event, so the database
+// refuses a role of another event.
+model MembershipRole {
+  membershipId String
+  roleId       String
+  eventId      String
+
+  membership Membership @relation(fields: [membershipId, eventId], references: [id, eventId], onDelete: Cascade)
+  // A role still held by members cannot be deleted. The migration has this
+  // checked at the end of a transaction, which Prisma cannot express, so that
+  // deleting a whole event still works.
+  role       Role       @relation(fields: [roleId, eventId], references: [id, eventId], onDelete: NoAction)
+
+  @@id([membershipId, roleId])
   @@index([roleId])
 }
 
