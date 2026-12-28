@@ -45,7 +45,7 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
   const editable = editableContributors(me);
   const path = `/e/${event.slug}/contributors`;
 
-  const collects = can(me, "contributions.collect");
+  const collects = can(me, "collect_contributions");
   const heading = (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <PageHeading
@@ -79,7 +79,7 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
     : path;
 
   const { search, page: asked, pageSize } = readListParams(query);
-  const canRecord = can(me, "contributions.record");
+  const canRecord = can(me, "handle_contribution");
   const [found, collectors] = await Promise.all([
     pageOfContributors(event.id, scope, { search, page: asked, pageSize }),
     canRecord ? listCollectors(event.id) : undefined,
