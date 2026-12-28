@@ -1,6 +1,6 @@
 # Roadmap
 
-**Now:** Phases 0 to 4e are done. Phase 4f, importing from contacts, is built and waits for a try on real phones ([009](tickets/009-import-from-contacts.md)). Phase 4g, a page for leads, is done ([010](tickets/010-people-not-pledged-yet.md)). Phase 4h, everyone sees only their own data, is being built ([011](tickets/011-own-data-only.md)). Next is phase 5, Budget, which starts with `/analyze-ticket`.
+**Now:** Phases 0 to 4e are done. Phase 4f, importing from contacts, is built and waits for a try on real phones ([009](tickets/009-import-from-contacts.md)). Phase 4g, a page for leads, is done ([010](tickets/010-people-not-pledged-yet.md)). Phase 4h, everyone sees only their own data, is done ([011](tickets/011-own-data-only.md)). Next is phase 5, Budget, which starts with `/analyze-ticket`.
 
 Status words: `planned`, `in progress`, `done`. A phase is done only when every line under "Done when" has been checked in the running app or by a test. The order after phase 2 is a proposal.
 
@@ -76,7 +76,7 @@ Outcome: Contributors holds only people who pledged or paid. Everyone else is a 
 
 Ticket: [010-people-not-pledged-yet](tickets/010-people-not-pledged-yet.md). Its acceptance checks are the finish line. Comes from the owner importing people who had promised nothing.
 
-## Phase 4h: Own data only (in progress)
+## Phase 4h: Own data only (done)
 
 Outcome: every role starts with its own data only, and each thing more is one small permission in its own module.
 
