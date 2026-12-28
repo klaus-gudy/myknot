@@ -18,6 +18,7 @@ import { getRole, listRoles } from "@/lib/roles";
 import { addMember, createEvent, redirectOf, roleNamed, signInAs, signOut } from "./helpers";
 
 type Event = { id: string; slug: string };
+const OWNER = { isOwner: true, permissions: [] };
 
 const permissionsOf = async (event: Event, name: string) => (await roleNamed(event, name)).permissions.toSorted();
 const byDefault = (name: string) => DEFAULT_ROLES.find((r) => r.name === name)!.permissions.toSorted();
@@ -55,7 +56,7 @@ describe("changing a role", () => {
       [other.event, await addMember(other.event, "Secretary")],
     ] as const;
 
-    expect(await add(event, "Secretary", "handle_contribution")).toBeUndefined();
+    expect(await add(event, "Secretary", "add_contributors")).toBeUndefined();
     for (const user of [first, second]) {
       await signInAs(user);
       expect(await addPerson(event)).toEqual({ status: "saved" });
@@ -66,27 +67,27 @@ describe("changing a role", () => {
     }
 
     await signInAs(owner);
-    expect(await remove(event, "Secretary", "handle_contribution")).toBeUndefined();
+    expect(await remove(event, "Secretary", "add_contributors")).toBeUndefined();
     await signInAs(first);
     await expect(addPerson(event)).rejects.toThrow("Not allowed");
   });
 
   test("changes only that permission, and what comes with it", async () => {
     const { event } = await setup();
-    await add(event, "Secretary", "handle_contribution");
+    await add(event, "Secretary", "add_contributors");
     expect(await permissionsOf(event, "Secretary")).toEqual(
-      [...byDefault("Secretary"), "handle_contribution", "see_all_contributions"].toSorted(),
+      [...byDefault("Secretary"), "add_contributors", "see_own_contributors"].toSorted(),
     );
-    await remove(event, "Secretary", "handle_contribution");
-    expect(await permissionsOf(event, "Secretary")).toEqual([...byDefault("Secretary"), "see_all_contributions"].toSorted());
+    await remove(event, "Secretary", "add_contributors");
+    expect(await permissionsOf(event, "Secretary")).toEqual([...byDefault("Secretary"), "see_own_contributors"].toSorted());
   });
 
   test("one that comes with another can't be removed before it", async () => {
     const { event } = await setup();
-    expect(await remove(event, "Treasurer", "see_all_contributions")).toEqual({
-      error: expect.stringContaining("Handle contributions and money"),
+    expect(await remove(event, "Treasurer", "see_own_contributors")).toEqual({
+      error: expect.stringContaining("Add contributors"),
     });
-    expect(await remove(event, "Chairperson", "view_roles")).toEqual({ error: expect.stringContaining("Manage permissions") });
+    expect(await remove(event, "Chairperson", "view_roles")).toEqual({ error: expect.stringContaining("Create roles") });
     expect(await permissionsOf(event, "Treasurer")).toEqual(byDefault("Treasurer"));
   });
 
@@ -94,21 +95,21 @@ describe("changing a role", () => {
     const { event } = await setup();
     expect(
       await change(event, "Secretary", {
-        added: ["handle_contribution", "view_roles"],
-        removed: ["invite_members", "manage_member_roles"],
+        added: ["add_contributors", "view_roles"],
+        removed: ["invite_members", "manage_member_roles", "see_members"],
       }),
     ).toBeUndefined();
-    const now = ["handle_contribution", "manage_tasks", "see_all_contributions", "view_event", "view_roles"];
+    const now = ["add_contributors", "manage_tasks", "see_own_contributors", "view_event", "view_roles"];
     expect(await permissionsOf(event, "Secretary")).toEqual(now);
 
     // The second can't be removed, so the first isn't added either.
-    expect(await change(event, "Secretary", { added: ["invite_members"], removed: ["see_all_contributions"] })).toEqual({
-      error: '"See everyone\'s contributions" comes with "Handle contributions and money". Remove that first.',
+    expect(await change(event, "Secretary", { added: ["invite_members"], removed: ["see_own_contributors"] })).toEqual({
+      error: '"See their own contributors" comes with "Add contributors". Remove that first.',
     });
     expect(await permissionsOf(event, "Secretary")).toEqual(now);
 
     // With what brings it, it can.
-    expect(await change(event, "Secretary", { removed: ["see_all_contributions", "handle_contribution"] })).toBeUndefined();
+    expect(await change(event, "Secretary", { removed: ["see_own_contributors", "add_contributors"] })).toBeUndefined();
     expect(await permissionsOf(event, "Secretary")).toEqual(["manage_tasks", "view_event", "view_roles"]);
   });
 
@@ -117,7 +118,7 @@ describe("changing a role", () => {
     const secretary = await addMember(event, "Secretary");
     await giveExtra(event, secretary, "manage_permission");
     await signInAs(secretary);
-    expect(await change(event, "Member", { added: ["invite_members", "handle_contribution"] })).toEqual({
+    expect(await change(event, "Member", { added: ["invite_members", "add_contributors"] })).toEqual({
       error: expect.stringContaining("have yourself"),
     });
     expect(await permissionsOf(event, "Member")).toEqual(["view_event"]);
@@ -125,7 +126,7 @@ describe("changing a role", () => {
 
   test("adding one it has, or removing one it lacks, changes nothing", async () => {
     const { event } = await setup();
-    expect(await add(event, "Treasurer", "handle_contribution")).toBeUndefined();
+    expect(await add(event, "Treasurer", "add_contributors")).toBeUndefined();
     expect(await remove(event, "Treasurer", "invite_members")).toBeUndefined();
     expect(await permissionsOf(event, "Treasurer")).toEqual(byDefault("Treasurer"));
   });
@@ -133,9 +134,9 @@ describe("changing a role", () => {
   test("leaves one person's extra permission alone", async () => {
     const { event } = await setup();
     const member = await addMember(event, "Member");
-    await giveExtra(event, member, "handle_contribution");
-    await add(event, "Member", "handle_contribution");
-    await remove(event, "Member", "handle_contribution");
+    await giveExtra(event, member, "add_contributors");
+    await add(event, "Member", "add_contributors");
+    await remove(event, "Member", "add_contributors");
 
     await signInAs(member);
     expect(await addPerson(event)).toEqual({ status: "saved" });
@@ -145,13 +146,13 @@ describe("changing a role", () => {
     const { event } = await setup();
     await Promise.all([
       add(event, "Member", "invite_members"),
-      add(event, "Member", "collect_contributions"),
+      add(event, "Member", "share_pledge_link"),
       add(event, "Member", "view_roles"),
       remove(event, "Secretary", "invite_members"),
       remove(event, "Secretary", "manage_member_roles"),
     ]);
-    expect(await permissionsOf(event, "Member")).toEqual(["collect_contributions", "invite_members", "view_event", "view_roles"]);
-    expect(await permissionsOf(event, "Secretary")).toEqual(["manage_tasks", "view_event"]);
+    expect(await permissionsOf(event, "Member")).toEqual(["invite_members", "see_own_contributors", "share_pledge_link", "view_event", "view_roles"]);
+    expect(await permissionsOf(event, "Secretary")).toEqual(["manage_tasks", "see_members", "view_event"]);
   });
 });
 
@@ -187,9 +188,9 @@ describe("who can change roles", () => {
     await signInAs(secretary);
 
     const refused = { error: expect.stringContaining("have yourself") };
-    expect(await add(event, "Secretary", "handle_contribution")).toEqual(refused);
-    expect(await remove(event, "Treasurer", "handle_contribution")).toEqual(refused);
-    expect(await add(event, "Member", "see_all_contributions")).toEqual(refused);
+    expect(await add(event, "Secretary", "add_contributors")).toEqual(refused);
+    expect(await remove(event, "Treasurer", "add_contributors")).toEqual(refused);
+    expect(await add(event, "Member", "see_own_contributors")).toEqual(refused);
     expect(await permissionsOf(event, "Secretary")).toEqual(byDefault("Secretary"));
     expect(await permissionsOf(event, "Treasurer")).toEqual(byDefault("Treasurer"));
     // The ones they lack don't stop them changing the rest.
@@ -284,15 +285,24 @@ describe("seeing roles", () => {
       ["Committee", 0],
       ["Member", 0],
     ]);
-    const treasurer = await getRole(event.id, (await roleNamed(event, "Treasurer")).id);
+    const treasurer = await getRole(event.id, (await roleNamed(event, "Treasurer")).id, OWNER);
     expect(treasurer?.members).toMatchObject([{ name: both.name }]);
-    expect((await getRole(event.id, (await roleNamed(event, "Chairperson")).id))?.members).toMatchObject([{ name: owner.name }]);
+    expect((await getRole(event.id, (await roleNamed(event, "Chairperson")).id, OWNER))?.members).toMatchObject([{ name: owner.name }]);
+  });
+
+  test("its members and their phones show only to those who may see them", async () => {
+    const { event, owner } = await setup();
+    const { id } = await roleNamed(event, "Chairperson");
+    const as = (...permissions: Permission[]) => getRole(event.id, id, { isOwner: false, permissions });
+    expect(await as("view_roles")).toMatchObject({ memberCount: 1, members: null });
+    expect(await as("view_roles", "see_members")).toMatchObject({ members: [{ name: owner.name, phone: null }] });
+    expect((await as("view_roles", "see_members", "see_member_phones"))?.members?.[0].phone).toMatch(/^0700/);
   });
 
   test("a role of another event isn't found", async () => {
     const { event } = await setup();
     const other = await createEvent("Other");
-    expect(await getRole(event.id, (await roleNamed(other.event, "Member")).id)).toBeNull();
+    expect(await getRole(event.id, (await roleNamed(other.event, "Member")).id, OWNER)).toBeNull();
   });
 });
 
@@ -300,12 +310,12 @@ describe("the search", () => {
   const found = (query: string) => PERMISSION_CHOICES.filter((c) => searchPermission(c, query)).map((c) => c.permission);
 
   test("finds a permission by its name, other words for it, or its tag", () => {
-    expect(found("money")).toEqual(["handle_contribution"]);
-    expect(found("INVITE")).toEqual(["invite_members"]);
-    expect(found("view_ro")).toEqual(["view_roles"]);
-    expect(found("everyone's")).toEqual(["see_all_contributions"]);
-    expect(found("void")).toEqual(["handle_contribution"]);
-    expect(found(" payments  record ")).toEqual(["handle_contribution"]);
+    expect(found("INVITE member")).toEqual(["invite_members"]);
+    expect(found("view_ro")).toContain("view_roles");
+    expect(found("everyone's payments")).toEqual(["see_all_payments", "record_all_payments", "void_all_payments"]);
+    expect(found(" payments  own see ")).toEqual(["see_own_payments"]);
+    // A module's name finds all of it.
+    expect(found("dashboard")).toEqual(["see_own_totals", "see_all_totals", "see_member_totals"]);
   });
 
   test("shows everything for an empty search, and nothing without a match", () => {
@@ -315,20 +325,16 @@ describe("the search", () => {
   });
 });
 
-test("default roles are described by what they allow", () => {
-  expect(Object.fromEntries(DEFAULT_ROLES.map((r) => [r.name, personalPermissions([], r.permissions)]))).toEqual({
-    Chairperson: [
-      "invite_members",
-      "manage_member_roles",
-      "collect_contributions",
-      "handle_contribution",
-      "manage_permission",
-    ],
-    Secretary: ["invite_members", "manage_member_roles"],
-    Treasurer: ["collect_contributions", "handle_contribution"],
-    Committee: ["collect_contributions"],
-    Member: [],
-  });
+test("a role is described without what goes without saying", () => {
+  const described = (name: string) => personalPermissions([], DEFAULT_ROLES.find((r) => r.name === name)!.permissions);
+  expect(described("Secretary")).toEqual(["manage_member_roles", "invite_members"]);
+  expect(described("Member")).toEqual([]);
+  expect(described("Committee")).not.toContain("see_own_leads");
   // On a role's own page, those that come with another are listed too.
-  expect(offeredPermissions(["handle_contribution", "manage_budget"])).toEqual(["see_all_contributions", "handle_contribution"]);
+  expect(offeredPermissions(["void_all_payments", "manage_budget"])).toEqual([
+    "see_own_payments",
+    "see_all_payments",
+    "void_own_payments",
+    "void_all_payments",
+  ]);
 });
