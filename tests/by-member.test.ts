@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { moveContributor } from "@/app/actions/contributors";
 import { contributionsByMember, findCollector, listCollectors } from "@/lib/collectors";
-import { contributorTabs, contributorViewHref, readContributorView } from "@/lib/contributor-views";
+import { contributorsHref, readCollector } from "@/lib/contributor-views";
 import { pageOfContributors } from "@/lib/contributors";
 import { getDashboardFigures } from "@/lib/dashboard";
 import { getEventContext, requireContributorView } from "@/lib/event-context";
@@ -208,27 +208,21 @@ test("only those who may collect are offered, including through an extra permiss
   expect(await names()).toContain("Member");
 });
 
-describe("the tabs", () => {
-  const collects = { isOwner: false, permissions: ["collect_contributions", "see_all_contributions"] as Permission[] };
-  const onlySees = { isOwner: false, permissions: ["see_all_contributions"] as Permission[] };
-
-  test("open on your own people if you collect, otherwise on everyone", () => {
-    expect(contributorTabs("/c", collects).map((t) => t.title)).toEqual(["My people", "Everyone"]);
-    expect(contributorTabs("/c", onlySees).map((t) => t.title)).toEqual(["Everyone"]);
-    // "members" was a tab once, so someone may still have its address.
-    for (const view of [undefined, "other", "members", ["mine", "everyone"]]) {
-      expect(readContributorView({ view }, collects)).toEqual({ tab: "mine" });
-      expect(readContributorView({ view }, onlySees)).toEqual({ tab: "everyone" });
+describe("whose people, in the address", () => {
+  test("is everyone unless one member is named", () => {
+    expect(contributorsHref("/c")).toBe("/c");
+    // "view" named a tab once, so someone may still have its address.
+    for (const params of [{}, { view: "mine" }, { member: "" }, { member: ["a", "b"] }]) {
+      expect(readCollector(params)).toBeUndefined();
     }
-    expect(readContributorView({ view: "mine" }, onlySees)).toEqual({ tab: "everyone" });
   });
 
-  test("stay chosen while searching and changing page", () => {
-    const path = contributorViewHref("/c", { tab: "everyone", member: "none" });
+  test("stays chosen while searching and changing page", () => {
+    const path = contributorsHref("/c", "none");
     const url = new URL(listHref(path, { search: "asha", page: 2, pageSize: 20 }), "http://localhost");
     const params = Object.fromEntries(url.searchParams);
     expect(url.pathname).toBe("/c");
-    expect(readContributorView(params, collects)).toEqual({ tab: "everyone", member: "none" });
+    expect(readCollector(params)).toBe("none");
     expect(readListParams(params)).toEqual({ search: "asha", page: 2, pageSize: 20 });
   });
 });
