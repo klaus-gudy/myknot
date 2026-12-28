@@ -1,7 +1,7 @@
 "use server";
 
-import { contributionsChanged, requireContributorEditor } from "@/lib/action-context";
-import { collectorOfNew, visibleContributors } from "@/lib/contributor-access";
+import { contributionsChanged, requirePermission } from "@/lib/action-context";
+import { editablePeople, visiblePeople } from "@/lib/contributor-access";
 import { planImport, readImport, type PlannedRow } from "@/lib/contributor-import";
 import { markCompletingPayments } from "@/lib/pledge-completion";
 import { prisma } from "@/lib/prisma";
@@ -11,10 +11,9 @@ export type ImportResult = { added: number; filled: number; left: number } | { e
 
 /** What the browser sent, read again on the server each time: a preview it sends back can't be trusted. */
 async function readList(slug: string, text: unknown) {
-  const access = await requireContributorEditor(slug);
+  const access = await requirePermission(slug, "import_people", "import people");
   if (typeof text !== "string") throw new Error("Invalid list");
-  // Whoever may change contributors may see those same ones, and maybe more.
-  const scopes = { visible: visibleContributors(access.me) ?? access.scope, editable: access.scope };
+  const scopes = { visible: visiblePeople(access.me), editable: editablePeople(access.me) };
   return { ...access, scopes, list: readImport(text) };
 }
 
@@ -29,10 +28,10 @@ export async function previewImport(slug: string, text: string): Promise<ImportP
 /**
  * Adds the people in the list who can be added, as the member's own people, and
  * fills in the pledge of those already there without one. `left` counts the rows
- * left out.
+ * left out. An import that changed something is kept on the Imports page.
  */
 export async function importContributors(slug: string, text: string): Promise<ImportResult> {
-  const { session, event, me, scopes, list } = await readList(slug, text);
+  const { session, event, scopes, list } = await readList(slug, text);
   if ("error" in list) return list;
 
   const { added, filled } = await prisma.$transaction(async (tx) => {
@@ -44,7 +43,7 @@ export async function importContributors(slug: string, text: string): Promise<Im
         ...person,
         eventId: event.id,
         createdById: session.userId,
-        collectorId: collectorOfNew(me),
+        collectorId: session.userId,
       })),
       // Someone may add the same phone by hand at this moment.
       skipDuplicates: true,
@@ -57,7 +56,12 @@ export async function importContributors(slug: string, text: string): Promise<Im
       RETURNING c."id"`;
     // They may have paid already.
     if (pledged.length > 0) await markCompletingPayments(tx, event.id, pledged.map((c) => c.id));
-    return { added: count, filled: pledged.length };
+    const result = { added: count, filled: pledged.length };
+    if (result.added + result.filled > 0) {
+      const left = list.rows.length - result.added - result.filled;
+      await tx.import.create({ data: { eventId: event.id, importedById: session.userId, ...result, left } });
+    }
+    return result;
   });
 
   contributionsChanged(event.id);
