@@ -10,7 +10,7 @@ import type { Permission } from "@/lib/permissions";
 import { getContributorWithPayments } from "@/lib/payments";
 import { MAX_PER_HOUR, findOwnLinkCode, findWorkingLink } from "@/lib/pledges";
 import { prisma } from "@/lib/prisma";
-import { addMember, createEvent, signInAs, signOut } from "./helpers";
+import { addMember, createEvent, roleNamed, signInAs, signOut } from "./helpers";
 
 type User = { id: string };
 
@@ -98,8 +98,9 @@ describe("a pledge link", () => {
     await prisma.membership.updateMany({ ...membership, data: { status: "LEFT" } });
     expect(await send(code)).toMatchObject({ status: "error" });
 
-    const role = await prisma.role.findFirstOrThrow({ where: { eventId: world.event.id, name: "Member" } });
-    await prisma.membership.updateMany({ ...membership, data: { status: "ACTIVE", roleId: role.id } });
+    const role = await roleNamed(world.event, "Member");
+    await prisma.membership.updateMany({ ...membership, data: { status: "ACTIVE" } });
+    await prisma.membershipRole.updateMany({ where: { membership: membership.where }, data: { roleId: role.id } });
     expect(await send(code)).toMatchObject({ status: "error" });
     expect(await prisma.contributor.count()).toBe(0);
   });
