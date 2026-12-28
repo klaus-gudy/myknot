@@ -23,7 +23,7 @@ export default async function RolePage({ params }: PageProps<"/e/[slug]/roles/[r
   const role = await getRole(event.id, roleId);
   if (!role) notFound();
 
-  const canManage = can(me, "roles.manage");
+  const canManage = can(me, "manage_permission");
   const deletion = canManage ? await checkDelete(prisma, me, event.id, role.id) : null;
   const held = offeredPermissions(role.permissions);
   const count = role.members.length;
