@@ -227,11 +227,12 @@ test("a balance is never negative, and anything beyond the pledge is extra", () 
 });
 
 test.each([
-  [50_000, 0, "Owed"],
-  [50_000, 49_999, "Owed"],
-  [50_000, 50_000, "Fully paid"],
-  [50_000, 60_000, "Fully paid"],
-  [0, 5_000, "Fully paid"],
+  [50_000, 0, "Not paid"],
+  [50_000, 1, "Partial"],
+  [50_000, 49_999, "Partial"],
+  [50_000, 50_000, "Paid"],
+  [50_000, 60_000, "Paid"],
+  [0, 5_000, "Paid"],
   [0, 0, "No pledge"],
 ])("a pledge of %i with %i paid is %j", (pledged, paid, status) => {
   expect(pledgeStatus(pledged, paid)).toBe(status);
