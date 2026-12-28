@@ -187,16 +187,18 @@ model Contributor {
 // Money received from a contributor. Never edited or deleted: a wrong payment
 // is voided, stays visible, and counts for nothing.
 model Payment {
-  id            String    @id @default(cuid())
-  eventId       String
-  contributorId String
-  amount        Int // whole Tanzanian shillings; the database refuses less than 1
-  submissionId  String // made when the form opens, so one form saves once
-  recordedById  String?
-  createdAt     DateTime  @default(now())
-  voidedAt      DateTime?
-  voidedById    String?
-  voidReason    String?
+  id              String    @id @default(cuid())
+  eventId         String
+  contributorId   String
+  amount          Int // whole Tanzanian shillings; the database refuses less than 1
+  submissionId    String // made when the form opens, so one form saves once
+  recordedById    String?
+  createdAt       DateTime  @default(now())
+  voidedAt        DateTime?
+  voidedById      String?
+  voidReason      String?
+  // The payment with which their pledge was fully paid. Kept right by markCompletingPayments.
+  completesPledge Boolean   @default(false)
 
   event       Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
   // Someone who has paid cannot be deleted, or the money history would go too.
