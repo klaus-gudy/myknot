@@ -5,12 +5,12 @@ import {
   turnOffPledgeLink,
 } from "@/app/actions/pledges";
 import { getDashboardFigures } from "@/lib/dashboard";
-import { requireContributorView } from "@/lib/event-context";
+import { requirePeopleView } from "@/lib/event-context";
 import type { Permission } from "@/lib/permissions";
 import { getContributorWithPayments } from "@/lib/payments";
 import { MAX_PER_HOUR, findOwnLinkCode, findWorkingLink } from "@/lib/pledges";
 import { prisma } from "@/lib/prisma";
-import { addMember, createEvent, roleNamed, signInAs, signOut } from "./helpers";
+import { addOverseer, addMember, createEvent, roleNamed, signInAs, signOut } from "./helpers";
 
 type User = { id: string };
 
@@ -18,7 +18,7 @@ async function setUp() {
   const { event, owner } = await createEvent("Asha's Wedding");
   const neema = await addMember(event, "Committee");
   const juma = await addMember(event, "Committee");
-  const treasurer = await addMember(event, "Treasurer");
+  const treasurer = await addOverseer(event);
   await prisma.user.update({ where: { id: neema.id }, data: { name: "Neema" } });
   return { event, owner, neema, juma, treasurer };
 }
@@ -49,7 +49,7 @@ const addContributor = (collectorId: string | null, pledgeAmount = 10_000) =>
 
 async function dashboardFor(user: User) {
   await signInAs(user);
-  const { event, me } = await requireContributorView(world.event.slug);
+  const { event, me } = await requirePeopleView(world.event.slug, "contributors");
   return (await getDashboardFigures(event.id, me)).contributions;
 }
 
@@ -115,7 +115,7 @@ describe("a pledge link", () => {
     }
     await prisma.membership.updateMany({
       where: { userId: secretary.id },
-      data: { extraPermissions: ["collect_contributions"] satisfies Permission[] },
+      data: { extraPermissions: ["share_pledge_link"] satisfies Permission[] },
     });
     expect(await linkOf(secretary)).toHaveLength(16);
   });
