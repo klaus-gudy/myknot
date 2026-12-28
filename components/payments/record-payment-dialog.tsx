@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react"
 import { Plus } from "lucide-react"
 import { recordPayment, type Payer, type PaymentFormState } from "@/app/actions/payments"
+import { tellMoved } from "@/components/moved-messages"
 import { PayerDetails, PersonPicker } from "@/components/payments/person-picker"
 import { Button } from "@/components/ui/button"
 import {
@@ -87,7 +88,10 @@ function PaymentForm({
   const [state, action, pending] = useActionState<PaymentFormState, FormData>(
     async (previous, formData) => {
       const next = await save(previous, formData)
-      if (next?.status === "saved") onSaved()
+      if (next?.status === "saved") {
+        tellMoved(person.name, next.movedTo)
+        onSaved()
+      }
       return next
     },
     undefined
