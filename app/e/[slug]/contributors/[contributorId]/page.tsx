@@ -16,12 +16,11 @@ import {
 } from "@/components/ui/table";
 import { memberName } from "@/lib/collectors";
 import { formatTime } from "@/lib/dates";
-import { requireContributorView } from "@/lib/event-context";
+import { requirePersonView } from "@/lib/event-context";
 import { formatAmount } from "@/lib/money";
 import { pledgeStanding } from "@/lib/payment-list";
-import { listOf } from "@/lib/contributor-access";
-import { getContributorWithPayments } from "@/lib/payments";
-import { can } from "@/lib/permissions";
+import { covers, payablePeople, visiblePeople, voidablePayments } from "@/lib/contributor-access";
+import { personFor } from "@/lib/payments";
 import { formatPhone } from "@/lib/phone";
 
 type Props = PageProps<"/e/[slug]/contributors/[contributorId]">;
@@ -31,21 +30,22 @@ export const instant = false;
 
 export default async function ContributorPage({ params }: Props) {
   const { slug, contributorId } = await params;
-  const { event, me, scope } = await requireContributorView(slug);
-  const found = await getContributorWithPayments(event.id, scope, contributorId);
+  const { event, me } = await requirePersonView(slug);
+  const found = await personFor(me, event.id, contributorId);
   if (!found) notFound();
-  const { contributor, payments, pledgeRequests, paid, owed, extra } = found;
-  const showsCollector = scope === "everyone";
-  const canRecord = can(me, "handle_contribution");
-  const [listTitle, listSegment] =
-    listOf({ pledgeAmount: contributor.pledgeAmount, paid }) === "leads" ? ["Leads", "leads"] : ["Contributors", "contributors"];
+  const { contributor, pledgeRequests, list, money } = found;
+  const showsCollector = visiblePeople(me)[list] === "everyone";
+  const canRecord = covers(payablePeople(me)[list], contributor);
+  const canVoid = covers(voidablePayments(me), contributor);
+  const listTitle = list === "leads" ? "Leads" : "Contributors";
+  const payments = money?.payments ?? [];
   const voidedCount = payments.filter((p) => p.voidedAt).length;
 
   return (
     <>
       <div className="grid gap-4">
         <EventLink
-          href={`/e/${event.slug}/${listSegment}`}
+          href={`/e/${event.slug}/${list}`}
           className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-4" />
@@ -69,15 +69,15 @@ export default async function ContributorPage({ params }: Props) {
               }
             />
           </div>
-          {canRecord && (
+          {canRecord && money && (
             <RecordPaymentDialog
               slug={event.slug}
               person={{
                 id: contributor.id,
                 name: contributor.name,
                 phone: contributor.phone && formatPhone(contributor.phone),
-                standing: pledgeStanding(contributor.pledgeAmount, paid),
-                owed,
+                standing: pledgeStanding(contributor.pledgeAmount, money.paid),
+                owed: money.owed,
               }}
             />
           )}
@@ -86,15 +86,19 @@ export default async function ContributorPage({ params }: Props) {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Figure label="Pledged" value={contributor.pledgeAmount > 0 ? formatAmount(contributor.pledgeAmount) : "Not yet"} />
-        <Figure label="Paid" value={formatAmount(paid)} />
-        <Figure
-          label="Still owed"
-          value={formatAmount(owed)}
-          note={extra > 0 ? `${formatAmount(extra)} extra` : undefined}
-        />
+        {money && (
+          <>
+            <Figure label="Paid" value={formatAmount(money.paid)} />
+            <Figure
+              label="Still owed"
+              value={formatAmount(money.owed)}
+              note={money.extra > 0 ? `${formatAmount(money.extra)} extra` : undefined}
+            />
+          </>
+        )}
       </div>
 
-      <Card>
+      {money && <Card>
         <CardHeader>
           <CardTitle>Payments</CardTitle>
           <CardDescription>
@@ -110,7 +114,7 @@ export default async function ContributorPage({ params }: Props) {
                 <TableRow>
                   <TableHead>Received</TableHead>
                   <TableHead>Recorded by</TableHead>
-                  {canRecord && (
+                  {canVoid && (
                     <TableHead className="w-0">
                       <span className="sr-only">Actions</span>
                     </TableHead>
@@ -126,7 +130,7 @@ export default async function ContributorPage({ params }: Props) {
                     <TableCell className="wrap-anywhere whitespace-normal">
                       <RecordedBy payment={p} />
                     </TableCell>
-                    {canRecord && (
+                    {canVoid && (
                       <TableCell className="align-top">
                         <PaymentActions slug={event.slug} payment={p} from={contributor.name} />
                       </TableCell>
@@ -137,7 +141,7 @@ export default async function ContributorPage({ params }: Props) {
             </Table>
           </CardContent>
         )}
-      </Card>
+      </Card>}
 
       {pledgeRequests.length > 0 && (
         <Card>
