@@ -18,7 +18,7 @@ export function CollectionsByMember({ path, rows, totals }: { path: string; rows
     <Card>
       <CardHeader>
         <CardTitle>Collections by member</CardTitle>
-        <CardDescription>What each member&apos;s people pledged, and how much of it has arrived.</CardDescription>
+        <CardDescription>What each member&apos;s people pledged, and how much of it has been collected.</CardDescription>
       </CardHeader>
       <CardContent>
         <Table>
@@ -27,9 +27,9 @@ export function CollectionsByMember({ path, rows, totals }: { path: string; rows
               <TableHead>Member</TableHead>
               <TableHead className="hidden text-right lg:table-cell">People</TableHead>
               <TableHead className="text-right">Pledged</TableHead>
-              <TableHead className="hidden text-right lg:table-cell">Received</TableHead>
-              <TableHead className="hidden text-right lg:table-cell">Still expected</TableHead>
-              <TableHead className="hidden lg:table-cell">Share received</TableHead>
+              <TableHead className="hidden text-right lg:table-cell">Collected</TableHead>
+              <TableHead className="hidden text-right lg:table-cell">Outstanding</TableHead>
+              <TableHead className="hidden lg:table-cell">Share collected</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -73,8 +73,8 @@ function AmountCells({ people, pledged, received, owed }: Amounts) {
       <TableCell className="text-right tabular-nums">
         {formatAmount(pledged)}
         {/* Without room for every column, the rest sits under the pledges. */}
-        <span className="block font-normal text-muted-foreground lg:hidden">{formatAmount(received)} received</span>
-        <span className="block font-normal text-muted-foreground lg:hidden">{formatAmount(owed)} expected</span>
+        <span className="block font-normal text-muted-foreground lg:hidden">{formatAmount(received)} collected</span>
+        <span className="block font-normal text-muted-foreground lg:hidden">{formatAmount(owed)} outstanding</span>
         <span className="mt-1 flex justify-end lg:hidden">
           <ShareReceived pledged={pledged} owed={owed} />
         </span>
