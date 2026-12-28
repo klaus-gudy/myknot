@@ -3,6 +3,7 @@ import { cache } from "react";
 import { getSession } from "@/lib/auth/session";
 import { getEventForMember } from "@/lib/events";
 import { visibleContributors } from "@/lib/contributor-access";
+import { can } from "@/lib/permissions";
 
 /**
  * Resolves the signed-in user and their membership in the event at `slug`.
@@ -29,4 +30,11 @@ export async function requireContributorView(slug: string) {
   const scope = visibleContributors(context.me);
   if (!scope) notFound();
   return { ...context, scope };
+}
+
+/** Like getEventContext, but 404s for members who may not see roles. */
+export async function requireRoleView(slug: string) {
+  const context = await getEventContext(slug);
+  if (!can(context.me, "roles.view")) notFound();
+  return context;
 }
