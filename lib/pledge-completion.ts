@@ -1,4 +1,4 @@
-import { onList, type PeopleList } from "@/lib/contributor-access";
+import { contributorsIn, onList, type ContributorScope, type PeopleList, type PeopleScope } from "@/lib/contributor-access";
 import { Prisma } from "@/lib/generated/prisma/client";
 
 // Payment.completesPledge marks the payment with which someone's pledge was
@@ -44,15 +44,20 @@ export async function markCompletingPayments(tx: Prisma.TransactionClient, event
  * Runs a change to one contributor's pledge or payments with everything that
  * goes with it: others wait, and the completing payment is marked again.
  * `movedTo` is the page they are on now, if the change made a lead a contributor
- * or the other way round. Null if the event has no such contributor.
+ * or the other way round. Null, without changing anything, if the event has no
+ * such contributor or `scope`, whom the member may do this for, leaves them out.
  */
 export async function changeContributions<T>(
   tx: Prisma.TransactionClient,
   eventId: string,
+  scope: ContributorScope | PeopleScope,
   contributorId: string,
   change: () => Promise<T>,
 ): Promise<{ changed: T; movedTo?: PeopleList } | null> {
   if (!(await lockContributor(tx, eventId, contributorId))) return null;
+  // After the lock, so what was checked is what is changed.
+  const inScope = { AND: [{ id: contributorId }, contributorsIn(eventId, scope)] };
+  if ((await tx.contributor.count({ where: inScope })) === 0) return null;
   const isContributor = async () =>
     (await tx.contributor.count({ where: { AND: [{ id: contributorId, eventId }, onList("contributors")] } })) > 0;
   const before = await isContributor();
