@@ -1,4 +1,4 @@
-import { HandCoins, LayoutDashboard, Receipt, ShieldCheck, UserRoundSearch, UsersRound, type LucideIcon } from "lucide-react"
+import { FileUp, HandCoins, LayoutDashboard, Receipt, ShieldCheck, UserRoundSearch, UsersRound, type LucideIcon } from "lucide-react"
 import { can, type Permission } from "@/lib/permissions"
 
 export type EventNavItem = {
@@ -12,9 +12,10 @@ export type EventNavItem = {
 // `segment` is the path after /e/[slug]; "" is the dashboard.
 export const EVENT_NAV: EventNavItem[] = [
   { title: "Dashboard", segment: "", icon: LayoutDashboard },
-  { title: "Leads", segment: "leads", icon: UserRoundSearch, anyOf: ["see_all_contributions", "collect_contributions"] },
-  { title: "Contributors", segment: "contributors", icon: HandCoins, anyOf: ["see_all_contributions", "collect_contributions"] },
-  { title: "Payments", segment: "payments", icon: Receipt, anyOf: ["see_all_contributions", "collect_contributions"] },
+  { title: "Leads", segment: "leads", icon: UserRoundSearch, anyOf: ["see_own_leads"] },
+  { title: "Contributors", segment: "contributors", icon: HandCoins, anyOf: ["see_own_contributors"] },
+  { title: "Payments", segment: "payments", icon: Receipt, anyOf: ["see_own_payments"] },
+  { title: "Imports", segment: "imports", icon: FileUp, anyOf: ["import_people", "see_all_imports"] },
   { title: "Committee", segment: "committee", icon: UsersRound },
   { title: "Roles", segment: "roles", icon: ShieldCheck, anyOf: ["view_roles"] },
 ]
