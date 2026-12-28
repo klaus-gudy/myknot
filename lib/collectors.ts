@@ -1,4 +1,4 @@
-import type { ContributorScope } from "@/lib/contributor-access";
+import type { ContributorScope, PeopleList } from "@/lib/contributor-access";
 import { NOT_ASSIGNED } from "@/lib/contributor-views";
 import { listContributors } from "@/lib/contributors";
 import { WITH_ROLES, memberPermissions } from "@/lib/member-roles";
@@ -10,8 +10,11 @@ export function memberName({ name, phone }: { name: string | null; phone: string
   return name ?? formatPhone(phone);
 }
 
-/** The active members who may collect, by name: those a contributor can be assigned to. */
-export async function listCollectors(eventId: string) {
+/**
+ * The active members who may have people of their own on this list, by name:
+ * those someone on it can be assigned to.
+ */
+export async function listCollectors(eventId: string, list: PeopleList = "contributors") {
   const members = await prisma.membership.findMany({
     where: { eventId, status: "ACTIVE" },
     select: {
@@ -26,7 +29,7 @@ export async function listCollectors(eventId: string) {
     .filter((m) =>
       can(
         { isOwner: m.event.ownerId === m.userId, permissions: memberPermissions(m) },
-        "collect_contributions",
+        list === "leads" ? "see_own_leads" : "see_own_contributors",
       ),
     )
     .map((m) => ({ userId: m.userId, name: memberName(m.user) }))
@@ -35,7 +38,7 @@ export async function listCollectors(eventId: string) {
 
 /**
  * What each member's people pledged and paid, and the event's totals. Only for
- * those who see everyone. Has a row for every member who may collect, for
+ * those with `see_member_totals`. Has a row for every member who may collect, for
  * anyone else who still has people, and for people not assigned.
  */
 export async function contributionsByMember(eventId: string) {
