@@ -8,7 +8,7 @@ import { PHONE_ERROR, normalizePhone } from "@/lib/phone";
 import { MAX_PER_HOUR, findWorkingLink, generateLinkCode } from "@/lib/pledges";
 import { prisma } from "@/lib/prisma";
 
-const requireCollector = (slug: string) => requirePermission(slug, "contributions.collect", "collect contributions");
+const requireCollector = (slug: string) => requirePermission(slug, "collect_contributions", "collect contributions");
 
 const isDuplicate = (error: unknown) =>
   error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
