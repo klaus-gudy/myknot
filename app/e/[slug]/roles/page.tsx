@@ -1,10 +1,11 @@
 import { EventLink } from "@/components/event/page-area";
 import { PageHeading } from "@/components/event/page-heading";
+import { CreateRoleDialog } from "@/components/permissions/role-dialogs";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRoleView } from "@/lib/event-context";
-import { offeredPermissions } from "@/lib/permissions";
+import { can, offeredPermissions } from "@/lib/permissions";
 import { listRoles } from "@/lib/roles";
 
 // The page before stays until this one is ready: see components/event/page-area.tsx.
@@ -12,12 +13,15 @@ export const instant = false;
 
 export default async function RolesPage({ params }: PageProps<"/e/[slug]/roles">) {
   const { slug } = await params;
-  const { event } = await requireRoleView(slug);
+  const { event, me } = await requireRoleView(slug);
   const roles = await listRoles(event.id);
 
   return (
     <>
-      <PageHeading title="Roles" description="What each role allows. Members can have more than one." />
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <PageHeading title="Roles" description="What each role allows. Members can have more than one." />
+        {can(me, "roles.manage") && <CreateRoleDialog slug={event.slug} />}
+      </div>
       <Card>
         <CardContent>
           <Table>
