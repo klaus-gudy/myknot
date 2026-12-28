@@ -2,7 +2,7 @@ import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth/session";
 import { contributionsTag } from "@/lib/contribution-cache";
-import { editableContributors } from "@/lib/contributor-access";
+import { coversNobody, type PeopleScope } from "@/lib/contributor-access";
 import { getEventForMember } from "@/lib/events";
 import { PERMISSION_CHOICES, can, type Permission } from "@/lib/permissions";
 
@@ -10,7 +10,7 @@ import { PERMISSION_CHOICES, can, type Permission } from "@/lib/permissions";
 // every export becomes an endpoint anyone can call.
 
 /** Loads the signed-in user's membership in the event, or throws. */
-async function requireMember(slug: string) {
+export async function requireMember(slug: string) {
   const session = await getSession();
   if (!session) redirect("/login");
   const access = await getEventForMember(slug, session.userId);
@@ -25,16 +25,19 @@ export async function requirePermission(slug: string, permission: Permission, do
   return access;
 }
 
-/** Like requireMember, with the contributors they may change. Throws if there are none. */
-export async function requireContributorEditor(slug: string) {
+/**
+ * Like requireMember, with the people the member may do something with. Get
+ * `peopleOf` from lib/contributor-access.ts. Throws if there are none.
+ */
+export async function requirePeople(
+  slug: string,
+  peopleOf: (me: Awaited<ReturnType<typeof requireMember>>["me"]) => PeopleScope,
+  doing: string,
+) {
   const access = await requireMember(slug);
-  const scope = editableContributors(access.me);
-  if (!scope) throw new Error("Not allowed to change contributors");
-  return { ...access, scope };
-}
-
-export function requireRecorder(slug: string) {
-  return requirePermission(slug, "handle_contribution", "record contributions");
+  const people = peopleOf(access.me);
+  if (coversNobody(people)) throw new Error(`Not allowed to ${doing}`);
+  return { ...access, people };
 }
 
 /** Arguments come from the browser, where a query object could be sent instead of an id. */
