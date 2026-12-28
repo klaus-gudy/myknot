@@ -1,6 +1,14 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { CONTRIBUTIONS_LIFE, contributionsTag } from "@/lib/contribution-cache";
-import { contributorsIn, type ContributorScope } from "@/lib/contributor-access";
+import {
+  contributorsIn,
+  covers,
+  listOf,
+  visiblePayments,
+  visiblePeople,
+  type ContributorScope,
+  type PeopleScope,
+} from "@/lib/contributor-access";
 import { prisma } from "@/lib/prisma";
 
 /** What payments add up to. A voided payment counts for nothing. */
@@ -36,14 +44,19 @@ export function pledgeStatus(pledged: number, paid: number): PledgeStatus {
 /**
  * One contributor of the event with their payments, latest first, what those
  * add up to, and the last pledges sent for them through a link. Null if they are
- * not in this event, or outside the scope from `visibleContributors`.
+ * not in this event, or outside the scope. Pages use `personFor`, which also checks
+ * who may see the payments.
  */
-export async function getContributorWithPayments(eventId: string, scope: ContributorScope, contributorId: string) {
+export async function getContributorWithPayments(
+  eventId: string,
+  scope: ContributorScope | PeopleScope,
+  contributorId: string,
+) {
   "use cache";
   cacheTag(contributionsTag(eventId));
   cacheLife(CONTRIBUTIONS_LIFE);
   const contributor = await prisma.contributor.findFirst({
-    where: { ...contributorsIn(eventId, scope), id: contributorId },
+    where: { AND: [{ id: contributorId }, contributorsIn(eventId, scope)] },
     select: {
       id: true,
       name: true,
@@ -76,4 +89,20 @@ export async function getContributorWithPayments(eventId: string, scope: Contrib
   const { payments, pledgeRequests, ...person } = contributor;
   const paid = sumPaid(payments);
   return { contributor: person, payments, pledgeRequests, paid, ...balanceOf(person.pledgeAmount, paid) };
+}
+
+/**
+ * What this member may know of one person: null if they may not see them, and
+ * `money` is null if they may not see what they paid.
+ */
+export async function personFor(me: Parameters<typeof visiblePeople>[0], eventId: string, contributorId: string) {
+  const found = await getContributorWithPayments(eventId, visiblePeople(me), contributorId);
+  if (!found) return null;
+  const { contributor, pledgeRequests, ...money } = found;
+  return {
+    contributor,
+    pledgeRequests,
+    list: listOf({ pledgeAmount: contributor.pledgeAmount, paid: money.paid }),
+    money: covers(visiblePayments(me), contributor) ? money : null,
+  };
 }
