@@ -14,7 +14,7 @@ export async function getDashboardFigures(eventId: string, member: Parameters<ty
   const scope = visibleContributors(member);
   const [memberCount, roleCount, contributions] = await Promise.all([
     prisma.membership.count({ where: { eventId, status: "ACTIVE" } }),
-    can(member, "roles.view") ? prisma.role.count({ where: { eventId } }) : null,
+    can(member, "view_roles") ? prisma.role.count({ where: { eventId } }) : null,
     scope && contributionFigures(eventId, scope),
   ]);
   return { memberCount, roleCount, contributions };
