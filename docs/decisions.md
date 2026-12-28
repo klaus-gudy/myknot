@@ -4,6 +4,17 @@ Newest first. Add an entry when a choice would be expensive to reverse, or when 
 
 Entries dated before 2026-12-26 were reconstructed from code comments and commits.
 
+## 2026-12-29: Everyone starts with their own data only
+
+From ticket [011](tickets/011-own-data-only.md). Asked for by the owner. This replaces the three levels for contributions from 2026-12-27, and the rule that the Treasurer sees everyone:
+
+- Every role, also Chairperson and Treasurer, starts with its own people, their payments and their totals. Only the owner sees everything.
+- Each module has its own permissions, one for each thing someone can do, and mostly two: for their own people and for everyone's.
+- Nobody can give what they lack, so only the owner can hand out "everyone's" at first.
+- Seeing the other members, and their phone numbers, are permissions. This answers a question that was open until now.
+- Whoever adds a person is their collector.
+- An import is kept as a record of who, when and how many, without names.
+
 ## 2026-12-29: Tickets are built without waiting for approval
 
 Asked for by the owner. Replaces the rule that the owner approves each ticket before building:
@@ -190,7 +201,3 @@ Data is separated by `eventId` in one shared database.
 ## 2026-12-13: Ownership is not a role
 
 The owner passes every permission check and can only be replaced by a transfer.
-
-# Open questions
-
-- Should every member see everyone's phone number? Today the committee page shows them all, even to the lowest role.
