@@ -129,6 +129,7 @@ Access by default, for new events and untouched roles:
 
 ## Build notes
 
+- 2026-12-29: replaced decision 1 for the Treasurer, asked for by the owner. The role now starts with everyone's people and payments and records for all of them, so the access table and risks above are out of date for it. See `docs/decisions.md`.
 - 2026-12-29: the owner had "Imports" taken out of the menu, because it felt like a copy of Leads. The page still works at its address, and its permissions stay.
 - Checks 1 to 10 are covered by tests, mostly `tests/isolation.test.ts` and `tests/own-data-migration.test.ts`. In the browser: the Treasurer's pages, someone else's person by address (404), an import with a wrong row and a row that is someone else's, a member with only "See everyone's payments", the owner's pages, and the role page at 375px.
 - "Record everyone's payments" brings seeing everyone's contributors and payments. It doesn't bring leads: a first payment from someone else's lead also needs "See everyone's leads".
