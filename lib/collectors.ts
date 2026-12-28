@@ -1,7 +1,8 @@
 import type { ContributorScope } from "@/lib/contributor-access";
 import { NOT_ASSIGNED } from "@/lib/contributor-views";
 import { listContributors } from "@/lib/contributors";
-import { can, combinePermissions } from "@/lib/permissions";
+import { WITH_ROLES, memberPermissions } from "@/lib/member-roles";
+import { can } from "@/lib/permissions";
 import { formatPhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 
@@ -16,7 +17,7 @@ export async function listCollectors(eventId: string) {
     select: {
       userId: true,
       extraPermissions: true,
-      role: { select: { permissions: true } },
+      ...WITH_ROLES,
       user: { select: { name: true, phone: true } },
       event: { select: { ownerId: true } },
     },
@@ -24,10 +25,7 @@ export async function listCollectors(eventId: string) {
   return members
     .filter((m) =>
       can(
-        {
-          isOwner: m.event.ownerId === m.userId,
-          permissions: combinePermissions(m.role.permissions, m.extraPermissions),
-        },
+        { isOwner: m.event.ownerId === m.userId, permissions: memberPermissions(m) },
         "contributions.collect",
       ),
     )
