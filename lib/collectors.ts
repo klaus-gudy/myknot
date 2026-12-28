@@ -76,11 +76,13 @@ export async function contributionsByMember(eventId: string) {
 export async function findCollector(
   eventId: string,
   member: string,
-): Promise<{ title: string; scope: ContributorScope } | null> {
-  if (member === NOT_ASSIGNED) return { title: "Not assigned", scope: { collectorId: null } };
+): Promise<{ name: string; title: string; scope: ContributorScope } | null> {
+  if (member === NOT_ASSIGNED) return { name: "Not assigned", title: "Not assigned", scope: { collectorId: null } };
   const user = await prisma.user.findFirst({
     where: { id: member, OR: [{ memberships: { some: { eventId } } }, { collectsFrom: { some: { eventId } } }] },
     select: { name: true, phone: true },
   });
-  return user && { title: `Collected by ${memberName(user)}`, scope: { collectorId: member } };
+  if (!user) return null;
+  const name = memberName(user);
+  return { name, title: `Collected by ${name}`, scope: { collectorId: member } };
 }
