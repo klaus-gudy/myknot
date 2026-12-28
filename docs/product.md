@@ -13,13 +13,13 @@ myknot helps a committee plan an event together in one place. The first use is w
 | Owner | Create the event, bring in the committee, keep control |
 | Chairperson | Manage members and roles, and collect from their own people |
 | Secretary | Invite and manage members, organize tasks |
-| Treasurer | Record payments of their own people and manage the budget. Everyone's payments when the owner adds that |
+| Treasurer | See everyone's people and payments, record payments for all of them, and manage the budget |
 | Committee | Handle tasks, and collect from their own people |
 | Member | See the event |
 
 The owner is a fact about the event, not a role. The rest are default roles.
 
-Only the owner sees everything. Every role starts with its own data, and seeing or changing other people's is a permission that is added, separately for the dashboard, leads, contributors, payments, imports, members and invitations.
+Only the owner sees everything. The Treasurer starts with everyone's people and payments, and every other role with its own data. Seeing or changing more is a permission that is added, separately for the dashboard, leads, contributors, payments, imports, members and invitations.
 
 ## Terms
 
