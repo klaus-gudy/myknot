@@ -35,7 +35,7 @@ function form(values: Record<string, string>) {
 }
 
 const addContributor = (event: Event) =>
-  createContributor(event.slug, undefined, form({ name: "Asha Juma", phone: "", pledge: "" }));
+  createContributor(event.slug, undefined, form({ name: "Asha Juma", phone: "", pledge: "1,000" }));
 
 async function setup() {
   const { event, owner } = await createEvent();
