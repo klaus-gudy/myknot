@@ -20,7 +20,7 @@ type User = { id: string };
 /** Neema and Juma each have a lead and a contributor who paid. Viewer has only what a test gives them. */
 async function setUp() {
   const { event, owner } = await createEvent();
-  const neema = await addMember(event, "Treasurer");
+  const neema = await addMember(event, "Chairperson");
   const juma = await addMember(event, "Committee");
   const viewer = await addMember(event, "Member");
   const person = (name: string, phone: string, pledgeAmount: number, collector: User) =>
@@ -248,6 +248,28 @@ describe("called directly, for someone else's person", () => {
     expect(await record(world.theirLead.id)).toMatchObject({ status: "error" });
     expect(visiblePayments((await getEventContext(world.event.slug)).me)).toBe("everyone");
   });
+});
+
+test("a Treasurer sees everyone's people and payments, and records for them, but changes only their own", async () => {
+  const treasurer = await addMember(world.event, "Treasurer");
+  expect(await everything(treasurer)).toEqual({
+    contributors: BOTH,
+    leads: ["Juma Lead", "Neema Lead"],
+    payments: BOTH,
+    imports: 0,
+    pledged: 0,
+  });
+  const { slug } = world.event;
+  const change = { name: "Changed", phone: "0719 000 000" };
+  expect(await updateContributor(slug, world.theirs.id, undefined, form(change))).toMatchObject({ status: "error" });
+  await deleteContributor(slug, world.theirLead.id);
+  expect(await prisma.contributor.count({ where: { id: world.theirLead.id } })).toBe(1);
+  await expect(moveContributor(slug, world.theirs.id, null)).rejects.toThrow("Not allowed");
+  expect(await voidPayment(slug, world.theirPayment.id, undefined, form({ reason: "Not mine" }))).toMatchObject({ status: "error" });
+
+  const record = (id: string) => recordPayment(slug, id, crypto.randomUUID(), undefined, form({ amount: "5,000" }));
+  expect(await record(world.theirs.id)).toMatchObject({ status: "saved" });
+  expect(await record(world.theirLead.id)).toMatchObject({ status: "saved", movedTo: "contributors" });
 });
 
 test("an import is kept without names, and one that changed nothing isn't", async () => {
