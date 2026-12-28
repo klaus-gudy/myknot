@@ -92,6 +92,7 @@ function InviteForm({
         phone={state.phone}
         phoneText={state.phoneText}
         roleName={state.roleName}
+        replaced={state.replaced}
         onDone={onDone}
       />
     )
@@ -155,6 +156,7 @@ function InviteLink({
   phone,
   phoneText,
   roleName,
+  replaced,
   onDone,
 }: {
   eventName: string
@@ -162,6 +164,7 @@ function InviteLink({
   phone: string
   phoneText: string
   roleName: string
+  replaced?: string
   onDone: () => void
 }) {
   const [copied, setCopied] = useState(false)
@@ -182,6 +185,7 @@ function InviteLink({
         <DialogDescription>
           Send this link to {phoneText}. They&apos;ll join as {roleName}. It can&apos;t be shown again, so
           share it now.
+          {replaced && ` It replaces the invite from ${replaced}, whose link no longer works.`}
         </DialogDescription>
       </DialogHeader>
       <div className="my-6 flex gap-2">
