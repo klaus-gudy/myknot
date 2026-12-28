@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { createContributor } from "@/app/actions/contributors";
-import { addRolePermission, removeRolePermission } from "@/app/actions/roles";
+import { changeRolePermissions } from "@/app/actions/roles";
 import { visibleNav } from "@/components/event/nav";
 import { getDashboardFigures } from "@/lib/dashboard";
 import { requireRoleView } from "@/lib/event-context";
@@ -23,10 +23,10 @@ const permissionsOf = async (event: Event, name: string) => (await roleNamed(eve
 const byDefault = (name: string) => DEFAULT_ROLES.find((r) => r.name === name)!.permissions.toSorted();
 
 /** Changes a role the way a request would, as whoever is signed in. */
-const add = async (event: Event, name: string, permission: Permission) =>
-  addRolePermission(event.slug, (await roleNamed(event, name)).id, permission);
-const remove = async (event: Event, name: string, permission: Permission) =>
-  removeRolePermission(event.slug, (await roleNamed(event, name)).id, permission);
+const change = async (event: Event, name: string, changes: { added?: Permission[]; removed?: Permission[] }) =>
+  changeRolePermissions(event.slug, (await roleNamed(event, name)).id, { added: [], removed: [], ...changes });
+const add = (event: Event, name: string, permission: Permission) => change(event, name, { added: [permission] });
+const remove = (event: Event, name: string, permission: Permission) => change(event, name, { removed: [permission] });
 
 const addPerson = (event: Event) => {
   const form = new FormData();
@@ -87,6 +87,39 @@ describe("changing a role", () => {
     });
     expect(await remove(event, "Chairperson", "view_roles")).toEqual({ error: expect.stringContaining("manage_permission") });
     expect(await permissionsOf(event, "Treasurer")).toEqual(byDefault("Treasurer"));
+  });
+
+  test("several are saved together, or none of them", async () => {
+    const { event } = await setup();
+    expect(
+      await change(event, "Secretary", {
+        added: ["handle_contribution", "view_roles"],
+        removed: ["invite_members", "manage_member_roles"],
+      }),
+    ).toBeUndefined();
+    const now = ["handle_contribution", "manage_tasks", "see_all_contributions", "view_event", "view_roles"];
+    expect(await permissionsOf(event, "Secretary")).toEqual(now);
+
+    // The second can't be removed, so the first isn't added either.
+    expect(await change(event, "Secretary", { added: ["invite_members"], removed: ["see_all_contributions"] })).toEqual({
+      error: "see_all_contributions comes with handle_contribution. Remove that first.",
+    });
+    expect(await permissionsOf(event, "Secretary")).toEqual(now);
+
+    // With what brings it, it can.
+    expect(await change(event, "Secretary", { removed: ["see_all_contributions", "handle_contribution"] })).toBeUndefined();
+    expect(await permissionsOf(event, "Secretary")).toEqual(["manage_tasks", "view_event", "view_roles"]);
+  });
+
+  test("one they lack among several refuses them all", async () => {
+    const { event } = await setup();
+    const secretary = await addMember(event, "Secretary");
+    await giveExtra(event, secretary, "manage_permission");
+    await signInAs(secretary);
+    expect(await change(event, "Member", { added: ["invite_members", "handle_contribution"] })).toEqual({
+      error: expect.stringContaining("have yourself"),
+    });
+    expect(await permissionsOf(event, "Member")).toEqual(["view_event"]);
   });
 
   test("adding one it has, or removing one it lacks, changes nothing", async () => {
@@ -201,7 +234,7 @@ describe("who can change roles", () => {
     const { event } = await setup();
     const other = await createEvent("Other");
     const theirs = await roleNamed(other.event, "Member");
-    expect(await addRolePermission(event.slug, theirs.id, "invite_members")).toEqual({
+    expect(await changeRolePermissions(event.slug, theirs.id, { added: ["invite_members"], removed: [] })).toEqual({
       error: expect.stringContaining("no longer exists"),
     });
     expect(await permissionsOf(other.event, "Member")).toEqual(["view_event"]);
@@ -209,7 +242,12 @@ describe("who can change roles", () => {
     await expect(add(event, "Member", "money.print" as Permission)).rejects.toThrow("Invalid");
     // Real, but nothing uses it yet, so it isn't offered.
     await expect(add(event, "Member", "manage_budget")).rejects.toThrow("Invalid");
-    await expect(addRolePermission(event.slug, { not: "" } as never, "invite_members")).rejects.toThrow("Invalid");
+    const wrongId = { not: "" } as never;
+    await expect(changeRolePermissions(event.slug, wrongId, { added: ["invite_members"], removed: [] })).rejects.toThrow("Invalid");
+    const member = (await roleNamed(event, "Member")).id;
+    for (const wrong of [undefined, {}, { added: "x", removed: [] }, { added: ["view_roles"], removed: ["view_roles"] }]) {
+      await expect(changeRolePermissions(event.slug, member, wrong as never)).rejects.toThrow("Invalid");
+    }
     await signInAs(other.owner);
     await expect(add(event, "Member", "invite_members")).rejects.toThrow("Not a member");
     signOut();
