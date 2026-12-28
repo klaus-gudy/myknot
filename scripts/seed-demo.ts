@@ -16,22 +16,22 @@ import { prisma } from "@/lib/prisma";
 const DEMO_PASSWORD = "karibu-demo-2026";
 const EVENT = { name: "Demo Wedding", slug: "demo-wedding" };
 
-type Member = { phone: string; name: string; role: string; collects?: number; extra?: Permission[] };
+type Member = { phone: string; name: string; roles: string[]; collects?: number; extra?: Permission[] };
 
 // `collects` is their share of the contributors. The first one owns the event.
 const COMMITTEE: Member[] = [
-  { phone: "+255700900001", name: "Amina Mushi", role: "Chairperson", collects: 2 },
-  { phone: "+255700900002", name: "Peter Kimaro", role: "Secretary" },
-  { phone: "+255700900003", name: "Grace Mrema", role: "Treasurer", collects: 2 },
-  { phone: "+255700900004", name: "Neema Lyimo", role: "Committee", collects: 6 },
-  { phone: "+255700900005", name: "Juma Rashidi", role: "Committee", collects: 4 },
+  { phone: "+255700900001", name: "Amina Mushi", roles: ["Chairperson"], collects: 2 },
+  { phone: "+255700900002", name: "Peter Kimaro", roles: ["Secretary"] },
+  { phone: "+255700900003", name: "Grace Mrema", roles: ["Treasurer"], collects: 2 },
+  { phone: "+255700900004", name: "Neema Lyimo", roles: ["Committee"], collects: 6 },
+  { phone: "+255700900005", name: "Juma Rashidi", roles: ["Committee"], collects: 4 },
   // Sees everyone's contributions, given to them on top of their role.
-  { phone: "+255700900006", name: "Halima Said", role: "Committee", collects: 3, extra: ["contributions.view"] },
-  { phone: "+255700900007", name: "Baraka Mollel", role: "Committee", collects: 3 },
+  { phone: "+255700900006", name: "Halima Said", roles: ["Committee"], collects: 3, extra: ["contributions.view"] },
+  { phone: "+255700900007", name: "Baraka Mollel", roles: ["Secretary", "Committee"], collects: 3 },
   // Has nobody yet, to see how it feels to start.
-  { phone: "+255700900008", name: "Zawadi Komba", role: "Committee" },
-  { phone: "+255700900009", name: "Daudi Massawe", role: "Member" },
-  { phone: "+255700900010", name: "Rehema Swai", role: "Member" },
+  { phone: "+255700900008", name: "Zawadi Komba", roles: ["Committee"] },
+  { phone: "+255700900009", name: "Daudi Massawe", roles: ["Member"] },
+  { phone: "+255700900010", name: "Rehema Swai", roles: ["Member"] },
 ];
 
 const CONTRIBUTORS = 420;
@@ -100,11 +100,16 @@ async function main() {
     data: COMMITTEE.slice(1).map((m, i) => ({
       eventId,
       userId: idOf(m),
-      roleId: roleId(m.role),
       extraPermissions: m.extra ?? [],
       invitedById: idOf(chairperson),
       joinedAt: new Date(start + (i + 1) * 5 * 60 * 60 * 1000),
     })),
+  });
+  const memberships = await prisma.membership.findMany({ where: { eventId, userId: { not: idOf(chairperson) } } });
+  await prisma.membershipRole.createMany({
+    data: memberships.flatMap(({ id, userId }) =>
+      COMMITTEE.find((m) => idOf(m) === userId)!.roles.map((name) => ({ membershipId: id, roleId: roleId(name), eventId })),
+    ),
   });
   await prisma.invitation.createMany({
     data: ["+255700900021", "+255700900022"].map((phone) => ({
