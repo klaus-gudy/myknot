@@ -32,7 +32,7 @@ async function lockMember(tx: Prisma.TransactionClient, { session, event }: Acce
  * Nobody can give or take away a role that allows more than they may do.
  */
 export async function setMemberRoles(slug: string, membershipId: string, roleIds: string[]): Promise<Refused> {
-  const access = await requirePermission(slug, "members.manage", "change members' roles");
+  const access = await requirePermission(slug, "manage_member_roles", "change members' roles");
   const { event, me } = access;
   const id = requireId(membershipId, "member");
   const chosen = requireIds(roleIds, "role");
@@ -73,7 +73,7 @@ export async function setMemberRoles(slug: string, membershipId: string, roleIds
  * roles stay the same. Nobody can give or take away a permission they lack themselves.
  */
 export async function setExtraPermissions(slug: string, membershipId: string, chosen: string[]): Promise<Refused> {
-  const access = await requirePermission(slug, "roles.manage", "give extra permissions");
+  const access = await requirePermission(slug, "manage_permission", "give extra permissions");
   const id = requireId(membershipId, "member");
   const choices = requireChoices(chosen);
 
