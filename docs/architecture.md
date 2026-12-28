@@ -64,7 +64,7 @@ Enforced so far: `invite_members`, `manage_member_roles`, `view_roles`, `manage_
 
 ## Interface
 
-- Long lists are searched and paged by the database. `lib/list-params.ts` reads the search, page and page size from the address; `ListSearch` and `ListFooter` in `components/` are the controls. `pageOfContributors` is the example to copy.
+- Long lists are searched and paged by the database. `lib/list-params.ts` reads the search, page and page size from the address; `ListSearch` and `ListFooter` in `components/` are the controls. `pageOfContributors` is the example to copy. When contributors are sorted (`lib/contributor-sort.ts`), everyone found is read and sorted in the app, because a balance is not stored.
 - Event pages live in `app/e/[slug]/` and share a layout with the sidebar. Navigation items are in `components/event/nav.ts`.
 - `cacheComponents` is on, so request-time data is read inside a `Suspense` boundary. For the pages of an event that is in the layout, in `PageArea`, so a page itself needs none. It does export `instant = false`.
 - **Links between pages of one event use `EventLink`** (`components/event/page-area.tsx`), not `Link`. The current page stays until the next is ready, and an outline shows only after 200 ms. A `Suspense` outline would hold every page back 300 ms, because React keeps one on screen that long.
