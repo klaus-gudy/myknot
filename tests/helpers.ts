@@ -2,6 +2,7 @@ import { createSession } from "@/lib/auth/session";
 import { createEventWithOwner } from "@/lib/events";
 import { prisma } from "@/lib/prisma";
 import type { MembershipStatus } from "@/lib/generated/prisma/client";
+import type { Permission } from "@/lib/permissions";
 import { cookieJar } from "./setup/cookies";
 
 let nextNumber = 0;
@@ -32,6 +33,29 @@ export async function addMember(
 ) {
   const user = await createUser([roleName].flat().join(", "));
   await joinAs(event, user, roleName, status);
+  return user;
+}
+
+/** Seeing and handling everyone's people and payments, which no role starts with. */
+export const EVERYONES: Permission[] = [
+  "see_member_totals",
+  "edit_all_leads",
+  "delete_all_leads",
+  "move_leads",
+  "edit_all_contributors",
+  "delete_all_contributors",
+  "move_contributors",
+  "record_all_payments",
+  "void_all_payments",
+];
+
+/** Only seeing them. */
+export const SEES_EVERYONES: Permission[] = ["see_member_totals", "see_all_leads", "see_all_contributors", "see_all_payments"];
+
+/** A Treasurer to whom the owner gave everyone's people and payments. */
+export async function addOverseer(event: { id: string }) {
+  const user = await addMember(event, "Treasurer");
+  await prisma.membership.updateMany({ where: { userId: user.id }, data: { extraPermissions: EVERYONES } });
   return user;
 }
 
