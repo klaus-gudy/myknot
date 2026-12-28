@@ -81,30 +81,22 @@ export async function deleteRole(slug: string, roleId: string): Promise<Refused>
   redirect(`/e/${slug}/roles`);
 }
 
-/** Lets everyone who has the role do one more thing, or returns why not. */
-export async function addRolePermission(slug: string, roleId: string, permission: string): Promise<Refused> {
-  return changeRole(slug, roleId, permission, (held) => combinePermissions(held, [permission]));
-}
-
-/** Takes one permission away from a role, for everyone who has it, or returns why not. */
-export async function removeRolePermission(slug: string, roleId: string, permission: string): Promise<Refused> {
-  return changeRole(slug, roleId, permission, (held) => held.filter((p) => p !== permission));
-}
-
 /**
- * Changes one permission of a role. Nobody can add or remove one they lack
- * themselves. The role is locked while it is read and saved, so two people
- * changing it at once lose neither change.
+ * Changes what a role allows, for everyone who has it, or returns why not and
+ * changes nothing. Nobody can add or remove a permission they lack themselves.
+ * Takes only the changes, and locks the role while it is read and saved, so two
+ * people changing it at once lose neither's.
  */
-async function changeRole(
+export async function changeRolePermissions(
   slug: string,
   roleId: string,
-  chosen: string,
-  change: (held: string[]) => string[],
+  changes: { added: string[]; removed: string[] },
 ): Promise<Refused> {
   const { event, membership, me } = await requirePermission(slug, "manage_permission", "change roles");
   const id = requireId(roleId, "role");
-  const [permission] = requireChoices([chosen]);
+  const added = requireChoices(changes?.added);
+  const removed = requireChoices(changes?.removed);
+  if (added.some((p) => removed.includes(p))) throw new Error("Invalid permissions");
 
   const refused = await prisma.$transaction(async (tx): Promise<Refused> => {
     // Their own access too, so removing `manage_permission` from two of their roles at once can't lock them out.
@@ -114,15 +106,15 @@ async function changeRole(
     if (!role) return { error: "This role no longer exists." };
 
     const before = role.permissions;
-    const changed = change(before);
-    const after = PERMISSIONS.filter((p) => changed.includes(p));
+    const wanted = combinePermissions([...before.filter((p) => !removed.some((r) => r === p)), ...added]);
+    const after = PERMISSIONS.filter((p) => wanted.includes(p));
     if (!canChange(me, before, after)) {
       return { error: "You can only change permissions that you have yourself." };
     }
-    const removes = before.includes(permission) && !after.includes(permission);
-    const parent = broughtBy(before, permission);
-    if (removes && parent) return { error: `This comes with ${parent}. Remove that first.` };
-    if (removes && permission === "manage_permission" && !me.isOwner) {
+    // Another permission brought it back.
+    const kept = removed.find((p) => after.includes(p));
+    if (kept) return { error: `${kept} comes with ${broughtBy(after, kept)}. Remove that first.` };
+    if (before.includes("manage_permission") && removed.includes("manage_permission") && !me.isOwner) {
       const now = await tx.membership.findFirstOrThrow({ where: { id: membership.id, eventId: event.id }, include: WITH_ROLES });
       if (onlyWayToManage(now, id)) {
         return { error: "Only this role lets you manage permissions, so you would lock yourself out." };
