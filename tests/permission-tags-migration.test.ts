@@ -1,10 +1,34 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { expect, test } from "vitest";
-import { DEFAULT_ROLES, PERMISSIONS } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { addMember, createEvent } from "./helpers";
 
-// The names from before permissions became tags, in the order of PERMISSIONS.
+// The tags and default roles as they were then: they changed again later.
+const PERMISSIONS = [
+  "view_event",
+  "manage_event",
+  "invite_members",
+  "manage_member_roles",
+  "view_roles",
+  "manage_permission",
+  "manage_tasks",
+  "collect_contributions",
+  "see_all_contributions",
+  "handle_contribution",
+  "manage_budget",
+];
+const DEFAULT_ROLES = [
+  { name: "Chairperson", permissions: PERMISSIONS },
+  { name: "Secretary", permissions: ["view_event", "invite_members", "manage_member_roles", "manage_tasks"] },
+  {
+    name: "Treasurer",
+    permissions: ["view_event", "collect_contributions", "see_all_contributions", "handle_contribution", "manage_budget"],
+  },
+  { name: "Committee", permissions: ["view_event", "manage_tasks", "collect_contributions"] },
+  { name: "Member", permissions: ["view_event"] },
+];
+
+// The names from before permissions became tags, in the same order.
 const OLD_NAMES = [
   "event.view",
   "event.settings",
