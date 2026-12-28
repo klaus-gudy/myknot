@@ -19,9 +19,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { editableContributors } from "@/lib/contributor-access";
 import { CONTRIBUTOR_COLUMNS } from "@/lib/contributor-sort";
-import { requireContributorView } from "@/lib/event-context";
+import { requirePeopleView } from "@/lib/event-context";
 import { formatPlainAmount } from "@/lib/money";
 import { readPeoplePage } from "@/lib/people-page";
 import { can } from "@/lib/permissions";
@@ -34,12 +33,11 @@ export const instant = false;
 
 export default async function ContributorsPage({ params, searchParams }: Props) {
   const { slug } = await params;
-  const { event, me, scope: visible } = await requireContributorView(slug);
+  const { event, me, scope: visible } = await requirePeopleView(slug, "contributors");
   const onlyOwn = visible !== "everyone";
-  const editable = editableContributors(me);
+  const canAdd = can(me, "add_contributors");
   const path = `/e/${event.slug}/contributors`;
 
-  const collects = can(me, "collect_contributions");
   const heading = (
     <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-4 sm:gap-x-4">
       <PageHeading
@@ -47,10 +45,10 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
         description={onlyOwn ? "Your people's pledges." : "Everyone's pledges."}
       />
       <div className="flex flex-wrap gap-2">
-        {collects && (
+        {can(me, "share_pledge_link") && (
           <MyLinkDialog slug={event.slug} eventName={event.name} code={await findOwnLinkCode(event.id, me.userId)} />
         )}
-        {editable && <AddContributorButton slug={event.slug} />}
+        {canAdd && <AddContributorButton slug={event.slug} />}
       </div>
     </div>
   );
@@ -64,7 +62,7 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
     columns: CONTRIBUTOR_COLUMNS,
     query: await searchParams,
   });
-  const { filter, isMine, search, pageSize, sort, sorting, listPath, collectedBy, moveTo, canRecord } = view;
+  const { filter, isMine, search, pageSize, sort, sorting, listPath, collectedBy, moveTo, seesMoney, hasActions } = view;
   const showsCollector = collectedBy !== null;
 
   return (
@@ -81,7 +79,7 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
             <p className="max-w-sm text-sm text-muted-foreground">
               {isMine
                 ? "They show here once they pledge or pay. Send them your link, or add the people you want to ask on Leads."
-                : editable
+                : canAdd
                   ? "People show here once they pledge or pay. Add those you still want to ask on Leads."
                   : "People show here once they pledge or pay."}
             </p>
@@ -124,16 +122,22 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
                   <TableHead className="text-right" aria-sort={ariaSort(sort, "pledged")}>
                     <SortHeading {...sorting} by="pledged" title="Pledged" />
                     {/* The balance sits under the pledge there, and so does its heading. */}
-                    <span className="block lg:hidden">
-                      <SortHeading {...sorting} by="balance" title="Balance" />
-                    </span>
+                    {seesMoney && (
+                      <span className="block lg:hidden">
+                        {view.sortsBalance ? <SortHeading {...sorting} by="balance" title="Balance" /> : "Balance"}
+                      </span>
+                    )}
                   </TableHead>
-                  <TableHead className="hidden text-right lg:table-cell">Paid</TableHead>
-                  <TableHead className="hidden text-right lg:table-cell" aria-sort={ariaSort(sort, "balance")}>
-                    <SortHeading {...sorting} by="balance" title="Balance" />
-                  </TableHead>
-                  <TableHead className="hidden lg:table-cell">Status</TableHead>
-                  {editable && (
+                  {seesMoney && (
+                    <>
+                      <TableHead className="hidden text-right lg:table-cell">Paid</TableHead>
+                      <TableHead className="hidden text-right lg:table-cell" aria-sort={ariaSort(sort, "balance")}>
+                        {view.sortsBalance ? <SortHeading {...sorting} by="balance" title="Balance" /> : "Balance"}
+                      </TableHead>
+                      <TableHead className="hidden lg:table-cell">Status</TableHead>
+                    </>
+                  )}
+                  {hasActions && (
                     <TableHead className="w-0">
                       <span className="sr-only">Actions</span>
                     </TableHead>
@@ -179,39 +183,12 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
                         <span className="text-muted-foreground">Not yet</span>
                       )}
                       {/* Without room for every column, the rest sits under the pledge. */}
-                      {c.paid > 0 && (
-                        <span className="block text-muted-foreground lg:hidden">{formatPlainAmount(c.paid)} paid</span>
-                      )}
-                      {c.owed > 0 && (
-                        <span className="block text-muted-foreground lg:hidden">{formatPlainAmount(c.owed)} balance</span>
-                      )}
-                      {c.extra > 0 && (
-                        <span className="block text-muted-foreground lg:hidden">{formatPlainAmount(c.extra)} extra</span>
-                      )}
-                      <span className="mt-1.5 flex justify-end lg:hidden">
-                        <PledgeProgress pledged={c.pledgeAmount} paid={c.paid} owed={c.owed} />
-                      </span>
+                      {c.money && <PaidUnderPledge pledged={c.pledgeAmount} money={c.money} />}
                     </TableCell>
-                    <TableCell className="hidden text-right tabular-nums lg:table-cell">
-                      {c.paid > 0 ? formatPlainAmount(c.paid) : <span className="text-muted-foreground">—</span>}
-                    </TableCell>
-                    <TableCell className="hidden text-right tabular-nums lg:table-cell">
-                      {c.owed > 0 ? (
-                        <span className="font-semibold">{formatPlainAmount(c.owed)}</span>
-                      ) : (
-                        <span className="text-muted-foreground">
-                          {c.extra > 0 ? `${formatPlainAmount(c.extra)} extra` : "—"}
-                        </span>
-                      )}
-                    </TableCell>
-                    <TableCell className="hidden lg:table-cell">
-                      <PledgeProgress pledged={c.pledgeAmount} paid={c.paid} owed={c.owed} />
-                    </TableCell>
-                    {editable && (
+                    {seesMoney && <PaidCells pledged={c.pledgeAmount} money={c.money} />}
+                    {hasActions && (
                       <TableCell>
-                        {(editable === "everyone" || c.collectorId === editable.collectorId) && (
-                          <ContributorActions slug={event.slug} contributor={c} collectors={moveTo} canRecord={canRecord} />
-                        )}
+                        <ContributorActions slug={event.slug} list="contributors" contributor={c} may={c.may} collectors={moveTo} />
                       </TableCell>
                     )}
                   </TableRow>
@@ -229,6 +206,46 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
           </CardContent>
         </Card>
       )}
+    </>
+  );
+}
+
+type Money = Awaited<ReturnType<typeof readPeoplePage>>["people"][number]["money"];
+
+/** What someone paid and still owes, in columns. Dashes for a person whose payments aren't the member's to see. */
+function PaidCells({ pledged, money }: { pledged: number; money: Money }) {
+  const nothing = <span className="text-muted-foreground">—</span>;
+  return (
+    <>
+      <TableCell className="hidden text-right tabular-nums lg:table-cell">
+        {money && money.paid > 0 ? formatPlainAmount(money.paid) : nothing}
+      </TableCell>
+      <TableCell className="hidden text-right tabular-nums lg:table-cell">
+        {money && money.owed > 0 ? (
+          <span className="font-semibold">{formatPlainAmount(money.owed)}</span>
+        ) : money && money.extra > 0 ? (
+          <span className="text-muted-foreground">{formatPlainAmount(money.extra)} extra</span>
+        ) : (
+          nothing
+        )}
+      </TableCell>
+      <TableCell className="hidden lg:table-cell">
+        {money ? <PledgeProgress pledged={pledged} paid={money.paid} owed={money.owed} /> : nothing}
+      </TableCell>
+    </>
+  );
+}
+
+/** The same under the pledge, on small screens. */
+function PaidUnderPledge({ pledged, money: { paid, owed, extra } }: { pledged: number; money: NonNullable<Money> }) {
+  return (
+    <>
+      {paid > 0 && <span className="block text-muted-foreground lg:hidden">{formatPlainAmount(paid)} paid</span>}
+      {owed > 0 && <span className="block text-muted-foreground lg:hidden">{formatPlainAmount(owed)} balance</span>}
+      {extra > 0 && <span className="block text-muted-foreground lg:hidden">{formatPlainAmount(extra)} extra</span>}
+      <span className="mt-1.5 flex justify-end lg:hidden">
+        <PledgeProgress pledged={pledged} paid={paid} owed={owed} />
+      </span>
     </>
   );
 }
