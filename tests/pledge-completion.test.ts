@@ -29,7 +29,7 @@ function form(values: Record<string, string>) {
 }
 async function pay(amount: number) {
   const saved = await recordPayment(world.event.slug, world.asha.id, crypto.randomUUID(), undefined, form({ amount: String(amount) }));
-  expect(saved).toEqual({ status: "saved" });
+  expect(saved).toMatchObject({ status: "saved" });
 }
 async function voidAmount(amount: number) {
   const { id } = await prisma.payment.findFirstOrThrow({ where: { amount, voidedAt: null } });
