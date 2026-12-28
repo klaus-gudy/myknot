@@ -14,14 +14,21 @@ import {
   ComboboxList,
   ComboboxTrigger,
 } from "@/components/ui/combobox"
-import { PERMISSION_CHOICES, broughtBy, offeredPermissions, searchPermission, type Permission } from "@/lib/permissions"
+import {
+  PERMISSION_CHOICES,
+  PERMISSION_LABELS,
+  broughtBy,
+  offeredPermissions,
+  searchPermission,
+  type Permission,
+} from "@/lib/permissions"
 
 type Choice = (typeof PERMISSION_CHOICES)[number]
 
-/** Why a permission can't be changed: a few words for the list, and a line for under the tags. */
+/** Why a permission can't be changed: a few words for the list, and a line for under the badges. */
 type Fixed = { short: string; line: string }
 
-/** Tags for what is chosen, and a list to search and pick more. Saves nothing itself. */
+/** Badges for what is chosen, and a list to search and pick more. Saves nothing itself. */
 export function PermissionEditor({
   saved,
   picked,
@@ -32,7 +39,7 @@ export function PermissionEditor({
   disabled = false,
   onChange,
 }: {
-  /** What is stored now. Tags that aren't in it look new. */
+  /** What is stored now. Badges that aren't in it look new. */
   saved: string[]
   /** What was chosen. Those that come with one of them are shown too. */
   picked: string[]
@@ -52,15 +59,16 @@ export function PermissionEditor({
   const chosen = PERMISSION_CHOICES.filter((choice) => held.includes(choice.permission))
 
   function whyFixed(permission: Permission): Fixed | undefined {
+    const name = PERMISSION_LABELS[permission]
     const roles = covered?.(permission)
-    if (roles) return { short: `from ${roles}`, line: `${permission} comes with ${roles}.` }
+    if (roles) return { short: `from ${roles}`, line: `"${name}" comes with ${roles}.` }
     const parent = broughtBy(held, permission)
-    if (parent) return { short: `with ${parent}`, line: `${permission} comes with ${parent}.` }
+    if (parent) return { short: "included", line: `"${name}" comes with "${PERMISSION_LABELS[parent]}".` }
     if (!mine.includes(permission)) {
-      return { short: "you don't have it", line: `${permission} can't be changed, because you don't have it yourself.` }
+      return { short: "you don't have it", line: `"${name}" can't be changed, because you don't have it yourself.` }
     }
     const lock = held.includes(permission) ? locked?.(permission) : undefined
-    return lock ? { short: "has to stay", line: `${permission} has to stay. ${lock}` } : undefined
+    return lock ? { short: "has to stay", line: `"${name}" has to stay. ${lock}` } : undefined
   }
 
   function toggle(permission: Permission) {
@@ -72,7 +80,7 @@ export function PermissionEditor({
 
   return (
     <div className="grid gap-3">
-      <PermissionTags
+      <PermissionBadges
         held={held}
         empty={empty}
         isNew={(permission) => !saved.includes(permission)}
@@ -80,7 +88,7 @@ export function PermissionEditor({
           whyFixed(permission) === undefined && (
             <button
               type="button"
-              aria-label={`Remove ${permission}`}
+              aria-label={`Remove ${PERMISSION_LABELS[permission]}`}
               disabled={disabled}
               className="-mr-2 flex size-7 items-center justify-center rounded-full outline-none hover:opacity-70 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
               onClick={() => {
@@ -109,7 +117,7 @@ export function PermissionEditor({
           const changed = PERMISSION_CHOICES.find((choice) => next.includes(choice) !== chosen.includes(choice))
           if (changed) toggle(changed.permission)
         }}
-        itemToStringLabel={(choice) => choice.permission}
+        itemToStringLabel={(choice) => PERMISSION_LABELS[choice.permission]}
         filter={(choice, query) => searchPermission(choice, query)}
         autoHighlight
       >
@@ -139,7 +147,7 @@ export function PermissionEditor({
                       <Check className="size-4" />
                     </ComboboxItemIndicator>
                   </span>
-                  <span className="shrink-0">{choice.permission}</span>
+                  <span className="shrink-0">{PERMISSION_LABELS[choice.permission]}</span>
                   {why && <span className="ml-auto truncate text-xs text-muted-foreground">{why.short}</span>}
                 </ComboboxItem>
               )
@@ -147,13 +155,12 @@ export function PermissionEditor({
           </ComboboxList>
         </ComboboxContent>
       </Combobox>
-      <PermissionMeanings />
     </div>
   )
 }
 
-/** Permissions as tags. */
-export function PermissionTags({
+/** Permissions as badges. */
+export function PermissionBadges({
   held,
   empty,
   isNew,
@@ -171,31 +178,12 @@ export function PermissionTags({
       {choices.map(({ permission }) => (
         <li key={permission}>
           <Badge variant={isNew?.(permission) ? "default" : "secondary"} className="h-7 px-2.5">
-            {permission}
+            {PERMISSION_LABELS[permission]}
             {isNew?.(permission) && <span className="sr-only">, not saved yet</span>}
             {action?.(permission)}
           </Badge>
         </li>
       ))}
     </ul>
-  )
-}
-
-/** What every tag allows, for those who want to know. */
-export function PermissionMeanings() {
-  return (
-    <details className="text-sm">
-      <summary className="w-fit cursor-pointer text-muted-foreground underline-offset-4 hover:underline">
-        What do these mean?
-      </summary>
-      <dl className="mt-3 grid gap-3">
-        {PERMISSION_CHOICES.map(({ permission, description }) => (
-          <div key={permission}>
-            <dt className="font-medium">{permission}</dt>
-            <dd className="text-muted-foreground">{description}</dd>
-          </div>
-        ))}
-      </dl>
-    </details>
   )
 }
