@@ -42,7 +42,7 @@ export default async function ContributorPage({ params }: Props) {
     <>
       <div className="grid gap-4">
         <EventLink
-          href={`/e/${event.slug}/contributors${showsCollector && contributor.collectorId !== me.userId ? "?view=everyone" : ""}`}
+          href={`/e/${event.slug}/contributors`}
           className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-4" />
