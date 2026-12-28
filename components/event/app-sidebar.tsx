@@ -20,7 +20,7 @@ import { EventSwitcher } from "@/components/event/event-switcher"
 import { NavUser } from "@/components/event/nav-user"
 import { EVENT_NAV, activeNavItem, eventHref, visibleNav } from "@/components/event/nav"
 
-type EventSummary = { id: string; name: string; slug: string; roleName: string }
+type EventSummary = { id: string; name: string; slug: string; roleNames: string }
 
 export function AppSidebar({
   current,
