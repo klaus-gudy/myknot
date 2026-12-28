@@ -109,7 +109,7 @@ describe("by member", () => {
 });
 
 test("only those who see everyone get what each member brought in", async () => {
-  await giveExtra(world.member, "contributions.view");
+  await giveExtra(world.member, "see_all_contributions");
   const secretary = await addMember(world.event, "Secretary");
   const forUser = async (user: User) => {
     await signInAs(user);
@@ -168,7 +168,7 @@ describe("moving someone to another member", () => {
   test("is refused to a collector, even one who sees everyone", async () => {
     await signInAs(world.neema);
     await expect(move(world.asha.id, world.juma.id)).rejects.toThrow("Not allowed");
-    await giveExtra(world.neema, "contributions.view");
+    await giveExtra(world.neema, "see_all_contributions");
     await expect(move(world.zawadi.id, world.neema.id)).rejects.toThrow("Not allowed");
     expect(await collectorOf(world.asha.id)).toBe(world.neema.id);
     expect(await collectorOf(world.zawadi.id)).toBeNull();
@@ -198,13 +198,13 @@ describe("moving someone to another member", () => {
 test("only those who may collect are offered, including through an extra permission", async () => {
   const names = async () => (await listCollectors(world.event.id)).map((m) => m.name);
   expect(await names()).toEqual(["Juma", "Neema", "Owner", "Treasurer"]);
-  await giveExtra(world.member, "contributions.collect");
+  await giveExtra(world.member, "collect_contributions");
   expect(await names()).toContain("Member");
 });
 
 describe("the tabs", () => {
-  const collects = { isOwner: false, permissions: ["contributions.collect", "contributions.view"] as Permission[] };
-  const onlySees = { isOwner: false, permissions: ["contributions.view"] as Permission[] };
+  const collects = { isOwner: false, permissions: ["collect_contributions", "see_all_contributions"] as Permission[] };
+  const onlySees = { isOwner: false, permissions: ["see_all_contributions"] as Permission[] };
 
   test("open on your own people if you collect, otherwise on everyone", () => {
     expect(contributorTabs("/c", collects).map((t) => t.title)).toEqual(["My people", "Everyone"]);
