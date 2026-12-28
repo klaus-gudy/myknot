@@ -1,29 +1,29 @@
 import { contributionsByMember } from "@/lib/collectors";
-import { visibleContributors, type ContributorScope } from "@/lib/contributor-access";
+import { visibleTotals, type ContributorScope } from "@/lib/contributor-access";
 import { listContributors } from "@/lib/contributors";
 import { can } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 
 /**
  * The figures on an event's dashboard. `contributions` covers only the people
- * this member may see. It is null, and never queried, if that is nobody. Its
- * `byMember`, what each member brought in, is only for those who see everyone.
- * `roleCount` is null for those who may not see roles.
+ * whose totals this member may see. It is null, and never queried, if that is
+ * nobody. Its `byMember`, what each member brought in, has its own permission.
+ * `memberCount` and `roleCount` are null for those who may not see members or roles.
  */
-export async function getDashboardFigures(eventId: string, member: Parameters<typeof visibleContributors>[0]) {
-  const scope = visibleContributors(member);
+export async function getDashboardFigures(eventId: string, member: Parameters<typeof visibleTotals>[0]) {
+  const scope = visibleTotals(member);
   const [memberCount, roleCount, contributions] = await Promise.all([
-    prisma.membership.count({ where: { eventId, status: "ACTIVE" } }),
+    can(member, "see_members") ? prisma.membership.count({ where: { eventId, status: "ACTIVE" } }) : null,
     can(member, "view_roles") ? prisma.role.count({ where: { eventId } }) : null,
-    scope && contributionFigures(eventId, scope),
+    scope && contributionFigures(eventId, scope, can(member, "see_member_totals")),
   ]);
   return { memberCount, roleCount, contributions };
 }
 
-async function contributionFigures(eventId: string, scope: ContributorScope) {
-  if (scope !== "everyone") {
+async function contributionFigures(eventId: string, scope: ContributorScope, byMember: boolean) {
+  if (scope !== "everyone" || !byMember) {
     const { contributors, ...totals } = await listContributors(eventId, scope);
-    return { onlyOwn: true, count: contributors.length, ...totals, byMember: null };
+    return { onlyOwn: scope !== "everyone", count: contributors.length, ...totals, byMember: null };
   }
   // The table and the figures above it come from one list, so they can't disagree.
   const { rows, totals } = await contributionsByMember(eventId);
