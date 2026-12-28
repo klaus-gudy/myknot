@@ -4,6 +4,15 @@ Newest first. Add an entry when a choice would be expensive to reverse, or when 
 
 Entries dated before 2026-12-26 were reconstructed from code comments and commits.
 
+## 2026-12-28: Contacts are chosen on Android, and come from a file on iPhone
+
+From ticket [009](tickets/009-import-from-contacts.md):
+
+- Websites can open the contact picker on Android only. iPhone users choose a contacts file instead. A real picker there would need a native app.
+- We ask for names and numbers only, and save nothing before the preview is accepted.
+- People from contacts have no pledge. It is filled in later, by hand or through a pledge link.
+- If a contact has several numbers, the first valid one is used.
+
 ## 2026-12-28: The payment that completed a pledge is marked in the database
 
 Asked for by the owner, so that Payments can show it in green without adding up everyone's payments each time:
