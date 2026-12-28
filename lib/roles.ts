@@ -1,5 +1,6 @@
 import { memberName } from "@/lib/collectors";
-import { can, compareRoles, lackedPermissions } from "@/lib/permissions";
+import type { Prisma } from "@/lib/generated/prisma/client";
+import { type can, canAssignRole, compareRoles, lackedPermissions } from "@/lib/permissions";
 import { formatPhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 
@@ -20,22 +21,51 @@ export function checkRoleName(typed: string, others: string[]): { name: string; 
   return { name, error: taken && `There is already a role called ${taken}.` };
 }
 
-/** Why the member can't delete this role, or undefined if they can. `holders` is how many people have it. */
-export function whyNotDelete(
-  member: Parameters<typeof can>[0],
-  role: { isDefault: boolean; permissions: string[]; holders: number },
-): string | undefined {
-  if (role.isDefault) return "This is the default role, which new invitees get. An event always needs one.";
-  if (role.holders > 0) {
-    const who = role.holders === 1 ? "1 member still has" : `${role.holders} members still have`;
-    return `${who} this role. Take it away from them on Committee first.`;
-  }
-  if (role.permissions.some((p) => !can(member, p as Parameters<typeof can>[1]))) {
-    return `This role allows more than you may do: ${lackedPermissions(member, role.permissions).join(", ")}.`;
-  }
-}
+type Deletion = {
+  /** Why the member can't delete the role. Left out if they can. */
+  refused?: string;
+  /** How many open invites give the role, and the name of the role they would give instead. */
+  invites: number;
+  invitesWillGive: string;
+};
 
-export const countHolders = { select: { memberships: { where: STILL_HERE } } } as const;
+/** What deleting a role would do, and whether this member may. Null if the event has no such role. */
+export async function checkDelete(
+  db: Prisma.TransactionClient,
+  member: Parameters<typeof can>[0],
+  eventId: string,
+  id: string,
+): Promise<Deletion | null> {
+  const role = await db.role.findFirst({
+    where: { id, eventId },
+    include: {
+      _count: {
+        select: {
+          memberships: { where: STILL_HERE },
+          invitations: { where: { status: "PENDING", expiresAt: { gt: new Date() } } },
+        },
+      },
+    },
+  });
+  if (!role) return null;
+  const fallback = await db.role.findFirstOrThrow({ where: { eventId, isDefault: true } });
+  const { memberships: holders, invitations: invites } = role._count;
+
+  function whyNot() {
+    if (role!.isDefault) return "This is the default role, which new invitees get. An event always needs one.";
+    if (holders > 0) {
+      const who = holders === 1 ? "1 member still has" : `${holders} members still have`;
+      return `${who} this role. Take it away from them on Committee first.`;
+    }
+    const lacked = lackedPermissions(member, role!.permissions);
+    if (lacked.length > 0) return `This role allows more than you may do: ${lacked.join(", ")}.`;
+    // Otherwise deleting a small role would be a way to give someone more than you have.
+    if (invites > 0 && !canAssignRole(member, fallback.permissions)) {
+      return `Open invites with this role would give ${fallback.name} instead, which allows more than you may do: ${lackedPermissions(member, fallback.permissions).join(", ")}.`;
+    }
+  }
+  return { refused: whyNot(), invites, invitesWillGive: fallback.name };
+}
 
 /** The event's roles with how many members have each, most senior first. */
 export async function listRoles(eventId: string) {
@@ -61,8 +91,6 @@ export async function getRole(eventId: string, id: string) {
       name: true,
       permissions: true,
       isDefault: true,
-      _count: countHolders,
-      invitations: { where: { status: "PENDING", expiresAt: { gt: new Date() } }, select: { id: true } },
       memberships: {
         where: ACTIVE,
         select: { membership: { select: { id: true, user: { select: { name: true, phone: true } } } } },
@@ -70,9 +98,9 @@ export async function getRole(eventId: string, id: string) {
     },
   });
   if (!role) return null;
-  const { memberships, invitations, _count, ...rest } = role;
+  const { memberships, ...rest } = role;
   const members = memberships
     .map(({ membership: { id, user } }) => ({ id, name: memberName(user), phone: formatPhone(user.phone) }))
     .sort((a, b) => a.name.localeCompare(b.name));
-  return { ...rest, members, holders: _count.memberships, invitesWaiting: invitations.length };
+  return { ...rest, members };
 }
