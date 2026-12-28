@@ -72,6 +72,7 @@ test("the dashboard shows the same totals, without another event's money", async
   expect((await getDashboardFigures(event.id, OWNER)).contributions).toEqual({
     onlyOwn: false,
     count: 1,
+    leads: 0,
     totalPledged: 50_000,
     totalReceived: 20_000,
     totalOwed: 30_000,
