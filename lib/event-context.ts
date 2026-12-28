@@ -35,6 +35,6 @@ export async function requireContributorView(slug: string) {
 /** Like getEventContext, but 404s for members who may not see roles. */
 export async function requireRoleView(slug: string) {
   const context = await getEventContext(slug);
-  if (!can(context.me, "roles.view")) notFound();
+  if (!can(context.me, "view_roles")) notFound();
   return context;
 }
