@@ -1,6 +1,6 @@
 # Roadmap
 
-**Now:** Phases 0 to 4c are done. Next is ticket [007](tickets/007-roles-and-permissions.md) for phase 4d: all 3 slices are built: a member can have several roles, roles have their own page, and a committee can create its own. Closing the phase is next, then Budget.
+**Now:** Phases 0 to 4d are done. Next is phase 5, Budget. It starts with `/analyze-ticket`.
 
 Status words: `planned`, `in progress`, `done`. A phase is done only when every line under "Done when" has been checked in the running app or by a test. The order after phase 2 is a proposal.
 
@@ -52,7 +52,7 @@ Outcome: a pledge counts at once, a payment is one number, and each screen shows
 
 Ticket: [006-simpler-collecting](tickets/006-simpler-collecting.md). Its acceptance checks are the finish line. Comes from the owner trying the app with a lot of data.
 
-## Phase 4d: Roles and permissions (in progress)
+## Phase 4d: Roles and permissions (done)
 
 Outcome: roles have their own page where permissions are added and removed, and a member can have several roles.
 
@@ -79,3 +79,4 @@ Outcome: real events can use it safely. Includes phone verification by code (OTP
 - Invite links carry the token in the address. Before launch, make sure the production server or proxy does not write those addresses to its access logs.
 - "Record payment" needs HTTPS or localhost, because it uses `crypto.randomUUID`. It won't open on a phone that visits a plain `http://` address.
 - A friendlier "not found" page with a way back. Today it is the plain Next.js one.
+- A history of who changed which permission. Worth a look before launch.
