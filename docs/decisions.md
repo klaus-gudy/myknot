@@ -11,6 +11,7 @@ From ticket [008](tickets/008-permission-tags.md), after the owner tried the Rol
 - A permission has one name, such as `invite_members`, on screen, in the code and in the database. This replaces the names with a dot and the titles in plain words. Entries and tickets from before keep the old names.
 - What a tag means is explained beside the list, not in it, and the search also finds plain words.
 - A role's permissions are chosen first and saved together, like one person's. This replaces saving at each click.
+- One person's extras are shown on Committee only to those with `view_roles`, like what a role allows. Everyone who can change extras has it.
 
 ## 2026-12-28: A member can have several roles, and permissions are never kept in the login
 
