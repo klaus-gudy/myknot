@@ -147,6 +147,9 @@ describe("editing and deleting a contributor", () => {
       totalPledged: 80_000,
       totalReceived: 0,
       totalOwed: 80_000,
+      receivedThisWeek: 0,
+      pledgedBy: 1,
+      owedBy: 1,
     });
   });
 
