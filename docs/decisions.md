@@ -6,7 +6,7 @@ Entries dated before 2026-12-26 were reconstructed from code comments and commit
 
 ## 2026-12-28: A member can have several roles, and permissions are never kept in the login
 
-From ticket [007](tickets/007-roles-and-permissions.md). Approved, not built yet:
+From ticket [007](tickets/007-roles-and-permissions.md). Built on 2026-12-28:
 
 - Permissions are read from the database on every request, not put in an access token. A change works on the next click, and access that is taken away is gone at once instead of at the next login.
 - A member may do everything any of their roles allows, plus their extras. Everyone keeps at least one role. An invite carries one.
@@ -27,7 +27,7 @@ From ticket [006](tickets/006-simpler-collecting.md), after the owner tried the 
 
 ## 2026-12-27: Payments have their own page, beside the pledges they go towards
 
-From ticket [005](tickets/005-payments-page.md). Approved, not built yet:
+From ticket [005](tickets/005-payments-page.md). Built on 2026-12-28:
 
 - Whoever sees a contributor sees their payments, on the Payments page too. Collectors see only those of their own people.
 - Beside each payment is where the pledge stands now, not what was left at the time. That stays right after a void or a changed pledge.
