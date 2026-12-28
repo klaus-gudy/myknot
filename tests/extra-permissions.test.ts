@@ -6,7 +6,7 @@ import { visibleNav } from "@/components/event/nav";
 import { getDashboardFigures } from "@/lib/dashboard";
 import { requireContributorView } from "@/lib/event-context";
 import { getEventForMember } from "@/lib/events";
-import { can, combinePermissions, extraPermissionLabels, type Permission } from "@/lib/permissions";
+import { can, combinePermissions, personalPermissions, type Permission } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { addMember, createEvent, joinAs, redirectOf, roleNamed, signInAs, signOut } from "./helpers";
 
@@ -47,7 +47,7 @@ describe("an extra permission", () => {
   test("works in actions, pages, the menu and the dashboard, and the role stays the same", async () => {
     const { event, member } = await setup();
     const colleague = await addMember(event, "Member");
-    expect(await give(event, member, "contributions.record")).toBeUndefined();
+    expect(await give(event, member, "handle_contribution")).toBeUndefined();
 
     await signInAs(member);
     expect(await addContributor(event)).toEqual({ status: "saved" });
@@ -64,7 +64,7 @@ describe("an extra permission", () => {
 
   test("to invite lets them invite, but only into roles within their own access", async () => {
     const { event, member } = await setup();
-    await give(event, member, "members.invite");
+    await give(event, member, "invite_members");
     await signInAs(member);
 
     const invite = async (name: string) => {
@@ -77,7 +77,7 @@ describe("an extra permission", () => {
 
   test("stops working when it is taken away", async () => {
     const { event, member } = await setup();
-    await give(event, member, "contributions.record");
+    await give(event, member, "handle_contribution");
     await give(event, member);
     expect(await extrasOf(event, member)).toEqual([]);
 
@@ -89,7 +89,7 @@ describe("an extra permission", () => {
     const { event, member } = await setup();
     const other = await createEvent("Other");
     await joinAs(other.event, member, "Member");
-    await give(event, member, "contributions.record");
+    await give(event, member, "handle_contribution");
 
     await signInAs(member);
     await expect(addContributor(other.event)).rejects.toThrow("Not allowed");
@@ -97,7 +97,7 @@ describe("an extra permission", () => {
 
   test("is gone when someone who left joins again", async () => {
     const { event, owner, member } = await setup();
-    await give(event, member, "roles.manage");
+    await give(event, member, "manage_permission");
     await prisma.membership.updateMany({ where: { userId: member.id }, data: { status: "LEFT" } });
 
     const role = await roleNamed(event, "Member");
@@ -115,83 +115,83 @@ describe("giving permissions", () => {
   test("a Chairperson can", async () => {
     const { event, member } = await setup();
     await signInAs(await addMember(event, "Chairperson"));
-    expect(await give(event, member, "members.invite")).toBeUndefined();
-    expect(await extrasOf(event, member)).toEqual(["members.invite"]);
+    expect(await give(event, member, "invite_members")).toBeUndefined();
+    expect(await extrasOf(event, member)).toEqual(["invite_members"]);
   });
 
   test.each(["Secretary", "Treasurer", "Committee", "Member"])("a %s cannot", async (roleName) => {
     const { event, member } = await setup();
     await signInAs(await addMember(event, roleName));
-    await expect(give(event, member, "members.invite")).rejects.toThrow("Not allowed");
+    await expect(give(event, member, "invite_members")).rejects.toThrow("Not allowed");
     expect(await extrasOf(event, member)).toEqual([]);
   });
 
   test("nobody can change their own, not even through an extra permission", async () => {
     const { event, member } = await setup();
-    await put(event, member, "roles.manage");
+    await put(event, member, "manage_permission");
     await signInAs(member);
-    await expect(give(event, member, "roles.manage", "contributions.record")).rejects.toThrow("Not allowed");
-    expect(await extrasOf(event, member)).toEqual(["roles.manage"]);
+    await expect(give(event, member, "manage_permission", "handle_contribution")).rejects.toThrow("Not allowed");
+    expect(await extrasOf(event, member)).toEqual(["manage_permission"]);
   });
 
   test("a permission they lack can be neither given nor taken away", async () => {
     const { event, member } = await setup();
     const giver = await addMember(event, "Secretary");
-    await put(event, giver, "roles.manage");
-    await put(event, member, "contributions.view");
+    await put(event, giver, "manage_permission");
+    await put(event, member, "see_all_contributions");
     await signInAs(giver);
 
     const refused = { error: expect.stringContaining("have yourself") };
-    expect(await give(event, member, "contributions.view", "contributions.record")).toEqual(refused);
+    expect(await give(event, member, "see_all_contributions", "handle_contribution")).toEqual(refused);
     expect(await give(event, member)).toEqual(refused);
     // Leaving it as it is doesn't get in the way of a change they may make.
-    expect(await give(event, member, "contributions.view", "members.invite")).toBeUndefined();
-    expect(await extrasOf(event, member)).toEqual(["contributions.view", "members.invite"]);
+    expect(await give(event, member, "see_all_contributions", "invite_members")).toBeUndefined();
+    expect(await extrasOf(event, member)).toEqual(["invite_members", "see_all_contributions"]);
   });
 
   test("nothing a role already covers is stored, and one given before is kept", async () => {
     const { event } = await setup();
     const treasurer = await addMember(event, "Treasurer");
-    await give(event, treasurer, "contributions.record", "members.invite");
-    expect(await extrasOf(event, treasurer)).toEqual(["members.invite"]);
+    await give(event, treasurer, "handle_contribution", "invite_members");
+    expect(await extrasOf(event, treasurer)).toEqual(["invite_members"]);
 
-    await put(event, treasurer, "contributions.view", "members.invite");
+    await put(event, treasurer, "see_all_contributions", "invite_members");
     await give(event, treasurer);
-    expect(await extrasOf(event, treasurer)).toEqual(["contributions.view"]);
+    expect(await extrasOf(event, treasurer)).toEqual(["see_all_contributions"]);
   });
 
   test("refuses the owner, people who left, other events, outsiders and made-up permissions", async () => {
     const { event, owner, member } = await setup();
     const chair = await addMember(event, "Chairperson");
     await signInAs(chair);
-    expect(await give(event, owner, "members.invite")).toEqual({ error: expect.stringContaining("owner") });
+    expect(await give(event, owner, "invite_members")).toEqual({ error: expect.stringContaining("owner") });
 
     await expect(give(event, member, "money.print" as Permission)).rejects.toThrow("Invalid");
     // Real, but nothing uses it yet, so it isn't offered.
-    await expect(give(event, member, "budget.manage")).rejects.toThrow("Invalid");
+    await expect(give(event, member, "manage_budget")).rejects.toThrow("Invalid");
     await expect(setExtraPermissions(event.slug, { not: "" } as never, [])).rejects.toThrow("Invalid");
 
     const other = await createEvent("Other");
     const theirs = await membership(other.event, other.owner);
-    expect(await setExtraPermissions(event.slug, theirs.id, ["members.invite"])).toEqual({
+    expect(await setExtraPermissions(event.slug, theirs.id, ["invite_members"])).toEqual({
       error: expect.stringContaining("no longer a member"),
     });
 
     await prisma.membership.updateMany({ where: { userId: member.id }, data: { status: "LEFT" } });
-    expect(await give(event, member, "members.invite")).toEqual({ error: expect.stringContaining("no longer") });
+    expect(await give(event, member, "invite_members")).toEqual({ error: expect.stringContaining("no longer") });
     expect(await extrasOf(event, member)).toEqual([]);
 
     await signInAs(other.owner);
-    await expect(give(event, chair, "members.invite")).rejects.toThrow("Not a member");
+    await expect(give(event, chair, "invite_members")).rejects.toThrow("Not a member");
     signOut();
-    expect(await redirectOf(give(event, chair, "members.invite"))).toBe("/login");
+    expect(await redirectOf(give(event, chair, "invite_members"))).toBe("/login");
   });
 });
 
 test("handling money always comes with seeing contributions", () => {
-  expect(can({ isOwner: false, permissions: combinePermissions(["contributions.record"]) }, "contributions.view")).toBe(true);
-  expect(extraPermissionLabels(["event.view"], ["contributions.record", "contributions.view"])).toEqual([
-    "Handle contributions and money",
+  expect(can({ isOwner: false, permissions: combinePermissions(["handle_contribution"]) }, "see_all_contributions")).toBe(true);
+  expect(personalPermissions(["view_event"], ["handle_contribution", "see_all_contributions"])).toEqual([
+    "handle_contribution",
   ]);
-  expect(extraPermissionLabels(["contributions.view"], ["contributions.view"])).toEqual([]);
+  expect(personalPermissions(["see_all_contributions"], ["see_all_contributions"])).toEqual([]);
 });
