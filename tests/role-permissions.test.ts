@@ -83,9 +83,9 @@ describe("changing a role", () => {
   test("one that comes with another can't be removed before it", async () => {
     const { event } = await setup();
     expect(await remove(event, "Treasurer", "see_all_contributions")).toEqual({
-      error: expect.stringContaining("handle_contribution"),
+      error: expect.stringContaining("Handle contributions and money"),
     });
-    expect(await remove(event, "Chairperson", "view_roles")).toEqual({ error: expect.stringContaining("manage_permission") });
+    expect(await remove(event, "Chairperson", "view_roles")).toEqual({ error: expect.stringContaining("Manage permissions") });
     expect(await permissionsOf(event, "Treasurer")).toEqual(byDefault("Treasurer"));
   });
 
@@ -102,7 +102,7 @@ describe("changing a role", () => {
 
     // The second can't be removed, so the first isn't added either.
     expect(await change(event, "Secretary", { added: ["invite_members"], removed: ["see_all_contributions"] })).toEqual({
-      error: "see_all_contributions comes with handle_contribution. Remove that first.",
+      error: '"See everyone\'s contributions" comes with "Handle contributions and money". Remove that first.',
     });
     expect(await permissionsOf(event, "Secretary")).toEqual(now);
 
@@ -298,11 +298,11 @@ describe("seeing roles", () => {
 describe("the search", () => {
   const found = (query: string) => PERMISSION_CHOICES.filter((c) => searchPermission(c, query)).map((c) => c.permission);
 
-  test("finds a permission by its tag or by plain words", () => {
+  test("finds a permission by its name, other words for it, or its tag", () => {
     expect(found("money")).toEqual(["handle_contribution"]);
     expect(found("INVITE")).toEqual(["invite_members"]);
-    // The tag as it is written, and plain words that only the description has.
     expect(found("view_ro")).toEqual(["view_roles"]);
+    expect(found("everyone's")).toEqual(["see_all_contributions"]);
     expect(found("void")).toEqual(["handle_contribution"]);
     expect(found(" payments  record ")).toEqual(["handle_contribution"]);
   });
