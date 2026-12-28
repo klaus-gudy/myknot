@@ -130,8 +130,8 @@ const OWN_PEOPLE: Permission[] = [
 const OWN_MONEY: Permission[] = ["record_own_payments", "void_own_payments"];
 
 // Created for every new event. The owner can rename, edit or delete them later.
-// None sees another member's people, payments, totals, imports or invites: the
-// owner adds that where it is needed. Deleting or transferring the event is
+// Only the Treasurer sees other members' people and payments. Nobody but the
+// owner sees others' totals, imports or invites, until the owner adds that. Deleting or transferring the event is
 // owner-only and is not a permission.
 export const DEFAULT_ROLES: DefaultRole[] = [
   {
@@ -158,7 +158,20 @@ export const DEFAULT_ROLES: DefaultRole[] = [
     name: "Secretary",
     permissions: ["view_event", "see_members", "manage_member_roles", "invite_members", "manage_tasks"],
   },
-  { name: "Treasurer", permissions: ["view_event", ...OWN_PEOPLE, ...OWN_MONEY, "manage_budget"] },
+  {
+    name: "Treasurer",
+    permissions: [
+      "view_event",
+      ...OWN_PEOPLE,
+      ...OWN_MONEY,
+      // The money comes to them, whoever collected it.
+      "see_all_leads",
+      "see_all_contributors",
+      "see_all_payments",
+      "record_all_payments",
+      "manage_budget",
+    ],
+  },
   { name: "Committee", permissions: ["view_event", ...OWN_PEOPLE, "manage_tasks"] },
   { name: "Member", permissions: ["view_event"], isDefault: true },
 ];
