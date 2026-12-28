@@ -1,6 +1,6 @@
 # 011: Everyone sees only their own data, unless a permission says more
 
-- **Status:** approved (2026-12-29, no owner review)
+- **Status:** done (2026-12-29, built without owner review)
 - **Phase:** 4h
 - **Created:** 2026-12-29
 
@@ -46,7 +46,7 @@ Assumed: "their own data" for money is the payments of their own people, whoever
 ## Proposed change
 
 - **Data:** a table `Import` (event, member, time, added, filled, left out). One migration turns the old permissions into new ones.
-- **Permissions:** 11 become 46, of which 43 are offered on screen, in 8 groups. "→" is what comes with it.
+- **Permissions:** 11 become 44, of which 40 are offered on screen, in 8 groups. "→" is what comes with it.
 
 | Module | Own | Everyone's |
 |---|---|---|
@@ -92,17 +92,17 @@ Access by default, for new events and untouched roles:
 
 ## Acceptance checks
 
-- [ ] 1. With only default roles, nobody but the owner sees another member's leads, contributors, payments, imports, invites or totals
-- [ ] 2. Each "everyone's" permission opens its own module and no other
-- [ ] 3. A member cannot edit, delete, move, record for, or void a payment of someone else's person, also by calling the action directly
-- [ ] 4. Without payments, Contributors shows no paid amount, balance or status, and can't be ordered by balance
-- [ ] 5. Without contributors, Payments shows no phone or pledge
-- [ ] 6. Without "See the other members", Committee shows only yourself; phones need their own permission
-- [ ] 7. Someone who invites sees and cancels only their own invites
-- [ ] 8. An import is listed for whoever made it, and for others only with "See everyone's imports"
-- [ ] 9. The migration resets untouched default roles, and changed roles and extras allow what they did before
-- [ ] 10. Nobody can give a permission they lack
-- [ ] 11. Permissions are grouped by module, and the changed screens fit at phone width (375px)
+- [x] 1. With only default roles, nobody but the owner sees another member's leads, contributors, payments, imports, invites or totals
+- [x] 2. Each "everyone's" permission opens its own module and no other
+- [x] 3. A member cannot edit, delete, move, record for, or void a payment of someone else's person, also by calling the action directly
+- [x] 4. Without payments, Contributors shows no paid amount, balance or status, and can't be ordered by balance
+- [x] 5. Without contributors, Payments shows no phone or pledge
+- [x] 6. Without "See the other members", Committee shows only yourself; phones need their own permission
+- [x] 7. Someone who invites sees and cancels only their own invites
+- [x] 8. An import is listed for whoever made it, and for others only with "See everyone's imports"
+- [x] 9. The migration resets untouched default roles, and changed roles and extras allow what they did before
+- [x] 10. Nobody can give a permission they lack
+- [x] 11. Permissions are grouped by module, and the changed screens fit at phone width (375px)
 
 ## Slices
 
@@ -111,20 +111,26 @@ Access by default, for new events and untouched roles:
 - **Result:** the new permissions work on every page and in every action, and existing events are moved over.
 - **Touches:** permissions, contributor access, a migration, all pages and actions.
 - **Checks:** 1 to 7, 9, 10.
-- **Status:** planned
+- **Status:** done
 
 ### Slice 2: Imports
 
 - **Result:** a page with imports.
 - **Touches:** a table, the import action, a page, the menu.
 - **Checks:** 8.
-- **Status:** planned
+- **Status:** done
 
 ### Slice 3: Permissions grouped by module
 
-- **Result:** 43 permissions are quick to find.
+- **Result:** 40 permissions are quick to find.
 - **Touches:** the permission editor, the Roles pages.
 - **Checks:** 11.
-- **Status:** planned
+- **Status:** done
 
 ## Build notes
+
+- Checks 1 to 10 are covered by tests, mostly `tests/isolation.test.ts` and `tests/own-data-migration.test.ts`. In the browser: the Treasurer's pages, someone else's person by address (404), an import with a wrong row and a row that is someone else's, a member with only "See everyone's payments", the owner's pages, and the role page at 375px.
+- "Record everyone's payments" brings seeing everyone's contributors and payments. It doesn't bring leads: a first payment from someone else's lead also needs "See everyone's leads".
+- On the Payments page the filter "Recorded by" names the members who recorded the payments shown, also without "See the other members".
+- A changed role keeps "See the other members" and their phone numbers, because every member could see them before.
+- A running `npm run dev` has to be restarted after the migration, or the Imports page fails: it holds the old database client.
