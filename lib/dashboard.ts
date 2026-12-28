@@ -1,18 +1,20 @@
 import { contributionsByMember } from "@/lib/collectors";
 import { visibleContributors, type ContributorScope } from "@/lib/contributor-access";
 import { listContributors } from "@/lib/contributors";
+import { can } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 
 /**
  * The figures on an event's dashboard. `contributions` covers only the people
  * this member may see. It is null, and never queried, if that is nobody. Its
  * `byMember`, what each member brought in, is only for those who see everyone.
+ * `roleCount` is null for those who may not see roles.
  */
 export async function getDashboardFigures(eventId: string, member: Parameters<typeof visibleContributors>[0]) {
   const scope = visibleContributors(member);
   const [memberCount, roleCount, contributions] = await Promise.all([
     prisma.membership.count({ where: { eventId, status: "ACTIVE" } }),
-    prisma.role.count({ where: { eventId } }),
+    can(member, "roles.view") ? prisma.role.count({ where: { eventId } }) : null,
     scope && contributionFigures(eventId, scope),
   ]);
   return { memberCount, roleCount, contributions };
