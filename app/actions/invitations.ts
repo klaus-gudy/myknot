@@ -110,7 +110,12 @@ export async function acceptInvitation(token: string) {
   const roleId = invitation.role.id;
 
   const joined = await prisma.$transaction(async (tx) => {
-    // Claim the invitation first, so two clicks can't both accept it.
+    // The role can't be deleted from here on. If it just was, the invite now
+    // gives the default role, which its page shows before they accept.
+    const role = await tx.$queryRaw<unknown[]>`SELECT 1 FROM "Role" WHERE "id" = ${roleId} FOR SHARE`;
+    if (role.length === 0) return false;
+
+    // Claim the invitation before joining, so two clicks can't both accept it.
     const claimed = await tx.invitation.updateMany({
       where: { id: invitation.id, status: "PENDING" },
       data: { status: "ACCEPTED", acceptedById: session.userId, acceptedAt: new Date() },
