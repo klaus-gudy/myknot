@@ -27,7 +27,7 @@ Use these words in the interface, the code and the tickets.
 |---|---|
 | Event | The thing being planned. All data belongs to one event |
 | Member | A user who has joined an event, with one or more roles in it |
-| Permission | Something a member may do. Comes from any of their roles, or is given to one person as an extra. Never call these "powers" |
+| Permission | Something a member may do. Comes from any of their roles, or is given to one person as an extra. Shown as its tag, such as `invite_members`. Never call these "powers" |
 | Contributor | A person supporting the event with money. Needs no account |
 | Collector | A member who collects from their own people, and sees only those |
 | Pledge link | A member's own link, where their people pledge without an account. A pledge counts at once |
