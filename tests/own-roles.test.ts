@@ -59,14 +59,14 @@ describe("creating a role", () => {
     const role = await roleNamed(event, "Gate cashier");
     expect(path).toBe(`/e/${event.slug}/roles/${role.id}`);
     // Seeing the event is what every member can do.
-    expect(role).toMatchObject({ permissions: ["event.view"], isDefault: false });
+    expect(role).toMatchObject({ permissions: ["view_event"], isDefault: false });
 
-    await addRolePermission(event.slug, role.id, "contributions.record");
+    await addRolePermission(event.slug, role.id, "handle_contribution");
     const membership = await prisma.membership.findFirstOrThrow({ where: { userId: member.id } });
     expect(await setMemberRoles(event.slug, membership.id, [role.id])).toBeUndefined();
     expect(await getEventForMember(event.slug, member.id)).toMatchObject({
       roleNames: "Gate cashier",
-      me: { permissions: expect.arrayContaining(["contributions.record"]) },
+      me: { permissions: expect.arrayContaining(["handle_contribution"]) },
     });
   });
 
@@ -165,14 +165,14 @@ describe("deleting a role", () => {
 
   test("can't turn an open invite into more than the person deleting may do", async () => {
     const { event } = await setup();
-    await addRolePermission(event.slug, (await roleNamed(event, "Member")).id, "contributions.view");
+    await addRolePermission(event.slug, (await roleNamed(event, "Member")).id, "see_all_contributions");
     await create(event, "Helper");
     const { token } = await invite(event, "Helper");
     const manager = await addMember(event, "Secretary");
-    await prisma.membership.updateMany({ where: { userId: manager.id }, data: { extraPermissions: ["roles.manage"] } });
+    await prisma.membership.updateMany({ where: { userId: manager.id }, data: { extraPermissions: ["manage_permission"] } });
     await signInAs(manager);
     expect(await remove(event, "Helper")).toEqual({
-      error: "Open invites with this role would give Member instead, which allows more than you may do: See everyone's contributions.",
+      error: "Open invites with this role would give Member instead, which allows more than you may do: see_all_contributions.",
     });
     // Without the invite nothing is given out.
     await prisma.invitation.update({ where: { tokenHash: hashToken(token) }, data: { status: "REVOKED" } });
@@ -218,10 +218,10 @@ describe("deleting a role", () => {
   test("needs every permission it holds", async () => {
     const { event } = await setup();
     const manager = await addMember(event, "Member");
-    await giveExtra(manager, "roles.manage", "members.invite", "members.manage");
+    await giveExtra(manager, "manage_permission", "invite_members", "manage_member_roles");
     await signInAs(manager);
     // Names one that is on no screen, too.
-    expect(await remove(event, "Secretary")).toEqual({ error: "This role allows more than you may do: Manage tasks." });
+    expect(await remove(event, "Secretary")).toEqual({ error: "This role allows more than you may do: manage_tasks." });
     await create(event, "Helper");
     expect(await redirectOf(remove(event, "Helper"))).toBe(`/e/${event.slug}/roles`);
   });
@@ -237,10 +237,10 @@ describe("who can create, rename and delete roles", () => {
     expect(await namesOf(event)).toEqual(DEFAULTS);
   });
 
-  test.each(["Secretary", "Treasurer", "Committee", "Member"])("a %s cannot, not even with See roles", async (roleName) => {
+  test.each(["Secretary", "Treasurer", "Committee", "Member"])("a %s cannot, not even with view_roles", async (roleName) => {
     const { event } = await setup();
     const member = await addMember(event, roleName);
-    await giveExtra(member, "roles.view");
+    await giveExtra(member, "view_roles");
     await signInAs(member);
     await expect(refusedCreate(event, "Cashier")).rejects.toThrow("Not allowed");
     await expect(rename(event, "Member", "Guest")).rejects.toThrow("Not allowed");
