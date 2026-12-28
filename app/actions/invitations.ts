@@ -117,17 +117,20 @@ export async function acceptInvitation(token: string) {
     });
     if (claimed.count !== 1) return false;
 
-    await tx.membership.upsert({
+    const membership = await tx.membership.upsert({
       where: { eventId_userId: { eventId: invitation.eventId, userId: session.userId } },
-      // Someone who left (or was suspended) and is invited back rejoins with the
-      // new role, and without permissions they were given before.
-      update: { status: "ACTIVE", roleId, invitedById: invitation.invitedById, extraPermissions: [] },
+      // Someone who left (or was suspended) and is invited back rejoins with only
+      // the new role, and without permissions they were given before.
+      update: { status: "ACTIVE", invitedById: invitation.invitedById, extraPermissions: [] },
       create: {
         eventId: invitation.eventId,
         userId: session.userId,
-        roleId,
         invitedById: invitation.invitedById,
       },
+    });
+    await tx.membershipRole.deleteMany({ where: { membershipId: membership.id } });
+    await tx.membershipRole.create({
+      data: { membershipId: membership.id, roleId, eventId: invitation.eventId },
     });
 
     await tx.user.updateMany({
