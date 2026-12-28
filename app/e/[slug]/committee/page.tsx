@@ -220,7 +220,7 @@ export default async function CommitteePage({ params }: PageProps<"/e/[slug]/com
                             </span>
                           </TableCell>
                           <TableCell className="whitespace-normal">
-                            {invite.role?.name ?? defaultRole?.name}
+                            {invite.role?.name ?? roles.find((role) => role.isDefault)?.name}
                             <span className="block text-muted-foreground lg:hidden">
                               Expires {formatTime(invite.expiresAt)}
                             </span>
