@@ -5,6 +5,7 @@ import { listCollectors } from "@/lib/collectors";
 import { collectorOfNew, contributorsIn, visibleContributors } from "@/lib/contributor-access";
 import { checkContributor, type ContributorValues } from "@/lib/contributor-input";
 import { Prisma } from "@/lib/generated/prisma/client";
+import { markCompletingPayments } from "@/lib/pledge-completion";
 import { prisma } from "@/lib/prisma";
 
 export type ContributorFormState =
@@ -93,7 +94,11 @@ export async function updateContributor(
   if (!data) return { status: "error", fieldErrors, values };
 
   try {
-    const updated = await prisma.contributor.updateMany({ where: { ...contributorsIn(event.id, scope), id }, data });
+    const updated = await prisma.$transaction(async (tx) => {
+      const changed = await tx.contributor.updateMany({ where: { ...contributorsIn(event.id, scope), id }, data });
+      if (changed.count > 0) await markCompletingPayments(tx, event.id, id);
+      return changed;
+    });
     if (updated.count === 0) {
       return {
         status: "error",
