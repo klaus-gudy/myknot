@@ -1,6 +1,7 @@
 "use server";
 
 import { contributionsChanged, requireId, requireRecorder } from "@/lib/action-context";
+import type { PeopleList } from "@/lib/contributor-access";
 import { pageOfContributors } from "@/lib/contributors";
 import { formatTime } from "@/lib/dates";
 import { Prisma } from "@/lib/generated/prisma/client";
@@ -8,12 +9,12 @@ import { cleanSearch } from "@/lib/list-params";
 import { AMOUNT_ERROR, formatAmount, parseAmount } from "@/lib/money";
 import { pledgeStanding } from "@/lib/payment-list";
 import { formatPhone } from "@/lib/phone";
-import { lockContributor, markCompletingPayments } from "@/lib/pledge-completion";
+import { changeContributions } from "@/lib/pledge-completion";
 import { prisma } from "@/lib/prisma";
 
 export type PaymentFormState =
   | { status: "error"; amount: string; amountError?: string; formError?: string }
-  | { status: "saved" }
+  | { status: "saved"; movedTo?: PeopleList }
   | undefined;
 
 /** Someone a payment can be recorded for. `standing` is where their pledge stands, in words. */
@@ -63,16 +64,17 @@ export async function recordPayment(
   if (!amount) return { status: "error", amount: typed, amountError: AMOUNT_ERROR };
   const failed = (formError: string): PaymentFormState => ({ status: "error", amount: typed, formError });
 
+  let movedTo: PeopleList | undefined;
   try {
-    const found = await prisma.$transaction(async (tx) => {
-      if (!(await lockContributor(tx, event.id, payerId))) return false;
-      await tx.payment.create({
-        data: { ...submission, amount, contributorId: payerId, recordedById: session.userId },
-      });
-      await markCompletingPayments(tx, event.id, payerId);
-      return true;
-    });
-    if (!found) return failed(CONTRIBUTOR_GONE);
+    const done = await prisma.$transaction((tx) =>
+      changeContributions(tx, event.id, payerId, () =>
+        tx.payment.create({
+          data: { ...submission, amount, contributorId: payerId, recordedById: session.userId },
+        }),
+      ),
+    );
+    if (!done) return failed(CONTRIBUTOR_GONE);
+    movedTo = done.movedTo;
   } catch (error) {
     if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
 
@@ -86,12 +88,12 @@ export async function recordPayment(
   }
 
   contributionsChanged(event.id);
-  return { status: "saved" };
+  return { status: "saved", movedTo };
 }
 
 export type VoidFormState =
   | { status: "error"; reason: string; reasonError?: string; formError?: string }
-  | { status: "saved" }
+  | { status: "saved"; movedTo?: PeopleList }
   | undefined;
 
 const MAX_REASON = 200;
@@ -116,20 +118,19 @@ export async function voidPayment(
 
   const found = await prisma.payment.findFirst({ where: payment, select: { contributorId: true } });
   if (!found) return { status: "error", reason, formError: "This payment could not be found." };
-  const voided = await prisma.$transaction(async (tx) => {
-    await lockContributor(tx, event.id, found.contributorId);
-    // Only a payment that still counts matches, so two people can't both void it.
-    const changed = await tx.payment.updateMany({
-      where: { ...payment, voidedAt: null },
-      data: { voidedAt: new Date(), voidedById: session.userId, voidReason: reason },
-    });
-    await markCompletingPayments(tx, event.id, found.contributorId);
-    return changed;
-  });
+  const done = await prisma.$transaction((tx) =>
+    changeContributions(tx, event.id, found.contributorId, () =>
+      // Only a payment that still counts matches, so two people can't both void it.
+      tx.payment.updateMany({
+        where: { ...payment, voidedAt: null },
+        data: { voidedAt: new Date(), voidedById: session.userId, voidReason: reason },
+      }),
+    ),
+  );
 
   contributionsChanged(event.id);
-  if (voided.count === 0) {
+  if (!done || done.changed.count === 0) {
     return { status: "error", reason, formError: "This payment was already voided. The first reason was kept." };
   }
-  return { status: "saved" };
+  return { status: "saved", movedTo: done.movedTo };
 }
