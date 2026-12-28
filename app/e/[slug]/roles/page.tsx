@@ -20,7 +20,7 @@ export default async function RolesPage({ params }: PageProps<"/e/[slug]/roles">
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <PageHeading title="Roles" description="What each role allows. Members can have more than one." />
-        {can(me, "roles.manage") && <CreateRoleDialog slug={event.slug} />}
+        {can(me, "manage_permission") && <CreateRoleDialog slug={event.slug} />}
       </div>
       <Card>
         <CardContent>
