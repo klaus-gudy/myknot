@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { pageOfContributors } from "@/lib/contributors";
-import { nextSort, readContributorSort, sortedHref, type ContributorSort } from "@/lib/contributor-sort";
+import { CONTRIBUTOR_COLUMNS, type ContributorSort } from "@/lib/contributor-sort";
 import { listHref, pageNumbers, readListParams } from "@/lib/list-params";
+import { nextSort, readSort, sortedHref } from "@/lib/list-sort";
 import { prisma } from "@/lib/prisma";
 import { createEvent } from "./helpers";
 
@@ -99,14 +100,14 @@ describe("sorting contributors", () => {
 
   test("is kept in the address with the list's other settings", () => {
     const sort = { by: "balance", descending: true } as const;
-    for (const path of ["/c", "/c?view=everyone&member=none"]) {
+    for (const path of ["/c", "/c?member=none"]) {
       const url = new URL(listHref(sortedHref(path, sort), { search: "a", page: 2, pageSize: 20 }), "http://localhost");
-      expect(readContributorSort(Object.fromEntries(url.searchParams))).toEqual(sort);
+      expect(readSort(Object.fromEntries(url.searchParams), CONTRIBUTOR_COLUMNS)).toEqual(sort);
       expect(url.search).toContain(new URL(path, "http://localhost").search);
     }
     expect(sortedHref("/c", null)).toBe("/c");
     for (const bad of [undefined, "", "-", "phone", "--name", ["name", "name"]]) {
-      expect(readContributorSort({ sort: bad })).toBeNull();
+      expect(readSort({ sort: bad }, CONTRIBUTOR_COLUMNS)).toBeNull();
     }
   });
 
