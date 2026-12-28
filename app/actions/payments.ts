@@ -1,7 +1,7 @@
 "use server";
 
-import { contributionsChanged, requireId, requireRecorder } from "@/lib/action-context";
-import type { PeopleList } from "@/lib/contributor-access";
+import { contributionsChanged, requireId, requireMember, requirePeople } from "@/lib/action-context";
+import { contributorsIn, payablePeople, voidablePayments, type PeopleList } from "@/lib/contributor-access";
 import { pageOfContributors } from "@/lib/contributors";
 import { formatTime } from "@/lib/dates";
 import { Prisma } from "@/lib/generated/prisma/client";
@@ -11,6 +11,8 @@ import { pledgeStanding } from "@/lib/payment-list";
 import { formatPhone } from "@/lib/phone";
 import { changeContributions } from "@/lib/pledge-completion";
 import { prisma } from "@/lib/prisma";
+
+const requireRecorder = (slug: string) => requirePeople(slug, payablePeople, "record payments");
 
 export type PaymentFormState =
   | { status: "error"; amount: string; amountError?: string; formError?: string }
@@ -23,11 +25,11 @@ export type FoundPayers = { people: Payer[]; matches: number };
 
 const SHOWN_PAYERS = 8;
 
-/** Finds whom a payment came from. Without a search, the people added last. Only for those who may record. */
+/** Finds whom a payment came from. Without a search, the people added last. Only those the member may record for. */
 export async function searchPayers(slug: string, search: string): Promise<FoundPayers> {
-  const { event } = await requireRecorder(slug);
+  const { event, people: payable } = await requireRecorder(slug);
   if (typeof search !== "string") throw new Error("Invalid search");
-  const { contributors, matches } = await pageOfContributors(event.id, "everyone", {
+  const { contributors, matches } = await pageOfContributors(event.id, payable, {
     search: cleanSearch(search),
     page: 1,
     pageSize: SHOWN_PAYERS,
@@ -55,7 +57,7 @@ export async function recordPayment(
   _state: PaymentFormState,
   formData: FormData,
 ): Promise<PaymentFormState> {
-  const { session, event } = await requireRecorder(slug);
+  const { session, event, people } = await requireRecorder(slug);
   const payerId = requireId(contributorId, "contributor");
   const submission = { eventId: event.id, submissionId: requireId(submissionId, "submission") };
 
@@ -67,7 +69,7 @@ export async function recordPayment(
   let movedTo: PeopleList | undefined;
   try {
     const done = await prisma.$transaction((tx) =>
-      changeContributions(tx, event.id, payerId, () =>
+      changeContributions(tx, event.id, people, payerId, () =>
         tx.payment.create({
           data: { ...submission, amount, contributorId: payerId, recordedById: session.userId },
         }),
@@ -108,7 +110,9 @@ export async function voidPayment(
   _state: VoidFormState,
   formData: FormData,
 ): Promise<VoidFormState> {
-  const { session, event } = await requireRecorder(slug);
+  const { session, event, me } = await requireMember(slug);
+  const scope = voidablePayments(me);
+  if (!scope) throw new Error("Not allowed to void payments");
   const payment = { id: requireId(paymentId, "payment"), eventId: event.id };
 
   const reason = String(formData.get("reason") ?? "").trim();
@@ -116,10 +120,10 @@ export async function voidPayment(
     return { status: "error", reason, reasonError: `Enter a reason between 3 and ${MAX_REASON} characters.` };
   }
 
-  const found = await prisma.payment.findFirst({ where: payment, select: { contributorId: true } });
+  const found = await prisma.payment.findFirst({ where: { ...payment, contributor: contributorsIn(event.id, scope) }, select: { contributorId: true } });
   if (!found) return { status: "error", reason, formError: "This payment could not be found." };
   const done = await prisma.$transaction((tx) =>
-    changeContributions(tx, event.id, found.contributorId, () =>
+    changeContributions(tx, event.id, scope, found.contributorId, () =>
       // Only a payment that still counts matches, so two people can't both void it.
       tx.payment.updateMany({
         where: { ...payment, voidedAt: null },
