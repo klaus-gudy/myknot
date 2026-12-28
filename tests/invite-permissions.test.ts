@@ -106,6 +106,67 @@ describe("creating an invite", () => {
   });
 });
 
+describe("inviting a number that someone else invited", () => {
+  test("is refused without the permission to cancel everyone's, and their invite stays", async () => {
+    const { event, owner } = await createEvent();
+    const { id } = await pendingInvite(event, owner);
+    await signInAs(await addMember(event, "Secretary"));
+
+    expect(await invite(event, await roleId(event, "Member"))).toMatchObject({
+      status: "error",
+      fieldErrors: { phone: expect.stringContaining("already invited") },
+    });
+    expect(await statusOf(id)).toBe("PENDING");
+    expect(await prisma.invitation.count()).toBe(1);
+  });
+
+  test("replaces it with the permission, and says whose it was", async () => {
+    const { event, owner } = await createEvent();
+    await signInAs(await addMember(event, "Secretary"));
+    const role = await roleId(event, "Member");
+    expect(await invite(event, role)).toMatchObject({ status: "created", replaced: undefined });
+
+    await signInAs(owner);
+    expect(await invite(event, role)).toMatchObject({ status: "created", replaced: "Secretary" });
+    expect(await listPendingInvitations(event.id)).toMatchObject([{ invitedById: owner.id }]);
+  });
+
+  test("works for one's own, for an expired one, and in another event", async () => {
+    const { event, owner } = await createEvent("First");
+    const { id } = await pendingInvite(event, owner);
+    const other = await createEvent("Second");
+    await signInAs(await addMember(other.event, "Secretary"));
+    expect(await invite(other.event, await roleId(other.event, "Member"))).toMatchObject({ status: "created" });
+
+    await prisma.invitation.update({ where: { id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    await signInAs(await addMember(event, "Secretary"));
+    const role = await roleId(event, "Member");
+    for (let i = 0; i < 2; i++) {
+      expect(await invite(event, role)).toMatchObject({ status: "created", replaced: undefined });
+    }
+    expect(await listPendingInvitations(event.id)).toHaveLength(1);
+  });
+
+  test("two people inviting it at once make one invite", async () => {
+    const { event } = await createEvent();
+    const role = await roleId(event, "Member");
+    const members = [await addMember(event, "Secretary"), await addMember(event, "Chairperson")];
+    const results: ReturnType<typeof invite>[] = [];
+    // While the event is held, both have to wait: neither may look and save on its own.
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM "Event" WHERE "id" = ${event.id} FOR NO KEY UPDATE`;
+      for (const member of members) {
+        await signInAs(member);
+        results.push(invite(event, role));
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+      expect(await prisma.invitation.count()).toBe(0);
+    });
+    expect((await Promise.all(results)).map((r) => r?.status).toSorted()).toEqual(["created", "error"]);
+    expect(await listPendingInvitations(event.id)).toHaveLength(1);
+  });
+});
+
 describe("revoking an invite", () => {
   test("a Secretary can cancel and see their own, and anyone's only with the permission", async () => {
     const { event, owner } = await createEvent();
