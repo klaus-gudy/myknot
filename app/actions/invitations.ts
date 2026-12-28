@@ -20,7 +20,7 @@ type InviteFormErrors = {
 type InviteCreated = { status: "created"; token: string; phone: string; phoneText: string; roleName: string };
 export type CreateInviteState = InviteFormErrors | InviteCreated | undefined;
 
-const requireInviter = (slug: string) => requirePermission(slug, "members.invite", "invite members");
+const requireInviter = (slug: string) => requirePermission(slug, "invite_members", "invite members");
 
 export async function createInvitation(
   slug: string,
