@@ -24,7 +24,7 @@ Checked in the code and the development database on 2026-12-28:
 - The code has 11 permissions in `lib/permissions.ts`. Seven are offered on screen. Four wait for features or are held by everyone.
 - One component, `PermissionEditor`, is used on a role's page and for one person's extras in the "Access" window on Committee.
 - On a role's page each choice is saved at once. In the "Access" window everything is saved together.
-- Every access check already goes by these permissions, not by role names. The names are in 22 code files and 9 test files.
+- Every access check already goes by these permissions, not by role names. The names are in 23 code files and 10 test files.
 - They are stored in `Role.permissions` (26 roles in 5 events) and `Membership.extraPermissions` (1 person of 16 has one). Nowhere else.
 - TypeScript catches a wrong name in `can(me, …)`, but not where a permission is compared as plain text. Two of those are the checks that stop someone locking themselves out: `onlyWayToManage` in `lib/member-roles.ts` and `changeRole` in `app/actions/roles.ts`.
 
