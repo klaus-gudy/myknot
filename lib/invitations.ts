@@ -48,10 +48,10 @@ function inviteState(invitation: { status: string; expiresAt: Date }): InviteSta
   }
 }
 
-/** Open invitations of an event, newest first. */
-export async function listPendingInvitations(eventId: string) {
+/** Open invitations of an event, newest first: all of them, or only those one member sent. */
+export async function listPendingInvitations(eventId: string, invitedById?: string) {
   return prisma.invitation.findMany({
-    where: { eventId, status: "PENDING", expiresAt: { gt: new Date() } },
+    where: { eventId, invitedById, status: "PENDING", expiresAt: { gt: new Date() } },
     include: { role: { select: { name: true } }, invitedBy: { select: { name: true } } },
     orderBy: { createdAt: "desc" },
   });
