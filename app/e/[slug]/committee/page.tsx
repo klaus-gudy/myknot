@@ -42,14 +42,19 @@ export default async function CommitteePage({ params }: PageProps<"/e/[slug]/com
   const { slug } = await params;
   const { session, event, me } = await getEventContext(slug);
   const canInvite = can(me, "invite_members");
-  const canManagePermissions = can(me, "manage_permission");
+  const canManagePermissions = can(me, "give_extra_permissions");
+  const seesMembers = can(me, "see_members");
+  const seesInvites = canInvite || can(me, "see_all_invitations");
+  const phoneOf = (m: { userId: string; user: { phone: string } }) =>
+    m.userId === session.userId || can(me, "see_member_phones") ? formatPhone(m.user.phone) : null;
   const canManageRoles = can(me, "manage_member_roles");
   const canChangeAccess = canManagePermissions || canManageRoles;
   const mine = PERMISSIONS.filter((p) => can(me, p));
 
   const [members, roles] = await Promise.all([
     prisma.membership.findMany({
-      where: { eventId: event.id, status: "ACTIVE" },
+      // Without the permission, only the member themselves is read.
+      where: { eventId: event.id, status: "ACTIVE", ...(!seesMembers && { userId: session.userId }) },
       include: {
         user: { select: { name: true, phone: true } },
         ...WITH_ROLES,
@@ -59,7 +64,9 @@ export default async function CommitteePage({ params }: PageProps<"/e/[slug]/com
     prisma.role.findMany({ where: { eventId: event.id } }),
   ]);
   roles.sort(compareRoles);
-  const invitations = canInvite ? await listPendingInvitations(event.id) : null;
+  const invitations = seesInvites
+    ? await listPendingInvitations(event.id, can(me, "see_all_invitations") ? undefined : session.userId)
+    : null;
   const assignableRoles = roles.filter((role) =>
     canAssignRole(me, role.permissions),
   );
@@ -83,7 +90,7 @@ export default async function CommitteePage({ params }: PageProps<"/e/[slug]/com
       <div className="flex flex-wrap items-end justify-between gap-4">
         <PageHeading
           title="Committee"
-          description="The people organizing this event and their roles."
+          description={seesMembers ? "The people organizing this event and their roles." : "Your place in this event."}
         />
         {canInvite && defaultRole && (
           <InviteDialog
@@ -112,10 +119,12 @@ export default async function CommitteePage({ params }: PageProps<"/e/[slug]/com
         <TabsContent value="members">
           <Card>
             <CardHeader>
-              <CardTitle>Members</CardTitle>
-              <CardDescription>
-                {members.length} {members.length === 1 ? "member" : "members"}
-              </CardDescription>
+              <CardTitle>{seesMembers ? "Members" : "You"}</CardTitle>
+              {seesMembers && (
+                <CardDescription>
+                  {members.length} {members.length === 1 ? "member" : "members"}
+                </CardDescription>
+              )}
             </CardHeader>
             <CardContent>
               <Table>
@@ -138,11 +147,11 @@ export default async function CommitteePage({ params }: PageProps<"/e/[slug]/com
                         </span>
                         {/* Without room for every column, details sit under the name and role. */}
                         <span className="block font-normal whitespace-nowrap text-muted-foreground tabular-nums lg:hidden">
-                          {formatPhone(m.user.phone)}
+                          {phoneOf(m)}
                         </span>
                       </TableCell>
                       <TableCell className="hidden text-muted-foreground tabular-nums lg:table-cell">
-                        {formatPhone(m.user.phone)}
+                        {phoneOf(m) ?? "—"}
                       </TableCell>
                       <TableCell className="whitespace-normal">
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -163,7 +172,7 @@ export default async function CommitteePage({ params }: PageProps<"/e/[slug]/com
                               slug={event.slug}
                               member={{
                                 id: m.id,
-                                name: m.user.name ?? formatPhone(m.user.phone),
+                                name: m.user.name ?? phoneOf(m) ?? "this member",
                                 roleIds: m.roles.map(({ role }) => role.id),
                               }}
                               roles={canManageRoles ? roleChoices : null}
@@ -233,7 +242,9 @@ export default async function CommitteePage({ params }: PageProps<"/e/[slug]/com
                             {formatTime(invite.expiresAt)}
                           </TableCell>
                           <TableCell>
-                            <RevokeInviteButton slug={event.slug} invitationId={invite.id} />
+                            {(can(me, "cancel_all_invitations") || (canInvite && invite.invitedById === session.userId)) && (
+                              <RevokeInviteButton slug={event.slug} invitationId={invite.id} />
+                            )}
                           </TableCell>
                         </TableRow>
                       ))}
