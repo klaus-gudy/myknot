@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { pageOfContributors } from "@/lib/contributors";
+import { nextSort, readContributorSort, sortedHref, type ContributorSort } from "@/lib/contributor-sort";
 import { listHref, pageNumbers, readListParams } from "@/lib/list-params";
 import { prisma } from "@/lib/prisma";
 import { createEvent } from "./helpers";
@@ -56,6 +57,67 @@ describe("a page of contributors", () => {
     expect((await pageOfContributors(event.id, "everyone", ALL)).contributors).toMatchObject([
       { paid: 20_000, owed: 30_000, extra: 0 },
     ]);
+  });
+});
+
+describe("sorting contributors", () => {
+  async function sorted(by: ContributorSort["by"], descending: boolean, params = {}) {
+    const { event } = await createEvent();
+    const pay = (amount: number) => ({ create: { eventId: event.id, amount, submissionId: crypto.randomUUID() } });
+    const people = [
+      { name: "Zawadi", pledgeAmount: 90_000, payments: pay(80_000) }, // 10,000 left
+      { name: "asha", pledgeAmount: 50_000 }, // 50,000 left
+      { name: "Baraka", pledgeAmount: 20_000, payments: pay(30_000) }, // 10,000 extra
+      { name: "Chuma", pledgeAmount: 0 },
+      { name: "Daudi", pledgeAmount: 20_000, payments: pay(20_000) },
+    ];
+    for (const [i, person] of people.entries()) {
+      await prisma.contributor.create({ data: { ...person, eventId: event.id, createdAt: new Date(2026, 0, 1, 0, i) } });
+    }
+    const other = await createEvent("Other");
+    await add(other.event, [{ name: "Aaa elsewhere" }]);
+    const found = await pageOfContributors(event.id, "everyone", { ...ALL, ...params }, { by, descending });
+    return found.contributors.map((c) => c.name);
+  }
+
+  // Equal ones stay newest first: Daudi before Baraka, and before Chuma.
+  test.each([
+    ["name", false, ["asha", "Baraka", "Chuma", "Daudi", "Zawadi"]],
+    ["name", true, ["Zawadi", "Daudi", "Chuma", "Baraka", "asha"]],
+    ["pledged", true, ["Zawadi", "asha", "Daudi", "Baraka", "Chuma"]],
+    ["pledged", false, ["Chuma", "Daudi", "Baraka", "asha", "Zawadi"]],
+    ["balance", true, ["asha", "Zawadi", "Daudi", "Chuma", "Baraka"]],
+    ["balance", false, ["Baraka", "Daudi", "Chuma", "Zawadi", "asha"]],
+  ] as const)("by %s, descending: %s", async (by, descending, names) => {
+    expect(await sorted(by, descending)).toEqual(names);
+  });
+
+  test("covers the whole list, not one page of it, and only those found", async () => {
+    expect(await sorted("balance", true, { pageSize: 2, page: 2 })).toEqual(["Daudi", "Chuma"]);
+    expect(await sorted("name", false, { search: "da" })).toEqual(["Daudi"]);
+  });
+
+  test("is kept in the address with the list's other settings", () => {
+    const sort = { by: "balance", descending: true } as const;
+    for (const path of ["/c", "/c?view=everyone&member=none"]) {
+      const url = new URL(listHref(sortedHref(path, sort), { search: "a", page: 2, pageSize: 20 }), "http://localhost");
+      expect(readContributorSort(Object.fromEntries(url.searchParams))).toEqual(sort);
+      expect(url.search).toContain(new URL(path, "http://localhost").search);
+    }
+    expect(sortedHref("/c", null)).toBe("/c");
+    for (const bad of [undefined, "", "-", "phone", "--name", ["name", "name"]]) {
+      expect(readContributorSort({ sort: bad })).toBeNull();
+    }
+  });
+
+  test("goes one way, the other way, then back to newest first", () => {
+    const presses = (by: ContributorSort["by"]) => {
+      const first = nextSort({ by: by === "name" ? "balance" : "name", descending: true }, by);
+      const second = nextSort(first, by);
+      return [first?.descending, second?.descending, nextSort(second, by)];
+    };
+    expect(presses("name")).toEqual([false, true, null]);
+    expect(presses("pledged")).toEqual([true, false, null]);
   });
 });
 
