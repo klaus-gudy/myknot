@@ -15,7 +15,7 @@ export const instant = false;
 
 export default async function DashboardPage({ params }: PageProps<"/e/[slug]">) {
   const { slug } = await params;
-  const { event, membership, isOwner, me } = await getEventContext(slug);
+  const { event, roleNames, isOwner, me } = await getEventContext(slug);
 
   const { memberCount, roleCount, contributions } = await getDashboardFigures(event.id, me);
 
@@ -39,7 +39,7 @@ export default async function DashboardPage({ params }: PageProps<"/e/[slug]">) 
         description={
           <>
             You are {isOwner ? "the owner and " : ""}
-            <span className="font-medium text-foreground">{membership.role.name}</span> of this event.
+            <span className="font-medium text-foreground">{roleNames}</span> of this event.
           </>
         }
       />
