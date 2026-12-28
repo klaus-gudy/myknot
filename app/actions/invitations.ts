@@ -2,11 +2,11 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { requirePermission } from "@/lib/action-context";
+import { requireId, requireMember, requirePermission } from "@/lib/action-context";
 import { getSession, setActiveEvent } from "@/lib/auth/session";
 import { generateToken, hashToken } from "@/lib/auth/tokens";
 import { INVITE_TTL_MS, findInvitationByToken } from "@/lib/invitations";
-import { canAssignRole } from "@/lib/permissions";
+import { can, canAssignRole } from "@/lib/permissions";
 import { PHONE_ERROR, formatPhone, normalizePhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 
@@ -79,10 +79,14 @@ export async function createInvitation(
   return { status: "created", token, phone, phoneText: formatPhone(phone), roleName: role.name };
 }
 
+/** Cancels an open invite: one's own, or anyone's with the permission for that. */
 export async function revokeInvitation(slug: string, invitationId: string) {
-  const { event } = await requireInviter(slug);
+  const { session, event, me } = await requireMember(slug);
+  const all = can(me, "cancel_all_invitations");
+  if (!all && !can(me, "invite_members")) throw new Error("Not allowed to cancel invites");
+  const id = requireId(invitationId, "invite");
   await prisma.invitation.updateMany({
-    where: { id: invitationId, eventId: event.id, status: "PENDING" },
+    where: { id, eventId: event.id, status: "PENDING", ...(!all && { invitedById: session.userId }) },
     data: { status: "REVOKED" },
   });
   revalidatePath(`/e/${slug}/committee`);
