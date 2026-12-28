@@ -6,10 +6,10 @@ import {
 } from "@/app/actions/contributors";
 import { visibleNav } from "@/components/event/nav";
 import { listContributors } from "@/lib/contributors";
-import { requireContributorView } from "@/lib/event-context";
+import { requirePeopleView } from "@/lib/event-context";
 import { DEFAULT_ROLES } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
-import { addMember, createEvent, redirectOf, signInAs, signOut } from "./helpers";
+import { addOverseer, addMember, createEvent, redirectOf, signInAs, signOut } from "./helpers";
 
 type Values = { name?: string; phone?: string; pledge?: string };
 
@@ -37,7 +37,7 @@ async function eventWithAsha(name?: string) {
 describe("adding a contributor", () => {
   test("a Treasurer can, and it shows in the list and total", async () => {
     const { event } = await createEvent();
-    const treasurer = await addMember(event, "Treasurer");
+    const treasurer = await addOverseer(event);
     await signInAs(treasurer);
 
     expect(await add(event, { phone: "0712 345 678", pledge: "50,000" })).toEqual({ status: "saved" });
@@ -126,7 +126,7 @@ describe("adding a contributor", () => {
 describe("editing and deleting a contributor", () => {
   test("a Treasurer can edit, and the total follows", async () => {
     const { event, asha } = await eventWithAsha();
-    await signInAs(await addMember(event, "Treasurer"));
+    await signInAs(await addOverseer(event));
 
     const values = { name: "Asha J.", phone: "0713 000 111", pledge: "80,000" };
     expect(await edit(event, asha.id, values)).toEqual({ status: "saved" });
@@ -177,7 +177,7 @@ describe("editing and deleting a contributor", () => {
 
   test("a Treasurer can delete, and only that person goes", async () => {
     const { event, asha } = await eventWithAsha();
-    await signInAs(await addMember(event, "Treasurer"));
+    await signInAs(await addOverseer(event));
     await add(event, { name: "Baraka", pledge: "25,000" });
 
     await deleteContributor(event.slug, asha.id);
@@ -238,7 +238,7 @@ describe("seeing contributors", () => {
   test.each(Object.entries(SEES))("%s: %s", async (roleName, sees) => {
     const { event } = await createEvent();
     await signInAs(await addMember(event, roleName));
-    const opening = requireContributorView(event.slug);
+    const opening = requirePeopleView(event.slug, "contributors");
 
     if (sees) expect((await opening).event.id).toBe(event.id);
     else await expect(opening).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
@@ -254,6 +254,6 @@ describe("seeing contributors", () => {
     const { event, owner } = await createEvent();
     await prisma.role.updateMany({ where: { eventId: event.id }, data: { permissions: [] } });
     await signInAs(owner);
-    expect((await requireContributorView(event.slug)).isOwner).toBe(true);
+    expect((await requirePeopleView(event.slug, "contributors")).isOwner).toBe(true);
   });
 });
