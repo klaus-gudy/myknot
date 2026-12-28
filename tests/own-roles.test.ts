@@ -172,7 +172,7 @@ describe("deleting a role", () => {
     await prisma.membership.updateMany({ where: { userId: manager.id }, data: { extraPermissions: ["manage_permission"] } });
     await signInAs(manager);
     expect(await remove(event, "Helper")).toEqual({
-      error: "Open invites with this role would give Member instead, which allows more than you may do: see_all_contributions.",
+      error: "Open invites with this role would give Member instead, which allows more than you may do: See everyone's contributions.",
     });
     // Without the invite nothing is given out.
     await prisma.invitation.update({ where: { tokenHash: hashToken(token) }, data: { status: "REVOKED" } });
@@ -221,7 +221,7 @@ describe("deleting a role", () => {
     await giveExtra(manager, "manage_permission", "invite_members", "manage_member_roles");
     await signInAs(manager);
     // Names one that is on no screen, too.
-    expect(await remove(event, "Secretary")).toEqual({ error: "This role allows more than you may do: manage_tasks." });
+    expect(await remove(event, "Secretary")).toEqual({ error: "This role allows more than you may do: Manage tasks." });
     await create(event, "Helper");
     expect(await redirectOf(remove(event, "Helper"))).toBe(`/e/${event.slug}/roles`);
   });
