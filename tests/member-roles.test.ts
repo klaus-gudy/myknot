@@ -34,7 +34,7 @@ function form(values: Record<string, string>) {
   return data;
 }
 
-const addPerson = (event: Event) => createContributor(event.slug, undefined, form({ name: "Asha Juma" }));
+const addPerson = (event: Event) => createContributor(event.slug, undefined, form({ name: "Asha Juma", pledge: "1,000" }));
 const invite = async (event: Event, phone: string, roleName: string) =>
   createInvitation(event.slug, undefined, form({ phone, roleId: (await roleNamed(event, roleName)).id }));
 
