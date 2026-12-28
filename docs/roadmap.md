@@ -1,6 +1,6 @@
 # Roadmap
 
-**Now:** Phases 0 to 4d are done. Ticket [008](tickets/008-permission-tags.md) for phase 4e is built, and waits for `/close-phase`. Budget comes after it, and starts with `/analyze-ticket`.
+**Now:** Phases 0 to 4e are done. Next is phase 5, Budget, which starts with `/analyze-ticket`.
 
 Status words: `planned`, `in progress`, `done`. A phase is done only when every line under "Done when" has been checked in the running app or by a test. The order after phase 2 is a proposal.
 
@@ -58,7 +58,7 @@ Outcome: roles have their own page where permissions are added and removed, and 
 
 Ticket: [007-roles-and-permissions](tickets/007-roles-and-permissions.md). Its acceptance checks are the finish line. Built after 4c, because both change the Committee page.
 
-## Phase 4e: Permission tags (in progress)
+## Phase 4e: Permission tags (done)
 
 Outcome: each permission is one short tag, the same on screen and in the code, and quick to find and give.
 
@@ -83,3 +83,4 @@ Outcome: real events can use it safely. Includes phone verification by code (OTP
 - Transferring ownership of an event.
 - Invite links carry the token in the address. Before launch, make sure the production server or proxy does not write those addresses to its access logs.
 - A history of who changed which permission. Worth a look before launch.
+- Every member sees the extra permissions of others on Committee, while only those with `view_roles` see what a role allows. Decide whether extras should be hidden the same way.
