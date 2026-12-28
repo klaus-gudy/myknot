@@ -26,8 +26,8 @@ const COMMITTEE: Member[] = [
   { phone: "+255700900003", name: "Grace Mrema", roles: ["Treasurer"], collects: 2 },
   { phone: "+255700900004", name: "Neema Lyimo", roles: ["Committee"], collects: 6 },
   { phone: "+255700900005", name: "Juma Rashidi", roles: ["Committee"], collects: 4 },
-  // Sees everyone's contributions, given to them on top of their role.
-  { phone: "+255700900006", name: "Halima Said", roles: ["Committee"], collects: 3, extra: ["see_all_contributions"] },
+  // Sees everyone's contributors and payments, given to them on top of their role.
+  { phone: "+255700900006", name: "Halima Said", roles: ["Committee"], collects: 3, extra: ["see_all_contributors", "see_all_payments"] },
   { phone: "+255700900007", name: "Baraka Mollel", roles: ["Secretary", "Committee"], collects: 3 },
   // Has nobody yet, to see how it feels to start.
   { phone: "+255700900008", name: "Zawadi Komba", roles: ["Committee"] },
