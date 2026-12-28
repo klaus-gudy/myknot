@@ -4,6 +4,14 @@ Newest first. Add an entry when a choice would be expensive to reverse, or when 
 
 Entries dated before 2026-12-26 were reconstructed from code comments and commits.
 
+## 2026-12-28: Rows carry their own menu, and Contributors shows the balance only
+
+After the owner used both pages:
+
+- A role is opened, renamed and deleted from the three-dot menu in its row, like a contributor. Its own page no longer has those buttons.
+- What someone still has to pay is a plain amount under "Balance", without the word "owed" or an "Owed" badge. "Fully paid" and "No pledge" keep their badges.
+- "Everyone" can be narrowed to one member's people. The list offers those who may collect, and "Not assigned". Someone who lost that permission but still has people is reached from the dashboard.
+
 ## 2026-12-28: Why a payment was voided is one press away
 
 After the owner used the Payments page. The rules for voiding stay as they were:
