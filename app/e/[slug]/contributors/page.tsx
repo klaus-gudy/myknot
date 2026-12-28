@@ -6,6 +6,7 @@ import { ImportDialog } from "@/components/contributors/import-dialog";
 import { AddContributorDialog } from "@/components/contributors/add-contributor-dialog";
 import { CollectorFilter } from "@/components/contributors/collector-filter";
 import { ContributorActions } from "@/components/contributors/contributor-actions";
+import { SortHeading, ariaSort } from "@/components/contributors/sort-heading";
 import { PledgeProgress } from "@/components/contributors/status-badge";
 import { EventLink } from "@/components/event/page-area";
 import { PageHeading } from "@/components/event/page-heading";
@@ -22,6 +23,7 @@ import {
 } from "@/components/ui/table";
 import { findCollector, listCollectors, memberName } from "@/lib/collectors";
 import { editableContributors } from "@/lib/contributor-access";
+import { readContributorSort, sortedHref } from "@/lib/contributor-sort";
 import { NOT_ASSIGNED, contributorTabs, contributorViewHref, readContributorView } from "@/lib/contributor-views";
 import { pageOfContributors } from "@/lib/contributors";
 import { requireContributorView } from "@/lib/event-context";
@@ -74,14 +76,16 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
   const filter = view?.member !== undefined ? await findCollector(event.id, view.member) : null;
   const scope = !view ? visible : view.tab === "mine" ? { collectorId: me.userId } : (filter?.scope ?? "everyone");
   const showsCollector = view?.tab === "everyone";
-  const listPath = view
+  const unsortedPath = view
     ? contributorViewHref(path, { tab: view.tab, member: filter ? view.member : undefined })
     : path;
+  const sort = readContributorSort(query);
+  const listPath = sortedHref(unsortedPath, sort);
 
   const { search, page: asked, pageSize } = readListParams(query);
   const canRecord = can(me, "handle_contribution");
   const [found, collectors] = await Promise.all([
-    pageOfContributors(event.id, scope, { search, page: asked, pageSize }),
+    pageOfContributors(event.id, scope, { search, page: asked, pageSize }, sort),
     canRecord || showsCollector ? listCollectors(event.id) : [],
   ]);
   const { total, matches, page, pageCount } = found;
@@ -96,6 +100,7 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
     filter && view?.member && view.member !== NOT_ASSIGNED && !collectors.some((c) => c.userId === view.member)
       ? [...collectors, { userId: view.member, name: filter.name }]
       : collectors;
+  const sorting = { path: unsortedPath, sort, search, pageSize };
   const isMine = scope !== "everyone" && scope.collectorId === me.userId;
 
   return (
@@ -145,23 +150,34 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
                   path={path}
                   member={filter ? view.member : undefined}
                   collectors={choosable}
+                  sort={sort}
                   search={search}
                   pageSize={pageSize}
                 />
               )}
-              <ListSearch key={listPath} path={listPath} search={search} pageSize={pageSize} label="Search name or phone" />
+              <ListSearch key={unsortedPath} path={listPath} search={search} pageSize={pageSize} label="Search name or phone" />
             </div>
           </CardHeader>
           <CardContent>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Name</TableHead>
+                  <TableHead aria-sort={ariaSort(sort, "name")}>
+                    <SortHeading {...sorting} by="name" title="Name" />
+                  </TableHead>
                   <TableHead className="hidden sm:table-cell">Phone</TableHead>
                   {showsCollector && <TableHead className="hidden xl:table-cell">Collected by</TableHead>}
-                  <TableHead className="text-right">Pledged</TableHead>
+                  <TableHead className="text-right" aria-sort={ariaSort(sort, "pledged")}>
+                    <SortHeading {...sorting} by="pledged" title="Pledged" />
+                    {/* The balance sits under the pledge there, and so does its heading. */}
+                    <span className="block lg:hidden">
+                      <SortHeading {...sorting} by="balance" title="Balance" />
+                    </span>
+                  </TableHead>
                   <TableHead className="hidden text-right lg:table-cell">Paid</TableHead>
-                  <TableHead className="hidden text-right lg:table-cell">Balance</TableHead>
+                  <TableHead className="hidden text-right lg:table-cell" aria-sort={ariaSort(sort, "balance")}>
+                    <SortHeading {...sorting} by="balance" title="Balance" />
+                  </TableHead>
                   <TableHead className="hidden lg:table-cell">Status</TableHead>
                   {editable && (
                     <TableHead className="w-0">
