@@ -21,7 +21,7 @@ export function PermissionsChecklist({
   disabled: boolean
 }) {
   return (
-    <FieldGroup className="my-6 gap-4">
+    <FieldGroup className="gap-4">
       {PERMISSION_CHOICES.map(({ permission, label, description }) => {
         const staysTicked = fixed(permission)
         const parent = PERMISSION_CHOICES.find((p) => p.comesWith === permission && chosen.includes(p.permission))
