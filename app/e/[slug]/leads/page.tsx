@@ -1,0 +1,165 @@
+import { UserRoundSearch } from "lucide-react";
+import { AddLeadsMenu } from "@/components/contributors/add-leads-menu";
+import { ContributorActions } from "@/components/contributors/contributor-actions";
+import { EventLink } from "@/components/event/page-area";
+import { PageHeading } from "@/components/event/page-heading";
+import { ListFilter } from "@/components/list-filter";
+import { ListFooter } from "@/components/list-footer";
+import { ListSearch } from "@/components/list-search";
+import { MyLinkDialog } from "@/components/pledges/my-link-dialog";
+import { SortHeading, ariaSort } from "@/components/sort-heading";
+import { buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { editableContributors } from "@/lib/contributor-access";
+import { listContributors } from "@/lib/contributors";
+import { requireContributorView } from "@/lib/event-context";
+import { readPeoplePage } from "@/lib/people-page";
+import { can } from "@/lib/permissions";
+import { findOwnLinkCode } from "@/lib/pledges";
+
+type Props = PageProps<"/e/[slug]/leads">;
+
+// The page before stays until this one is ready: see components/event/page-area.tsx.
+export const instant = false;
+
+/** People who haven't pledged or paid. Those who have are on Contributors: see `onList`. */
+export default async function LeadsPage({ params, searchParams }: Props) {
+  const { slug } = await params;
+  const { event, me, scope: visible } = await requireContributorView(slug);
+  const editable = editableContributors(me);
+  const collects = can(me, "collect_contributions");
+  const path = `/e/${event.slug}/leads`;
+
+  const { people: leads, total, matches, page, pageCount, ...view } = await readPeoplePage({
+    eventId: event.id,
+    me,
+    visible,
+    list: "leads",
+    path,
+    columns: ["name"],
+    query: await searchParams,
+  });
+  const { scope, filter, isMine, search, pageSize, sort, sorting, listPath, collectedBy, moveTo, canRecord } = view;
+  // With nobody left to ask, either everyone pledged or nobody was added yet.
+  const allPledged = total === 0 && (await listContributors(event.id, scope)).contributors.length > 0;
+
+  return (
+    <>
+      <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-4 sm:gap-x-4">
+        <PageHeading title="Leads" description="Not pledged yet." />
+        <div className="flex flex-wrap gap-2">
+          {collects && (
+            <MyLinkDialog slug={event.slug} eventName={event.name} code={await findOwnLinkCode(event.id, me.userId)} />
+          )}
+          {editable && <AddLeadsMenu slug={event.slug} />}
+        </div>
+      </div>
+
+      {total === 0 && (!filter || isMine) ? (
+        <Card>
+          <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
+            <div className="flex size-12 items-center justify-center rounded-full bg-muted">
+              <UserRoundSearch className="size-6 text-muted-foreground" />
+            </div>
+            <h2 className="font-medium">
+              {allPledged ? "Nobody left to ask" : isMine ? "No people of your own yet" : "No leads yet"}
+            </h2>
+            <p className="max-w-sm text-sm text-muted-foreground">
+              {allPledged
+                ? `${isMine ? "All your people have" : "Everyone has"} pledged or paid, and ${isMine ? "are" : "is"} on Contributors.`
+                : editable
+                  ? "Add the people you want to ask, or import a list. When they pledge or pay, they move to Contributors."
+                  : "People to ask show here once members add them."}
+            </p>
+            {filter && (
+              <EventLink href={path} className={buttonVariants({ variant: "outline" })}>
+                See everyone
+              </EventLink>
+            )}
+          </CardContent>
+        </Card>
+      ) : (
+        <Card>
+          <CardHeader className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <CardTitle className="wrap-anywhere">{isMine ? "Your people" : (filter?.title ?? "All leads")}</CardTitle>
+              <CardDescription aria-live="polite">
+                {search && `${matches} of `}
+                {total} {total === 1 ? "person" : "people"}
+              </CardDescription>
+            </div>
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+              {collectedBy && <ListFilter label="Collected by" {...collectedBy} />}
+              <ListSearch key={view.unsortedPath} path={listPath} search={search} pageSize={pageSize} label="Search name or phone" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead aria-sort={ariaSort(sort, "name")}>
+                    <SortHeading {...sorting} by="name" title="Name" />
+                  </TableHead>
+                  <TableHead>Phone</TableHead>
+                  {collectedBy && <TableHead className="hidden sm:table-cell">Collected by</TableHead>}
+                  {editable && (
+                    <TableHead className="w-0">
+                      <span className="sr-only">Actions</span>
+                    </TableHead>
+                  )}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {leads.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={4} className="py-10 text-center wrap-anywhere whitespace-normal text-muted-foreground">
+                      {search ? `No one matches “${search}”.` : "Nobody here right now."}
+                    </TableCell>
+                  </TableRow>
+                )}
+                {leads.map((c) => (
+                  <TableRow key={c.id}>
+                    <TableCell className="font-medium wrap-anywhere whitespace-normal">
+                      <EventLink href={`/e/${event.slug}/contributors/${c.id}`} className="underline-offset-4 hover:underline">
+                        {c.name}
+                      </EventLink>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">{c.phone ?? "—"}</TableCell>
+                    {collectedBy && (
+                      <TableCell className="hidden wrap-anywhere whitespace-normal text-muted-foreground sm:table-cell">
+                        {c.collectorName}
+                      </TableCell>
+                    )}
+                    {editable && (
+                      <TableCell>
+                        {(editable === "everyone" || c.collectorId === editable.collectorId) && (
+                          <ContributorActions slug={event.slug} contributor={c} collectors={moveTo} canRecord={canRecord} />
+                        )}
+                      </TableCell>
+                    )}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            <ListFooter
+              path={listPath}
+              search={search}
+              page={page}
+              pageSize={pageSize}
+              pageCount={pageCount}
+              matches={matches}
+            />
+          </CardContent>
+        </Card>
+      )}
+    </>
+  );
+}
