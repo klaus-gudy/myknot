@@ -106,7 +106,7 @@ describe("what a member sees", () => {
     ["see_all_contributors", { contributors: BOTH }, ["Contributors"]],
     ["see_all_leads", { leads: ["Juma Lead", "Neema Lead"] }, ["Leads"]],
     ["see_all_payments", { payments: BOTH }, ["Payments"]],
-    ["see_all_imports", { imports: 0 }, ["Imports"]],
+    ["see_all_imports", { imports: 0 }, []],
     ["see_all_totals", { pledged: 120_000 }, []],
   ])("%s opens its own module and no other", async (permission, opened, menu) => {
     await give(world.viewer, permission);
