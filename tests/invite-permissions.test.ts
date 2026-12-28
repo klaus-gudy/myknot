@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { createInvitation, revokeInvitation } from "@/app/actions/invitations";
 import { hashToken } from "@/lib/auth/tokens";
+import { listPendingInvitations } from "@/lib/invitations";
 import { prisma } from "@/lib/prisma";
 import { addMember, createEvent, createUser, signInAs, signOut } from "./helpers";
 
@@ -106,13 +107,27 @@ describe("creating an invite", () => {
 });
 
 describe("revoking an invite", () => {
-  test("a Secretary can", async () => {
+  test("a Secretary can cancel and see their own, and anyone's only with the permission", async () => {
     const { event, owner } = await createEvent();
     const { id } = await pendingInvite(event, owner);
-    await signInAs(await addMember(event, "Secretary"));
+    const secretary = await addMember(event, "Secretary");
+    await signInAs(secretary);
+    await revokeInvitation(event.slug, id);
+    expect(await statusOf(id)).toBe("PENDING");
+    expect(await listPendingInvitations(event.id, secretary.id)).toEqual([]);
+    expect(await listPendingInvitations(event.id)).toHaveLength(1);
 
+    await prisma.membership.updateMany({ where: { userId: secretary.id }, data: { extraPermissions: ["cancel_all_invitations"] } });
     await revokeInvitation(event.slug, id);
     expect(await statusOf(id)).toBe("REVOKED");
+
+    // The invite for the same phone replaces the owner's, and is the Secretary's own.
+    await prisma.membership.updateMany({ where: { userId: secretary.id }, data: { extraPermissions: [] } });
+    await invite(event, await roleId(event, "Member"));
+    const [own] = await listPendingInvitations(event.id, secretary.id);
+    await revokeInvitation(event.slug, own.id);
+    expect(await statusOf(own.id)).toBe("REVOKED");
+    await expect(revokeInvitation(event.slug, { not: "" } as never)).rejects.toThrow("Invalid");
   });
 
   test.each(["Treasurer", "Committee", "Member"])("a %s cannot", async (roleName) => {
