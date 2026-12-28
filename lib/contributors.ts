@@ -1,7 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { CONTRIBUTIONS_LIFE, contributionsTag } from "@/lib/contribution-cache";
 import type { Prisma } from "@/lib/generated/prisma/client";
-import { contributorsIn, type ContributorScope } from "@/lib/contributor-access";
+import { contributorsIn, onList, type ContributorScope, type PeopleList } from "@/lib/contributor-access";
 import { sortContributors, type ContributorSort } from "@/lib/contributor-sort";
 import { startOfWeek } from "@/lib/dates";
 import type { ListParams } from "@/lib/list-params";
@@ -30,14 +30,18 @@ function withBalance({ payments, ...person }: Prisma.ContributorGetPayload<{ sel
 
 /**
  * All the event's contributors in scope, newest first, with what each has paid
- * and still owes, and their totals. Get the scope from `visibleContributors`.
+ * and still owes, and their totals. Leads are only counted. Get the scope from
+ * `visibleContributors`.
  */
 export async function listContributors(eventId: string, scope: ContributorScope) {
   "use cache";
   cacheTag(contributionsTag(eventId));
   cacheLife(CONTRIBUTIONS_LIFE);
-  const where = contributorsIn(eventId, scope);
-  const rows = await prisma.contributor.findMany({ where, ...ROWS });
+  const inScope = contributorsIn(eventId, scope);
+  const [rows, leads] = await Promise.all([
+    prisma.contributor.findMany({ where: { AND: [inScope, onList("contributors")] }, ...ROWS }),
+    prisma.contributor.count({ where: { AND: [inScope, onList("leads")] } }),
+  ]);
   const contributors = rows.map(withBalance);
   const weekStart = startOfWeek(new Date());
 
@@ -45,6 +49,7 @@ export async function listContributors(eventId: string, scope: ContributorScope)
     contributors.reduce((sum, c) => sum + amountOf(c), 0);
   return {
     contributors,
+    leads,
     totalPledged: total((c) => c.pledgeAmount),
     totalReceived: total((c) => c.paid),
     // Not pledged minus received: one person's extra must not hide what another owes.
@@ -56,20 +61,22 @@ export async function listContributors(eventId: string, scope: ContributorScope)
 }
 
 /**
- * One page of the event's contributors in scope, newest first or in the order
- * asked for. `matches` counts those found by the search and `total` everyone in scope. A page past the end
- * becomes the last one. Get the scope from `visibleContributors`.
+ * One page of the event's people in scope, newest first or in the order asked
+ * for: those on one list, or on both if none is named. `matches` counts those
+ * found by the search and `total` everyone there. A page past the end becomes
+ * the last one. Get the scope from `visibleContributors`.
  */
 export async function pageOfContributors(
   eventId: string,
   scope: ContributorScope,
   { search, page, pageSize }: ListParams,
   sort: ContributorSort | null = null,
+  list?: PeopleList,
 ) {
   "use cache";
   cacheTag(contributionsTag(eventId));
   cacheLife(CONTRIBUTIONS_LIFE);
-  const inScope = contributorsIn(eventId, scope);
+  const inScope = { AND: [contributorsIn(eventId, scope), list ? onList(list) : {}] };
   const where = { AND: [inScope, contributorMatching(search)] };
   const [total, matches] = await Promise.all([
     prisma.contributor.count({ where: inScope }),
