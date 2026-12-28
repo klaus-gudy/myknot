@@ -28,6 +28,7 @@ export async function createPledgeLink(slug: string) {
     if (!isDuplicate(error)) throw error;
   }
   revalidatePath(`/e/${slug}/contributors`);
+  revalidatePath(`/e/${slug}/leads`);
 }
 
 /** Turns off the signed-in member's own link. Pledges already sent stay. */
@@ -38,6 +39,7 @@ export async function turnOffPledgeLink(slug: string) {
     data: { offAt: new Date() },
   });
   revalidatePath(`/e/${slug}/contributors`);
+  revalidatePath(`/e/${slug}/leads`);
 }
 
 type PledgeValues = { name: string; phone: string; amount: string };
@@ -114,7 +116,7 @@ export async function submitPledge(
       where: { eventId_phone: person },
       select: { id: true, pledgeRequests: { orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1 } },
     });
-    if (added.count === 0) await markCompletingPayments(tx, eventId, id);
+    if (added.count === 0) await markCompletingPayments(tx, eventId, [id]);
     // The same form sent twice, by a double tap or a lost connection, is one pledge.
     const last = pledgeRequests[0];
     if (last?.linkId !== link.id || last.amount !== data.amount || last.name !== data.name) {
