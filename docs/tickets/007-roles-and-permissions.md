@@ -134,12 +134,12 @@ Roles page:
 - [x] 11. Two people changing one role at the same time lose neither change
 
 Creating roles:
-- [ ] 12. A new role starts with no permissions. Names are unique within the event
-- [ ] 13. A role that someone has, or the default role, cannot be deleted. Deleting one also needs every permission it holds
+- [x] 12. A new role starts with no permissions. Names are unique within the event
+- [x] 13. A role that someone has, or the default role, cannot be deleted. Deleting one also needs every permission it holds
 
 Everywhere:
-- [ ] 14. Every action still checks its permission on the server
-- [ ] 15. Every changed screen fits at phone width (375px), and the search works with the keyboard
+- [x] 14. Every action still checks its permission on the server
+- [x] 15. Every changed screen fits at phone width (375px), and the search works with the keyboard
 
 ## Slices
 
@@ -162,7 +162,7 @@ Everywhere:
 - **Result:** a committee can shape its own roles.
 - **Touches:** `app/actions/roles.ts`, the Roles pages.
 - **Checks:** 12 and 13.
-- **Status:** planned
+- **Status:** done (2026-12-28)
 
 14 and 15 are checked in every slice.
 
@@ -187,3 +187,10 @@ Filled in while building: surprises, and changes from the plan.
 - Removing "Handle contributions and money" leaves "See everyone's contributions" on the role, which can then be removed too. The same goes for "Manage permissions" and "See roles".
 - In the search, a permission that can't be added is shown greyed out with the reason, instead of being left out.
 - With no Roles tab, someone who can't invite has only the list of members on Committee, so no tabs are shown.
+
+### Slice 3
+
+- Names are compared without capitals, so "cashier" is refused beside "Cashier".
+- "Delete" is always shown to those who may manage. If the role can't be deleted, the window says why instead of asking.
+- A suspended member still counts as having the role. Someone who left doesn't, and gets a new role if they are invited back.
+- Open invites with a deleted role give the default role. The window says how many there are before deleting.
