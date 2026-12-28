@@ -8,6 +8,7 @@ import { cn } from "cn"
 
 const Combobox = ComboboxPrimitive.Root
 const ComboboxTrigger = ComboboxPrimitive.Trigger
+const ComboboxItemIndicator = ComboboxPrimitive.ItemIndicator
 
 function ComboboxContent({ className, children, ...props }: ComboboxPrimitive.Popup.Props) {
   return (
@@ -74,4 +75,4 @@ function ComboboxItem({ className, ...props }: ComboboxPrimitive.Item.Props) {
   )
 }
 
-export { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList, ComboboxTrigger }
+export { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxItemIndicator, ComboboxList, ComboboxTrigger }
