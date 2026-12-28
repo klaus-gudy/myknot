@@ -3,12 +3,13 @@ import { notFound } from "next/navigation";
 import { EventLink } from "@/components/event/page-area";
 import { PageHeading } from "@/components/event/page-heading";
 import { PermissionList } from "@/components/permissions/permission-editor";
+import { DeleteRoleDialog, RenameRoleDialog } from "@/components/permissions/role-dialogs";
 import { RolePermissions } from "@/components/permissions/role-permissions";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireRoleView } from "@/lib/event-context";
 import { onlyWayToManage } from "@/lib/member-roles";
 import { PERMISSIONS, can, offeredPermissions } from "@/lib/permissions";
-import { getRole } from "@/lib/roles";
+import { getRole, whyNotDelete } from "@/lib/roles";
 
 // The page before stays until this one is ready: see components/event/page-area.tsx.
 export const instant = false;
@@ -21,6 +22,7 @@ export default async function RolePage({ params }: PageProps<"/e/[slug]/roles/[r
   const role = await getRole(event.id, roleId);
   if (!role) notFound();
 
+  const canManage = can(me, "roles.manage");
   const held = offeredPermissions(role.permissions);
   const count = role.members.length;
   const affected =
@@ -40,17 +42,35 @@ export default async function RolePage({ params }: PageProps<"/e/[slug]/roles/[r
           <ArrowLeft className="size-4" />
           Roles
         </EventLink>
-        <PageHeading title={role.name} description={role.isDefault ? "New invitees get this role unless you choose another." : undefined} />
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0 wrap-anywhere">
+            <PageHeading
+              title={role.name}
+              description={role.isDefault ? "New invitees get this role unless you choose another." : undefined}
+            />
+          </div>
+          {canManage && (
+            <div className="flex gap-2">
+              <RenameRoleDialog slug={event.slug} role={{ id: role.id, name: role.name }} />
+              <DeleteRoleDialog
+                slug={event.slug}
+                role={{ id: role.id, name: role.name }}
+                invitesWaiting={role.invitesWaiting}
+                refused={whyNotDelete(me, role)}
+              />
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Permissions</CardTitle>
-            {can(me, "roles.manage") && <CardDescription>{affected}</CardDescription>}
+            {canManage && <CardDescription>{affected}</CardDescription>}
           </CardHeader>
           <CardContent>
-            {can(me, "roles.manage") ? (
+            {canManage ? (
               <RolePermissions
                 slug={event.slug}
                 roleId={role.id}
