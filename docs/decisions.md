@@ -4,6 +4,15 @@ Newest first. Add an entry when a choice would be expensive to reverse, or when 
 
 Entries dated before 2026-12-26 were reconstructed from code comments and commits.
 
+## 2026-12-29: The Treasurer sees everyone's people and payments
+
+Asked for by the owner. Replaces "also Treasurer" in the entry below; every other role still starts with its own data:
+
+- The Treasurer sees everyone's leads, contributors and payments, and records everyone's payments. Otherwise only the owner could record money that a Committee member's person paid.
+- Editing, deleting, moving and voiding for others stay with the owner, and so do everyone's totals on the dashboard.
+- Existing Treasurer roles that nobody changed got this too. Changed ones stay as they are.
+- The price: only the owner can make someone Treasurer or take that away, because nobody can give what they lack. The Chairperson could before.
+
 ## 2026-12-29: Everyone starts with their own data only
 
 From ticket [011](tickets/011-own-data-only.md). Asked for by the owner. This replaces the three levels for contributions from 2026-12-27, and the rule that the Treasurer sees everyone:
