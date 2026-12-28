@@ -4,11 +4,11 @@ import { contributionsByMember, findCollector, listCollectors } from "@/lib/coll
 import { contributorsHref, readCollector } from "@/lib/contributor-views";
 import { pageOfContributors } from "@/lib/contributors";
 import { getDashboardFigures } from "@/lib/dashboard";
-import { getEventContext, requireContributorView } from "@/lib/event-context";
+import { getEventContext, requirePeopleView } from "@/lib/event-context";
 import { listHref, readListParams } from "@/lib/list-params";
 import type { Permission } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
-import { addMember, createEvent, signInAs } from "./helpers";
+import { SEES_EVERYONES, addOverseer, addMember, createEvent, signInAs } from "./helpers";
 
 type User = { id: string };
 
@@ -17,7 +17,7 @@ async function setUp() {
   const { event, owner } = await createEvent();
   const neema = await addMember(event, "Committee");
   const juma = await addMember(event, "Committee");
-  const treasurer = await addMember(event, "Treasurer");
+  const treasurer = await addOverseer(event);
   const member = await addMember(event, "Member");
   for (const [user, name] of [[owner, "Owner"], [neema, "Neema"], [juma, "Juma"], [treasurer, "Treasurer"], [member, "Member"]] as const) {
     await prisma.user.update({ where: { id: user.id }, data: { name } });
@@ -79,7 +79,7 @@ describe("by member", () => {
     const { rows, totals } = await contributionsByMember(world.event.id);
     const sum = (key: "people" | "pledged" | "received" | "owed") => rows.reduce((n, r) => n + r[key], 0);
     await signInAs(world.treasurer);
-    const { me } = await requireContributorView(world.event.slug);
+    const { me } = await requirePeopleView(world.event.slug, "contributors");
     const { contributions } = await getDashboardFigures(world.event.id, me);
     expect(contributions).toMatchObject({
       count: sum("people"),
@@ -108,17 +108,20 @@ describe("by member", () => {
   });
 });
 
-test("only those who see everyone get what each member brought in", async () => {
-  await giveExtra(world.member, "see_all_contributions");
+test("only those with the permission get what each member brought in", async () => {
+  await giveExtra(world.member, ...SEES_EVERYONES);
   const secretary = await addMember(world.event, "Secretary");
   const forUser = async (user: User) => {
     await signInAs(user);
     const { me } = await getEventContext(world.event.slug);
     return (await getDashboardFigures(world.event.id, me)).contributions;
   };
-  for (const user of [world.owner, world.treasurer, world.member]) expect((await forUser(user))?.byMember).toHaveLength(5);
+  for (const user of [world.owner, world.treasurer, world.member]) expect((await forUser(user))?.byMember).toHaveLength(6);
   expect(await forUser(world.neema)).toMatchObject({ onlyOwn: true, count: 2, byMember: null });
   expect(await forUser(secretary)).toBeNull();
+  // The event's totals don't tell who brought them in.
+  await giveExtra(world.member, "see_all_totals");
+  expect(await forUser(world.member)).toMatchObject({ onlyOwn: false, count: 3, byMember: null });
 });
 
 describe("one member's people", () => {
@@ -155,7 +158,7 @@ describe("moving someone to another member", () => {
     expect(await move(world.asha.id, world.juma.id)).toBeUndefined();
     const seenBy = async (user: User) => {
       await signInAs(user);
-      const { event, scope } = await requireContributorView(world.event.slug);
+      const { event, scope } = await requirePeopleView(world.event.slug, "contributors");
       const page = await pageOfContributors(event.id, scope, { search: "", page: 1, pageSize: 10 });
       return page.contributors.map((c) => c.name);
     };
@@ -174,7 +177,7 @@ describe("moving someone to another member", () => {
   test("is refused to a collector, even one who sees everyone", async () => {
     await signInAs(world.neema);
     await expect(move(world.asha.id, world.juma.id)).rejects.toThrow("Not allowed");
-    await giveExtra(world.neema, "see_all_contributions");
+    await giveExtra(world.neema, ...SEES_EVERYONES);
     await expect(move(world.zawadi.id, world.neema.id)).rejects.toThrow("Not allowed");
     expect(await collectorOf(world.asha.id)).toBe(world.neema.id);
     expect(await collectorOf(world.zawadi.id)).toBeNull();
@@ -204,7 +207,7 @@ describe("moving someone to another member", () => {
 test("only those who may collect are offered, including through an extra permission", async () => {
   const names = async () => (await listCollectors(world.event.id)).map((m) => m.name);
   expect(await names()).toEqual(["Juma", "Neema", "Owner", "Treasurer"]);
-  await giveExtra(world.member, "collect_contributions");
+  await giveExtra(world.member, "see_own_contributors");
   expect(await names()).toContain("Member");
 });
 
