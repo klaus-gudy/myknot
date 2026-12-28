@@ -3,14 +3,12 @@ import { notFound } from "next/navigation";
 import { EventLink } from "@/components/event/page-area";
 import { PageHeading } from "@/components/event/page-heading";
 import { PermissionBadges } from "@/components/permissions/permission-editor";
-import { DeleteRoleDialog, RenameRoleDialog } from "@/components/permissions/role-dialogs";
 import { RolePermissions } from "@/components/permissions/role-permissions";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireRoleView } from "@/lib/event-context";
 import { onlyWayToManage } from "@/lib/member-roles";
 import { PERMISSIONS, can, offeredPermissions } from "@/lib/permissions";
-import { prisma } from "@/lib/prisma";
-import { checkDelete, getRole } from "@/lib/roles";
+import { getRole } from "@/lib/roles";
 
 // The page before stays until this one is ready: see components/event/page-area.tsx.
 export const instant = false;
@@ -24,7 +22,6 @@ export default async function RolePage({ params }: PageProps<"/e/[slug]/roles/[r
   if (!role) notFound();
 
   const canManage = can(me, "manage_permission");
-  const deletion = canManage ? await checkDelete(prisma, me, event.id, role.id) : null;
   const held = offeredPermissions(role.permissions);
   const count = role.members.length;
 
@@ -38,21 +35,11 @@ export default async function RolePage({ params }: PageProps<"/e/[slug]/roles/[r
           <ArrowLeft className="size-4" />
           Roles
         </EventLink>
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="min-w-0 wrap-anywhere">
-            <PageHeading
-              title={role.name}
-              description={role.isDefault ? "New invitees get this role unless you choose another." : undefined}
-            />
-          </div>
-          {canManage && (
-            <div className="flex gap-2">
-              <RenameRoleDialog slug={event.slug} role={{ id: role.id, name: role.name }} />
-              {deletion && (
-                <DeleteRoleDialog slug={event.slug} role={{ id: role.id, name: role.name }} {...deletion} />
-              )}
-            </div>
-          )}
+        <div className="min-w-0 wrap-anywhere">
+          <PageHeading
+            title={role.name}
+            description={role.isDefault ? "New invitees get this role unless you choose another." : undefined}
+          />
         </div>
       </div>
 
