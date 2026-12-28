@@ -1,14 +1,14 @@
 import Link from "next/link"
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react"
-import { nextSort, sortedHref, type ContributorSort, type SortColumn } from "@/lib/contributor-sort"
 import { listHref } from "@/lib/list-params"
+import { nextSort, sortedHref, type ListSort } from "@/lib/list-sort"
 import { cn } from "@/lib/utils"
 
-const describe = ({ by, descending }: ContributorSort) =>
+const describe = ({ by, descending }: ListSort) =>
   by === "name" ? (descending ? "Z to A" : "A to Z") : descending ? "largest first" : "smallest first"
 
 /** A column's heading that changes the order of the list at `path`, starting again from its first page. */
-export function SortHeading({
+export function SortHeading<By extends string>({
   path,
   sort,
   by,
@@ -19,8 +19,8 @@ export function SortHeading({
 }: {
   /** The list's address without its order. */
   path: string
-  sort: ContributorSort | null
-  by: SortColumn
+  sort: ListSort<By> | null
+  by: By
   title: string
   search: string
   pageSize: number
@@ -44,7 +44,7 @@ export function SortHeading({
 }
 
 /** What a heading cell tells screen readers about the order. */
-export function ariaSort(sort: ContributorSort | null, by: SortColumn) {
+export function ariaSort<By extends string>(sort: ListSort<By> | null, by: By) {
   if (sort?.by !== by) return undefined
   return sort.descending ? "descending" : "ascending"
 }
