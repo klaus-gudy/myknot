@@ -2,7 +2,7 @@ import { contributorsIn, type ContributorScope } from "@/lib/contributor-access"
 import { checkContributor, type ContributorValues } from "@/lib/contributor-input";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { formatAmount } from "@/lib/money";
-import { formatPhone } from "@/lib/phone";
+import { formatPhone, normalizePhone } from "@/lib/phone";
 
 // Reads a list of contributors pasted from a spreadsheet or taken from a CSV
 // file, and works out what importing it would do.
@@ -78,6 +78,12 @@ const plainAmount = (text: string) =>
     .replace(/\.0{1,2}$/, "")
     .replace(/^-$/, "");
 
+/** A contact from a phone can have several numbers, split by "|". The first valid one counts. */
+function onePhone(text: string) {
+  const numbers = text.split("|").map((number) => number.trim());
+  return numbers.find(normalizePhone) ?? numbers[0];
+}
+
 export type ImportRow = { row: number; values: ContributorValues } & (
   | { data: NewContributor; problem: null }
   | { data: null; problem: string }
@@ -126,7 +132,7 @@ export function readImport(input: string): ImportList | { error: string } {
   const rows = filled.map(({ row, cells }): ImportRow => {
     const values: ContributorValues = {
       name: cells[columns.name] ?? "",
-      phone: cells[columns.phone] ?? "",
+      phone: onePhone(cells[columns.phone] ?? ""),
       pledge: plainAmount(cells[columns.pledge] ?? ""),
     };
     const bad = (problem: string): ImportRow => ({ row, values, data: null, problem });
