@@ -46,7 +46,7 @@ Enforced so far: `invite_members`, `manage_member_roles`, `view_roles`, `manage_
 - `lib/collectors.ts` holds who a contributor can be assigned to and the totals by member. Those totals add up the same list as the dashboard. `moveContributor` is the only way to change `collectorId` after a contributor is added.
 - **Pledge links (`/p/<code>`) are the only place someone without an account can write event data.** `submitPledge` takes the event from the link and adds a contributor for the link's member, or changes the pledge of the one with that phone. Its answer is always the same, so it can't tell who is contributing. Every pledge sent is kept as a `PledgeRequest`, shown on the person's page.
 - Lists are imported by `app/actions/contributor-import.ts`. The preview and the import both read the text again on the server, so a changed preview has no effect. The rules for a person typed in the form or imported are in `lib/contributor-input.ts`.
-- Contacts chosen on a phone (`lib/contacts.ts`) are written as such a list in the browser, and go through the same import.
+- Contacts chosen on a phone or read from a contacts file (`lib/contacts.ts`) are written as such a list in the browser, and go through the same import.
 - Link codes are stored readable, unlike invite tokens, because they open only an empty form. The limit per hour is in `lib/pledges.ts`.
 - Whose people the contributors page shows is a filter kept in the address (`lib/contributor-views.ts`), only for members who see everyone. For a collector it is ignored.
 - Amounts are whole Tanzanian shillings. `lib/money.ts` reads and shows them.
