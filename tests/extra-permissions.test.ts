@@ -6,6 +6,7 @@ import { visibleNav } from "@/components/event/nav";
 import { getDashboardFigures } from "@/lib/dashboard";
 import { requireContributorView } from "@/lib/event-context";
 import { getEventForMember } from "@/lib/events";
+import { WITH_ROLES, visibleExtras } from "@/lib/member-roles";
 import { can, combinePermissions, personalPermissions, type Permission } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { addMember, createEvent, joinAs, redirectOf, roleNamed, signInAs, signOut } from "./helpers";
@@ -73,6 +74,28 @@ describe("an extra permission", () => {
     };
     expect(await invite("Treasurer")).toMatchObject({ status: "error" });
     expect(await invite("Member")).toMatchObject({ status: "created" });
+  });
+
+  test("is shown only to those who may see roles", async () => {
+    const { event, owner, member } = await setup();
+    await put(event, member, "see_all_contributions");
+    const theirs = await prisma.membership.findFirstOrThrow({
+      where: { eventId: event.id, userId: member.id },
+      include: WITH_ROLES,
+    });
+    const shownTo = async (user: User) => visibleExtras((await getEventForMember(event.slug, user.id))!.me, theirs);
+
+    // The Secretary may change roles, but not extras.
+    for (const roleName of ["Secretary", "Treasurer", "Committee", "Member"]) {
+      expect(await shownTo(await addMember(event, roleName))).toEqual([]);
+    }
+    const viewer = await addMember(event, "Member");
+    await put(event, viewer, "view_roles");
+    const manager = await addMember(event, "Member");
+    await put(event, manager, "manage_permission");
+    for (const user of [owner, await addMember(event, "Chairperson"), viewer, manager]) {
+      expect(await shownTo(user)).toEqual(["see_all_contributions"]);
+    }
   });
 
   test("stops working when it is taken away", async () => {
