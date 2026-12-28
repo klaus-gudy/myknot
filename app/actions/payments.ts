@@ -8,6 +8,7 @@ import { cleanSearch } from "@/lib/list-params";
 import { AMOUNT_ERROR, formatAmount, parseAmount } from "@/lib/money";
 import { pledgeStanding } from "@/lib/payment-list";
 import { formatPhone } from "@/lib/phone";
+import { lockContributor, markCompletingPayments } from "@/lib/pledge-completion";
 import { prisma } from "@/lib/prisma";
 
 export type PaymentFormState =
@@ -54,7 +55,7 @@ export async function recordPayment(
   formData: FormData,
 ): Promise<PaymentFormState> {
   const { session, event } = await requireRecorder(slug);
-  const contributor = { id: requireId(contributorId, "contributor"), eventId: event.id };
+  const payerId = requireId(contributorId, "contributor");
   const submission = { eventId: event.id, submissionId: requireId(submissionId, "submission") };
 
   const typed = String(formData.get("amount") ?? "").trim();
@@ -62,23 +63,22 @@ export async function recordPayment(
   if (!amount) return { status: "error", amount: typed, amountError: AMOUNT_ERROR };
   const failed = (formError: string): PaymentFormState => ({ status: "error", amount: typed, formError });
 
-  if (!(await prisma.contributor.findFirst({ where: contributor, select: { id: true } }))) {
-    return failed(CONTRIBUTOR_GONE);
-  }
-
   try {
-    await prisma.payment.create({
-      data: { ...submission, amount, contributorId: contributor.id, recordedById: session.userId },
+    const found = await prisma.$transaction(async (tx) => {
+      if (!(await lockContributor(tx, event.id, payerId))) return false;
+      await tx.payment.create({
+        data: { ...submission, amount, contributorId: payerId, recordedById: session.userId },
+      });
+      await markCompletingPayments(tx, event.id, payerId);
+      return true;
     });
+    if (!found) return failed(CONTRIBUTOR_GONE);
   } catch (error) {
-    if (!(error instanceof Prisma.PrismaClientKnownRequestError)) throw error;
-    // Deleted between the check above and saving.
-    if (error.code === "P2003") return failed(CONTRIBUTOR_GONE);
-    if (error.code !== "P2002") throw error;
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
 
     // This form was saved before. If it was changed since, saying "saved" would be wrong.
     const saved = await prisma.payment.findUniqueOrThrow({ where: { eventId_submissionId: submission } });
-    if (saved.voidedAt || saved.contributorId !== contributor.id || saved.amount !== amount) {
+    if (saved.voidedAt || saved.contributorId !== payerId || saved.amount !== amount) {
       return failed(
         `This form already recorded ${formatAmount(saved.amount)} on ${formatTime(saved.createdAt)}. Close it and check the payments before recording another.`,
       );
@@ -114,13 +114,18 @@ export async function voidPayment(
     return { status: "error", reason, reasonError: `Enter a reason between 3 and ${MAX_REASON} characters.` };
   }
 
-  // Only a payment that still counts matches, so two people can't both void it.
-  const voided = await prisma.payment.updateMany({
-    where: { ...payment, voidedAt: null },
-    data: { voidedAt: new Date(), voidedById: session.userId, voidReason: reason },
-  });
   const found = await prisma.payment.findFirst({ where: payment, select: { contributorId: true } });
   if (!found) return { status: "error", reason, formError: "This payment could not be found." };
+  const voided = await prisma.$transaction(async (tx) => {
+    await lockContributor(tx, event.id, found.contributorId);
+    // Only a payment that still counts matches, so two people can't both void it.
+    const changed = await tx.payment.updateMany({
+      where: { ...payment, voidedAt: null },
+      data: { voidedAt: new Date(), voidedById: session.userId, voidReason: reason },
+    });
+    await markCompletingPayments(tx, event.id, found.contributorId);
+    return changed;
+  });
 
   contributionsChanged(event.id);
   if (voided.count === 0) {
