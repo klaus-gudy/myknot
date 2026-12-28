@@ -1,5 +1,5 @@
-import { contributorsIn, type ContributorScope } from "@/lib/contributor-access";
-import { checkContributor, type ContributorValues } from "@/lib/contributor-input";
+import { contributorsIn, listOf, type ContributorScope, type PeopleList } from "@/lib/contributor-access";
+import { UNREACHABLE_ERROR, checkContributor, type ContributorValues } from "@/lib/contributor-input";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { formatAmount } from "@/lib/money";
 import { formatPhone, normalizePhone } from "@/lib/phone";
@@ -161,22 +161,26 @@ export type PlannedRow = {
   row: number;
   /** Ready to show: as understood, or as typed if something is wrong. */
   values: ContributorValues;
-  /** "fix" is something wrong with the row; "skip" is someone already there. */
-  result: "add" | "skip" | "fix";
+  /** "fix" is something wrong with the row; "skip" is someone already there, and "fill" one who gets the pledge they lacked. */
+  result: "add" | "fill" | "skip" | "fix";
   reason: string | null;
+  /** The page someone who is added will be on. */
+  list?: PeopleList;
 };
 
 const nameKey = (name: string) => name.toLowerCase();
 
 /**
  * Decides for each row whether it can be added. People already in the event are
- * skipped and never changed. `visible` is whom the member may see: anyone else
- * is only said to be in the event, not whose they are.
+ * skipped, except that a pledge in the list is filled in for someone without
+ * one. Nothing they have is ever replaced. `visible` is whom the member may see:
+ * anyone else is only said to be in the event, not whose they are. `editable` is
+ * whom they may change.
  */
 export async function planImport(
   db: Prisma.TransactionClient,
   eventId: string,
-  visible: ContributorScope,
+  { visible, editable }: { visible: ContributorScope; editable: ContributorScope },
   rows: ImportRow[],
 ) {
   const phones = rows.flatMap((r) => r.data?.phone ?? []);
@@ -184,13 +188,14 @@ export async function planImport(
   const taken = await db.contributor.findMany({ where: { eventId, phone: { in: phones } }, select: { phone: true } });
   const known = await db.contributor.findMany({
     where: { ...contributorsIn(eventId, visible), ...(!needsNames && { phone: { in: phones } }) },
-    select: { phone: true, name: true },
+    select: { phone: true, name: true, pledgeAmount: true, collectorId: true },
   });
   const takenPhones = new Set(taken.map((c) => c.phone));
-  const knownPhones = new Set(known.map((c) => c.phone));
+  const byPhone = new Map(known.map((c) => [c.phone, c]));
   const knownNames = new Set(known.map((c) => nameKey(c.name)));
 
   const add: NewContributor[] = [];
+  const fill: { phone: string; pledgeAmount: number }[] = [];
   const phoneRows = new Map<string, number>();
   const nameRows = new Map<string, number>();
 
@@ -205,11 +210,20 @@ export async function planImport(
 
     const name = nameKey(data.name);
     if (data.phone) {
-      if (knownPhones.has(data.phone)) return skip("Already on the list.");
-      if (takenPhones.has(data.phone)) return skip("Already in the event, but not with your people.");
       const first = phoneRows.get(data.phone);
       if (first) return skip(`Same phone as row ${first}.`);
+      const there = byPhone.get(data.phone);
+      if (there) {
+        const mayChange = editable === "everyone" || there.collectorId === editable.collectorId;
+        if (there.pledgeAmount > 0 || data.pledgeAmount === 0 || !mayChange) return skip("Already on the list.");
+        phoneRows.set(data.phone, row);
+        fill.push({ phone: data.phone, pledgeAmount: data.pledgeAmount });
+        return { row, values: { ...values, name: there.name }, result: "fill", reason: "Already on the list, without a pledge." };
+      }
+      if (takenPhones.has(data.phone)) return skip("Already in the event, but not with your people.");
       phoneRows.set(data.phone, row);
+    } else if (data.pledgeAmount === 0) {
+      return { row, values, result: "fix", reason: UNREACHABLE_ERROR };
     } else {
       // Only the name tells them apart, so importing a list twice must not add everyone again.
       if (knownNames.has(name)) return skip("Someone with this name is already on the list. Add a phone number to tell them apart.");
@@ -218,7 +232,7 @@ export async function planImport(
     }
     if (!nameRows.has(name)) nameRows.set(name, row);
     add.push(data);
-    return { row, values, result: "add", reason: null };
+    return { row, values, result: "add", reason: null, list: listOf({ pledgeAmount: data.pledgeAmount, paid: 0 }) };
   });
-  return { planned, add };
+  return { planned, add, fill };
 }
