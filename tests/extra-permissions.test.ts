@@ -4,7 +4,7 @@ import { acceptInvitation, createInvitation } from "@/app/actions/invitations";
 import { setExtraPermissions } from "@/app/actions/members";
 import { visibleNav } from "@/components/event/nav";
 import { getDashboardFigures } from "@/lib/dashboard";
-import { requireContributorView } from "@/lib/event-context";
+import { requirePeopleView } from "@/lib/event-context";
 import { getEventForMember } from "@/lib/events";
 import { WITH_ROLES, visibleExtras } from "@/lib/member-roles";
 import { can, combinePermissions, personalPermissions, type Permission } from "@/lib/permissions";
@@ -48,11 +48,11 @@ describe("an extra permission", () => {
   test("works in actions, pages, the menu and the dashboard, and the role stays the same", async () => {
     const { event, member } = await setup();
     const colleague = await addMember(event, "Member");
-    expect(await give(event, member, "handle_contribution")).toBeUndefined();
+    expect(await give(event, member, "add_contributors", "see_own_totals")).toBeUndefined();
 
     await signInAs(member);
     expect(await addContributor(event)).toEqual({ status: "saved" });
-    expect(await requireContributorView(event.slug)).toMatchObject({ event: { id: event.id } });
+    expect(await requirePeopleView(event.slug, "contributors")).toMatchObject({ event: { id: event.id } });
     const { me, roleNames } = (await getEventForMember(event.slug, member.id))!;
     expect(visibleNav(me).map((item) => item.title)).toContain("Contributors");
     expect((await getDashboardFigures(event.id, me)).contributions).toMatchObject({ count: 1 });
@@ -78,7 +78,7 @@ describe("an extra permission", () => {
 
   test("is shown only to those who may see roles", async () => {
     const { event, owner, member } = await setup();
-    await put(event, member, "see_all_contributions");
+    await put(event, member, "see_own_contributors");
     const theirs = await prisma.membership.findFirstOrThrow({
       where: { eventId: event.id, userId: member.id },
       include: WITH_ROLES,
@@ -92,15 +92,15 @@ describe("an extra permission", () => {
     const viewer = await addMember(event, "Member");
     await put(event, viewer, "view_roles");
     const manager = await addMember(event, "Member");
-    await put(event, manager, "manage_permission");
+    await put(event, manager, "give_extra_permissions");
     for (const user of [owner, await addMember(event, "Chairperson"), viewer, manager]) {
-      expect(await shownTo(user)).toEqual(["see_all_contributions"]);
+      expect(await shownTo(user)).toEqual(["see_own_contributors"]);
     }
   });
 
   test("stops working when it is taken away", async () => {
     const { event, member } = await setup();
-    await give(event, member, "handle_contribution");
+    await give(event, member, "add_contributors");
     await give(event, member);
     expect(await extrasOf(event, member)).toEqual([]);
 
@@ -112,7 +112,7 @@ describe("an extra permission", () => {
     const { event, member } = await setup();
     const other = await createEvent("Other");
     await joinAs(other.event, member, "Member");
-    await give(event, member, "handle_contribution");
+    await give(event, member, "add_contributors");
 
     await signInAs(member);
     await expect(addContributor(other.event)).rejects.toThrow("Not allowed");
@@ -151,36 +151,36 @@ describe("giving permissions", () => {
 
   test("nobody can change their own, not even through an extra permission", async () => {
     const { event, member } = await setup();
-    await put(event, member, "manage_permission");
+    await put(event, member, "give_extra_permissions");
     await signInAs(member);
-    await expect(give(event, member, "manage_permission", "handle_contribution")).rejects.toThrow("Not allowed");
-    expect(await extrasOf(event, member)).toEqual(["manage_permission"]);
+    await expect(give(event, member, "give_extra_permissions", "add_contributors")).rejects.toThrow("Not allowed");
+    expect(await extrasOf(event, member)).toEqual(["give_extra_permissions"]);
   });
 
   test("a permission they lack can be neither given nor taken away", async () => {
     const { event, member } = await setup();
     const giver = await addMember(event, "Secretary");
-    await put(event, giver, "manage_permission");
-    await put(event, member, "see_all_contributions");
+    await put(event, giver, "give_extra_permissions");
+    await put(event, member, "see_own_contributors");
     await signInAs(giver);
 
     const refused = { error: expect.stringContaining("have yourself") };
-    expect(await give(event, member, "see_all_contributions", "handle_contribution")).toEqual(refused);
+    expect(await give(event, member, "see_own_contributors", "add_contributors")).toEqual(refused);
     expect(await give(event, member)).toEqual(refused);
     // Leaving it as it is doesn't get in the way of a change they may make.
-    expect(await give(event, member, "see_all_contributions", "invite_members")).toBeUndefined();
-    expect(await extrasOf(event, member)).toEqual(["invite_members", "see_all_contributions"]);
+    expect(await give(event, member, "see_own_contributors", "invite_members")).toBeUndefined();
+    expect(await extrasOf(event, member)).toEqual(["invite_members", "see_own_contributors"]);
   });
 
   test("nothing a role already covers is stored, and one given before is kept", async () => {
     const { event } = await setup();
     const treasurer = await addMember(event, "Treasurer");
-    await give(event, treasurer, "handle_contribution", "invite_members");
+    await give(event, treasurer, "add_contributors", "invite_members");
     expect(await extrasOf(event, treasurer)).toEqual(["invite_members"]);
 
-    await put(event, treasurer, "see_all_contributions", "invite_members");
+    await put(event, treasurer, "see_own_contributors", "invite_members");
     await give(event, treasurer);
-    expect(await extrasOf(event, treasurer)).toEqual(["see_all_contributions"]);
+    expect(await extrasOf(event, treasurer)).toEqual(["see_own_contributors"]);
   });
 
   test("refuses the owner, people who left, other events, outsiders and made-up permissions", async () => {
@@ -211,10 +211,10 @@ describe("giving permissions", () => {
   });
 });
 
-test("handling money always comes with seeing contributions", () => {
-  expect(can({ isOwner: false, permissions: combinePermissions(["handle_contribution"]) }, "see_all_contributions")).toBe(true);
-  expect(personalPermissions(["view_event"], ["handle_contribution", "see_all_contributions"])).toEqual([
-    "handle_contribution",
+test("adding people always comes with seeing them", () => {
+  expect(can({ isOwner: false, permissions: combinePermissions(["add_contributors"]) }, "see_own_contributors")).toBe(true);
+  expect(personalPermissions(["view_event"], ["add_contributors", "see_own_contributors"])).toEqual([
+    "add_contributors",
   ]);
-  expect(personalPermissions(["see_all_contributions"], ["see_all_contributions"])).toEqual([]);
+  expect(personalPermissions(["see_own_contributors"], ["see_own_contributors"])).toEqual([]);
 });
