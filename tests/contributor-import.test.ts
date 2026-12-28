@@ -184,15 +184,15 @@ describe("importing", () => {
     expect(await prisma.contributor.count({ where: { eventId: world.event.id } })).toBe(3);
   });
 
-  test("someone who handles money but doesn't collect adds people as not assigned", async () => {
+  test("someone given only importing gets the people they import", async () => {
     const member = await addMember(world.event, "Member");
     await prisma.membership.updateMany({
       where: { userId: member.id },
-      data: { extraPermissions: ["handle_contribution"] satisfies Permission[] },
+      data: { extraPermissions: ["import_people"] satisfies Permission[] },
     });
     await signInAs(member);
     await run("New One\t0712000003");
-    expect(await prisma.contributor.findFirst({ where: { name: "New One" } })).toMatchObject({ collectorId: null });
+    expect(await prisma.contributor.findFirst({ where: { name: "New One" } })).toMatchObject({ collectorId: member.id });
   });
 
   test("a full list of 500 works", async () => {
@@ -203,7 +203,7 @@ describe("importing", () => {
   test("is refused without the permission, to outsiders and to anything but text", async () => {
     await expect(run({ length: 3 } as unknown as string)).rejects.toThrow("Invalid list");
     expect(await run("")).toEqual({ error: expect.stringContaining("no people") });
-    for (const role of ["Secretary", "Member"]) {
+    for (const role of ["Secretary", "Member"] as const) {
       await signInAs(await addMember(world.event, role));
       await expect(preview("New One")).rejects.toThrow("Not allowed");
       await expect(run("New One")).rejects.toThrow("Not allowed");
