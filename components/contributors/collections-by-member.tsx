@@ -12,8 +12,8 @@ type Amounts = Pick<Row, "people" | "pledged" | "received" | "owed">
 
 const people = (count: number) => `${count} ${count === 1 ? "person" : "people"}`
 
-/** What each member brought in, with the totals beside it on the dashboard. A name opens that member's people. */
-export function CollectionsByMember({ path, rows, totals }: { path: string; rows: Row[]; totals: Amounts }) {
+/** What each member brought in, with the totals beside it on the dashboard. With a path, a name opens that member's people. */
+export function CollectionsByMember({ path, rows, totals }: { path?: string; rows: Row[]; totals: Amounts }) {
   return (
     <Card>
       <CardHeader>
@@ -37,12 +37,13 @@ export function CollectionsByMember({ path, rows, totals }: { path: string; rows
               <TableRow key={row.id}>
                 <TableCell className="font-medium wrap-anywhere whitespace-normal">
                   <span className="flex flex-wrap items-center gap-x-2">
-                    <EventLink
-                      href={contributorsHref(path, row.id)}
-                      className="underline-offset-4 hover:underline"
-                    >
-                      {row.name}
-                    </EventLink>
+                    {path ? (
+                      <EventLink href={contributorsHref(path, row.id)} className="underline-offset-4 hover:underline">
+                        {row.name}
+                      </EventLink>
+                    ) : (
+                      row.name
+                    )}
                     {!row.collects && row.id !== NOT_ASSIGNED && <Badge variant="outline">No longer collects</Badge>}
                   </span>
                   <span className="block font-normal text-muted-foreground lg:hidden">{people(row.people)}</span>
