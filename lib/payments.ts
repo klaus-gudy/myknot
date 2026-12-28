@@ -16,6 +16,15 @@ export function balanceOf(pledged: number, paid: number) {
   return { owed: Math.max(0, pledged - paid), extra: Math.max(0, paid - pledged) };
 }
 
+/**
+ * How much of the pledges has arrived, in percent, or null without pledges.
+ * Extra money is left out: it must not hide what others owe. Rounded down, so
+ * 100 means nothing is owed.
+ */
+export function shareReceived(pledged: number, owed: number) {
+  return pledged === 0 ? null : Math.floor(((pledged - owed) / pledged) * 100);
+}
+
 export type PledgeStatus = "Owed" | "Fully paid" | "No pledge";
 
 /** Where someone stands, in a word. Paid without a pledge, or more than it, is fully paid. */
