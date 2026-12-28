@@ -84,11 +84,11 @@ describe("changing a role", () => {
 
   test("one that comes with another can't be removed before it", async () => {
     const { event } = await setup();
-    expect(await remove(event, "Treasurer", "see_own_contributors")).toEqual({
+    expect(await remove(event, "Committee", "see_own_contributors")).toEqual({
       error: expect.stringContaining("Add contributors"),
     });
     expect(await remove(event, "Chairperson", "view_roles")).toEqual({ error: expect.stringContaining("Create roles") });
-    expect(await permissionsOf(event, "Treasurer")).toEqual(byDefault("Treasurer"));
+    expect(await permissionsOf(event, "Committee")).toEqual(byDefault("Committee"));
   });
 
   test("several are saved together, or none of them", async () => {
