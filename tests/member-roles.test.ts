@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { createContributor } from "@/app/actions/contributors";
 import { acceptInvitation, createInvitation } from "@/app/actions/invitations";
 import { setExtraPermissions, setMemberRoles } from "@/app/actions/members";
-import { addRolePermission, removeRolePermission } from "@/app/actions/roles";
+import { changeRolePermissions } from "@/app/actions/roles";
 import { listCollectors } from "@/lib/collectors";
 import { getEventForMember, listUserEvents } from "@/lib/events";
 import { prisma } from "@/lib/prisma";
@@ -258,11 +258,11 @@ test("someone with two roles that manage permissions may take it from one, not f
   const { event } = await setup();
   const chair = await addMember(event, ["Chairperson", "Secretary"]);
   const secretary = await roleNamed(event, "Secretary");
-  await addRolePermission(event.slug, secretary.id, "manage_permission");
+  await changeRolePermissions(event.slug, secretary.id, { added: ["manage_permission"], removed: [] });
 
   await signInAs(chair);
-  expect(await removeRolePermission(event.slug, secretary.id, "manage_permission")).toBeUndefined();
-  expect(await removeRolePermission(event.slug, (await roleNamed(event, "Chairperson")).id, "manage_permission")).toEqual({
+  expect(await changeRolePermissions(event.slug, secretary.id, { added: [], removed: ["manage_permission"] })).toBeUndefined();
+  expect(await changeRolePermissions(event.slug, (await roleNamed(event, "Chairperson")).id, { added: [], removed: ["manage_permission"] })).toEqual({
     error: expect.stringContaining("lock yourself out"),
   });
 });
