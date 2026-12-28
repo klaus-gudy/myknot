@@ -23,7 +23,7 @@ export default async function DashboardPage({ params }: PageProps<"/e/[slug]">) 
   const steps: { label: string; done: boolean; href?: string }[] = [
     { label: "Create your event", done: true },
   ];
-  if (can(me, "members.invite")) {
+  if (can(me, "invite_members")) {
     steps.push({ label: "Invite your committee", done: memberCount > 1, href: `/e/${event.slug}/committee` });
   }
   if (contributions) {
