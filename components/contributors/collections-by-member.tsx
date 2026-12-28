@@ -5,6 +5,7 @@ import { EventLink } from "@/components/event/page-area"
 import type { contributionsByMember } from "@/lib/collectors"
 import { NOT_ASSIGNED, contributorViewHref } from "@/lib/contributor-views"
 import { formatAmount } from "@/lib/money"
+import { shareReceived } from "@/lib/payments"
 
 type Row = Awaited<ReturnType<typeof contributionsByMember>>["rows"][number]
 type Amounts = Pick<Row, "people" | "pledged" | "received" | "owed">
@@ -87,11 +88,9 @@ function AmountCells({ people, pledged, received, owed }: Amounts) {
   )
 }
 
-/** How much of the pledges has arrived. Extra money is left out: it must not hide what others owe. */
 function ShareReceived({ pledged, owed }: Pick<Amounts, "pledged" | "owed">) {
-  if (pledged === 0) return <span className="font-normal text-muted-foreground">—</span>
-  // Rounded down, so 100% means nothing is owed.
-  const share = Math.floor(((pledged - owed) / pledged) * 100)
+  const share = shareReceived(pledged, owed)
+  if (share === null) return <span className="font-normal text-muted-foreground">—</span>
   return (
     <span className="flex items-center gap-2">
       <span aria-hidden className="block h-2 w-20 overflow-hidden rounded-full bg-muted">
