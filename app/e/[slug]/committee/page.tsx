@@ -29,8 +29,8 @@ import {
   can,
   canAssignRole,
   compareRoles,
-  extraPermissionLabels,
   lackedPermissions,
+  personalPermissions,
 } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 
@@ -40,9 +40,9 @@ export const instant = false;
 export default async function CommitteePage({ params }: PageProps<"/e/[slug]/committee">) {
   const { slug } = await params;
   const { session, event, me } = await getEventContext(slug);
-  const canInvite = can(me, "members.invite");
-  const canManagePermissions = can(me, "roles.manage");
-  const canManageRoles = can(me, "members.manage");
+  const canInvite = can(me, "invite_members");
+  const canManagePermissions = can(me, "manage_permission");
+  const canManageRoles = can(me, "manage_member_roles");
   const canChangeAccess = canManagePermissions || canManageRoles;
   const mine = PERMISSIONS.filter((p) => can(me, p));
 
@@ -65,7 +65,7 @@ export default async function CommitteePage({ params }: PageProps<"/e/[slug]/com
   const roleChoices = roles.map((role) => {
     if (canAssignRole(me, role.permissions)) return { id: role.id, name: role.name };
     // Only those who may see roles learn what is in one.
-    const what = can(me, "roles.view") ? `: ${lackedPermissions(me, role.permissions).join(", ")}` : "";
+    const what = can(me, "view_roles") ? `: ${lackedPermissions(me, role.permissions).join(", ")}` : "";
     return {
       id: role.id,
       name: role.name,
@@ -145,8 +145,8 @@ export default async function CommitteePage({ params }: PageProps<"/e/[slug]/com
                       </TableCell>
                       <TableCell className="whitespace-normal">
                         {roleNames(rolesOf(m))}
-                        {extraPermissionLabels(rolePermissions(m), m.extraPermissions).map((label) => (
-                          <span key={label} className="block text-primary">+ {label}</span>
+                        {personalPermissions(rolePermissions(m), m.extraPermissions).map((permission) => (
+                          <span key={permission} className="block text-primary">+ {permission}</span>
                         ))}
                         <span className="block text-muted-foreground lg:hidden">
                           Joined {formatTime(m.joinedAt)}
