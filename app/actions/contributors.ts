@@ -2,10 +2,10 @@
 
 import { contributionsChanged, requireContributorEditor, requireId, requireRecorder } from "@/lib/action-context";
 import { listCollectors } from "@/lib/collectors";
-import { collectorOfNew, contributorsIn, visibleContributors } from "@/lib/contributor-access";
-import { checkContributor, type ContributorValues } from "@/lib/contributor-input";
+import { collectorOfNew, contributorsIn, listOf, visibleContributors, type PeopleList } from "@/lib/contributor-access";
+import { UNREACHABLE_ERROR, checkContributor, type ContributorValues } from "@/lib/contributor-input";
 import { Prisma } from "@/lib/generated/prisma/client";
-import { markCompletingPayments } from "@/lib/pledge-completion";
+import { changeContributions } from "@/lib/pledge-completion";
 import { prisma } from "@/lib/prisma";
 
 export type ContributorFormState =
@@ -15,7 +15,7 @@ export type ContributorFormState =
       formError?: string;
       values: ContributorValues;
     }
-  | { status: "saved" }
+  | { status: "saved"; movedTo?: PeopleList }
   | undefined;
 
 /** Reads and checks the contributor form. */
@@ -43,23 +43,55 @@ function isDuplicatePhone(error: unknown) {
 async function duplicatePhone(eventId: string, me: Parameters<typeof visibleContributors>[0], phone: string | null) {
   const scope = visibleContributors(me);
   const visible =
-    scope && (await prisma.contributor.count({ where: { ...contributorsIn(eventId, scope), phone } })) > 0;
+    scope &&
+    (await prisma.contributor.findFirst({
+      where: { ...contributorsIn(eventId, scope), phone },
+      select: { pledgeAmount: true, payments: { where: { voidedAt: null }, select: { amount: true }, take: 1 } },
+    }));
+  const isLead = visible && listOf({ pledgeAmount: visible.pledgeAmount, paid: visible.payments.length }) === "leads";
   return {
-    phone: visible
-      ? "A contributor with this number is already on the list."
-      : "This number is already in the event, but not with your people. Ask someone who sees everyone's contributions.",
+    phone: isLead
+      ? "Someone with this number is already on the list of leads. Add their pledge there."
+      : visible
+        ? "A contributor with this number is already on the list."
+        : "This number is already in the event, but not with your people. Ask someone who sees everyone's contributions.",
   };
 }
 
+/** Adds someone who has pledged. Without a pledge they would be a lead, and not show where they were added. */
 export async function createContributor(
   slug: string,
   _state: ContributorFormState,
   formData: FormData,
 ): Promise<ContributorFormState> {
+  return createPerson(slug, formData, ({ pledgeAmount }) =>
+    pledgeAmount > 0 ? null : { pledge: "Enter what they pledged. If they haven't pledged yet, add them to Leads." },
+  );
+}
+
+/** Adds someone who hasn't pledged yet. Their phone number is what connects them to their pledge later. */
+export async function createLead(
+  slug: string,
+  _state: ContributorFormState,
+  formData: FormData,
+): Promise<ContributorFormState> {
+  formData.delete("pledge");
+  return createPerson(slug, formData, ({ phone }) =>
+    phone ? null : { phone: "Enter their phone number. It connects them to their pledge later." },
+  );
+}
+
+async function createPerson(
+  slug: string,
+  formData: FormData,
+  missing: (data: { phone: string | null; pledgeAmount: number }) => Partial<ContributorValues> | null,
+): Promise<ContributorFormState> {
   const { session, event, me } = await requireContributorEditor(slug);
 
   const { values, fieldErrors, data } = readContributorForm(formData);
   if (!data) return { status: "error", fieldErrors, values };
+  const needed = missing(data);
+  if (needed) return { status: "error", fieldErrors: needed, values };
 
   try {
     await prisma.contributor.create({
@@ -93,13 +125,26 @@ export async function updateContributor(
   const { values, fieldErrors, data } = readContributorForm(formData);
   if (!data) return { status: "error", fieldErrors, values };
 
-  try {
-    const updated = await prisma.$transaction(async (tx) => {
-      const changed = await tx.contributor.updateMany({ where: { ...contributorsIn(event.id, scope), id }, data });
-      if (changed.count > 0) await markCompletingPayments(tx, event.id, id);
-      return changed;
+  const own = { ...contributorsIn(event.id, scope), id };
+  // Those already without both stay as they are, but nobody is made unreachable.
+  if (!data.phone && data.pledgeAmount === 0) {
+    const reachable = await prisma.contributor.count({
+      where: {
+        ...own,
+        OR: [{ phone: { not: null } }, { pledgeAmount: { gt: 0 } }],
+        payments: { none: { voidedAt: null } },
+      },
     });
-    if (updated.count === 0) {
+    if (reachable > 0) return { status: "error", fieldErrors: { phone: UNREACHABLE_ERROR }, values };
+  }
+
+  let movedTo: PeopleList | undefined;
+  try {
+    const done = await prisma.$transaction((tx) =>
+      changeContributions(tx, event.id, id, () => tx.contributor.updateMany({ where: own, data })),
+    );
+    movedTo = done?.movedTo;
+    if (!done || done.changed.count === 0) {
       return {
         status: "error",
         fieldErrors: {},
@@ -115,7 +160,7 @@ export async function updateContributor(
   }
 
   contributionsChanged(event.id);
-  return { status: "saved" };
+  return { status: "saved", movedTo };
 }
 
 /**
