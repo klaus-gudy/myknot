@@ -20,7 +20,7 @@ async function lockRoleNames(tx: Prisma.TransactionClient, eventId: string) {
 
 /** Adds a role that allows no more than seeing the event, and opens its page. */
 export async function createRole(slug: string, _state: RoleNameState, formData: FormData): Promise<RoleNameState> {
-  const { event } = await requirePermission(slug, "manage_permission", "create roles");
+  const { event } = await requirePermission(slug, "create_roles", "create roles");
   const result = await prisma.$transaction(async (tx) => {
     const roles = await lockRoleNames(tx, event.id);
     const { name, error } = checkRoleName(String(formData.get("name") ?? ""), roles.map((r) => r.name));
@@ -40,7 +40,7 @@ export async function renameRole(
   _state: RoleNameState,
   formData: FormData,
 ): Promise<RoleNameState> {
-  const { event } = await requirePermission(slug, "manage_permission", "rename roles");
+  const { event } = await requirePermission(slug, "rename_roles", "rename roles");
   const id = requireId(roleId, "role");
   const refused = await prisma.$transaction(async (tx) => {
     const roles = await lockRoleNames(tx, event.id);
@@ -62,7 +62,7 @@ export async function renameRole(
  * the default role instead.
  */
 export async function deleteRole(slug: string, roleId: string): Promise<Refused> {
-  const { event, me } = await requirePermission(slug, "manage_permission", "delete roles");
+  const { event, me } = await requirePermission(slug, "delete_roles", "delete roles");
   const id = requireId(roleId, "role");
   const refused = await prisma.$transaction(async (tx): Promise<Refused> => {
     // Locked, so nobody can get the role between this check and the delete. The
