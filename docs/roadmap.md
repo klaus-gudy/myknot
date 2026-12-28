@@ -68,6 +68,8 @@ Ticket: [008-permission-tags](tickets/008-permission-tags.md). Its acceptance ch
 
 Outcome: the committee compares planned and actual spending.
 
+The dashboard already has a "Budget target" card showing a dash. This phase fills it in, and adds the share of the target to "Pledged".
+
 ## Phase 6: Tasks (planned)
 
 Outcome: committee work has an owner and a due date.
