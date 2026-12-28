@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireChoices, requireId, requirePermission } from "@/lib/action-context";
+import { onlyWayToManage } from "@/lib/member-roles";
 import { PERMISSIONS, PERMISSION_CHOICES, canChange, combinePermissions } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 
@@ -29,8 +30,8 @@ export async function setRolePermissions(
     return { error: "You can only change permissions that you have yourself." };
   }
   const losesManaging = before.includes("roles.manage") && !after.includes("roles.manage");
-  if (losesManaging && !me.isOwner && id === membership.roleId) {
-    return { error: "This is your own role, so you would lock yourself out." };
+  if (losesManaging && !me.isOwner && onlyWayToManage(membership, id)) {
+    return { error: "Only this role lets you manage permissions, so you would lock yourself out." };
   }
 
   // Only if nothing changed since it was read, so two people saving at once
