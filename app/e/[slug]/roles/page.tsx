@@ -2,19 +2,25 @@ import { EventLink } from "@/components/event/page-area";
 import { PageHeading } from "@/components/event/page-heading";
 import { CreateRoleDialog } from "@/components/permissions/role-dialogs";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRoleView } from "@/lib/event-context";
 import { can, offeredPermissions } from "@/lib/permissions";
 import { listRoles } from "@/lib/roles";
+import { cn } from "@/lib/utils";
 
 // The page before stays until this one is ready: see components/event/page-area.tsx.
 export const instant = false;
+
+/** How many tags show before the rest becomes a number. */
+const SHOWN = 3;
 
 export default async function RolesPage({ params }: PageProps<"/e/[slug]/roles">) {
   const { slug } = await params;
   const { event, me } = await requireRoleView(slug);
   const roles = await listRoles(event.id);
+  const open = can(me, "manage_permission") ? "Permissions" : "View";
 
   return (
     <>
@@ -28,8 +34,9 @@ export default async function RolesPage({ params }: PageProps<"/e/[slug]/roles">
             <TableHeader>
               <TableRow>
                 <TableHead>Role</TableHead>
-                <TableHead className="text-right">Permissions</TableHead>
-                <TableHead className="text-right">Members</TableHead>
+                <TableHead className="hidden lg:table-cell">Permissions</TableHead>
+                <TableHead className="hidden text-right lg:table-cell">Members</TableHead>
+                <TableHead className="w-0"><span className="sr-only">Open</span></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -45,11 +52,25 @@ export default async function RolesPage({ params }: PageProps<"/e/[slug]/roles">
                       </EventLink>
                       {role.isDefault && <Badge variant="outline">Default</Badge>}
                     </span>
+                    {/* Without room for every column, the rest sits under the name. */}
+                    <span className="block font-normal text-muted-foreground lg:hidden">
+                      {role.memberCount} {role.memberCount === 1 ? "member" : "members"}
+                    </span>
+                    <Tags permissions={role.permissions} className="mt-2 lg:hidden" />
                   </TableCell>
-                  <TableCell className="text-right text-muted-foreground tabular-nums">
-                    {offeredPermissions(role.permissions).length}
+                  <TableCell className="hidden whitespace-normal lg:table-cell">
+                    <Tags permissions={role.permissions} />
                   </TableCell>
-                  <TableCell className="text-right text-muted-foreground tabular-nums">{role.memberCount}</TableCell>
+                  <TableCell className="hidden text-right text-muted-foreground tabular-nums lg:table-cell">{role.memberCount}</TableCell>
+                  <TableCell className="text-right">
+                    <EventLink
+                      href={`/e/${event.slug}/roles/${role.id}`}
+                      aria-label={`${open} of ${role.name}`}
+                      className={buttonVariants({ variant: "outline", size: "sm" })}
+                    >
+                      {open}
+                    </EventLink>
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -57,5 +78,23 @@ export default async function RolesPage({ params }: PageProps<"/e/[slug]/roles">
         </CardContent>
       </Card>
     </>
+  );
+}
+
+/** The first few tags of a role. Its own page has them all. */
+function Tags({ permissions, className }: { permissions: string[]; className?: string }) {
+  const held = offeredPermissions(permissions);
+  if (held.length === 0) return null;
+  return (
+    <span className={cn("flex flex-wrap gap-1", className)}>
+      {held.slice(0, SHOWN).map((permission) => (
+        <Badge key={permission} variant="secondary">{permission}</Badge>
+      ))}
+      {held.length > SHOWN && (
+        <Badge variant="outline">
+          +{held.length - SHOWN}<span className="sr-only"> more</span>
+        </Badge>
+      )}
+    </span>
   );
 }
