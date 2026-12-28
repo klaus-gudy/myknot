@@ -19,20 +19,33 @@ export async function createEvent(name = "Test Event") {
   return { owner, event };
 }
 
-/** A new user who belongs to the event with the named default role. */
+/** One of the event's roles, by name. */
+export function roleNamed(event: { id: string }, name: string) {
+  return prisma.role.findUniqueOrThrow({ where: { eventId_name: { eventId: event.id, name } } });
+}
+
+/** A new user who belongs to the event with the named default role, or several. */
 export async function addMember(
   event: { id: string },
-  roleName: string,
+  roleName: string | string[],
   status: MembershipStatus = "ACTIVE",
 ) {
-  const user = await createUser(roleName);
-  const role = await prisma.role.findUniqueOrThrow({
-    where: { eventId_name: { eventId: event.id, name: roleName } },
-  });
-  await prisma.membership.create({
-    data: { eventId: event.id, userId: user.id, roleId: role.id, status },
-  });
+  const user = await createUser([roleName].flat().join(", "));
+  await joinAs(event, user, roleName, status);
   return user;
+}
+
+/** Makes an existing user a member of the event. */
+export async function joinAs(
+  event: { id: string },
+  user: { id: string },
+  roleName: string | string[],
+  status: MembershipStatus = "ACTIVE",
+) {
+  const roles = await Promise.all([roleName].flat().map((name) => roleNamed(event, name)));
+  await prisma.membership.create({
+    data: { eventId: event.id, userId: user.id, status, roles: { create: roles.map((r) => ({ roleId: r.id })) } },
+  });
 }
 
 /** Makes the following actions run as this user, replacing whoever was signed in. */
