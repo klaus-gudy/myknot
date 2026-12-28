@@ -162,6 +162,27 @@ describe("who can change roles", () => {
     expect(await add(event, "Treasurer", "members.invite")).toBeUndefined();
   });
 
+  test("nobody locks themselves out by removing it from two roles at once", async () => {
+    const { event } = await setup();
+    expect(await add(event, "Secretary", "roles.manage")).toBeUndefined();
+    const chair = await addMember(event, ["Chairperson", "Secretary"]);
+    await signInAs(chair);
+    const membership = await prisma.membership.findFirstOrThrow({ where: { userId: chair.id } });
+    const secretary = await roleNamed(event, "Secretary");
+
+    let removing!: ReturnType<typeof remove>;
+    await prisma.$transaction(async (tx) => {
+      // The same person in another tab, halfway through removing it from Secretary.
+      await tx.$queryRaw`SELECT 1 FROM "Membership" WHERE "id" = ${membership.id} FOR UPDATE`;
+      await tx.role.update({ where: { id: secretary.id }, data: { permissions: ["event.view"] } });
+      removing = remove(event, "Chairperson", "roles.manage");
+      const waiting = () => prisma.$queryRaw<unknown[]>`
+        SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+      await expect.poll(async () => (await waiting()).length, { timeout: 4000 }).toBe(1);
+    });
+    expect(await removing).toEqual({ error: expect.stringContaining("lock yourself out") });
+  });
+
   test("a Chairperson can't lock themselves out, but the owner can take it away", async () => {
     const { event, owner } = await setup();
     await signInAs(await addMember(event, "Chairperson"));
