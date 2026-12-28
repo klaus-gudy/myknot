@@ -2,6 +2,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { CONTRIBUTIONS_LIFE, contributionsTag } from "@/lib/contribution-cache";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { contributorsIn, type ContributorScope } from "@/lib/contributor-access";
+import { startOfWeek } from "@/lib/dates";
 import type { ListParams } from "@/lib/list-params";
 import { balanceOf, sumPaid } from "@/lib/payments";
 import { normalizePhone } from "@/lib/phone";
@@ -16,7 +17,7 @@ const ROWS = {
     pledgeAmount: true,
     collectorId: true,
     collector: { select: { name: true, phone: true } },
-    payments: { select: { amount: true, voidedAt: true } },
+    payments: { select: { amount: true, voidedAt: true, createdAt: true } },
   },
   orderBy: [{ createdAt: "desc" }, { id: "desc" }],
 } satisfies Prisma.ContributorFindManyArgs;
@@ -35,7 +36,9 @@ export async function listContributors(eventId: string, scope: ContributorScope)
   cacheTag(contributionsTag(eventId));
   cacheLife(CONTRIBUTIONS_LIFE);
   const where = contributorsIn(eventId, scope);
-  const contributors = (await prisma.contributor.findMany({ where, ...ROWS })).map(withBalance);
+  const rows = await prisma.contributor.findMany({ where, ...ROWS });
+  const contributors = rows.map(withBalance);
+  const weekStart = startOfWeek(new Date());
 
   const total = (amountOf: (c: (typeof contributors)[number]) => number) =>
     contributors.reduce((sum, c) => sum + amountOf(c), 0);
@@ -45,6 +48,9 @@ export async function listContributors(eventId: string, scope: ContributorScope)
     totalReceived: total((c) => c.paid),
     // Not pledged minus received: one person's extra must not hide what another owes.
     totalOwed: total((c) => c.owed),
+    receivedThisWeek: sumPaid(rows.flatMap((c) => c.payments).filter((p) => p.createdAt >= weekStart)),
+    pledgedBy: contributors.filter((c) => c.pledgeAmount > 0).length,
+    owedBy: contributors.filter((c) => c.owed > 0).length,
   };
 }
 
