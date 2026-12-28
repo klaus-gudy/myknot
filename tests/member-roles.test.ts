@@ -64,8 +64,8 @@ describe("several roles", () => {
     // The same login, not a new one.
     expect(await prisma.session.findFirst({ where: { userId: member.id } })).toEqual(memberSession);
     const { me } = (await getEventForMember(event.slug, member.id))!;
-    expect(me.permissions).toContain("members.invite");
-    expect(me.permissions).not.toContain("contributions.record");
+    expect(me.permissions).toContain("invite_members");
+    expect(me.permissions).not.toContain("handle_contribution");
     await signInAs(member);
     await expect(addPerson(event)).rejects.toThrow("Not allowed");
   });
@@ -95,18 +95,18 @@ describe("several roles", () => {
   test("a permission given to one person stays when their roles change, and nobody else gets it", async () => {
     const { event, member } = await setup();
     const colleague = await addMember(event, ["Secretary", "Committee"]);
-    await setExtraPermissions(event.slug, (await membership(event, member)).id, ["contributions.view"]);
+    await setExtraPermissions(event.slug, (await membership(event, member)).id, ["see_all_contributions"]);
     await setRoles(event, member, "Secretary", "Committee");
 
     const allowed = async (user: User) => (await getEventForMember(event.slug, user.id))!.me.permissions;
-    expect(await allowed(member)).toContain("contributions.view");
-    expect(await allowed(colleague)).not.toContain("contributions.view");
+    expect(await allowed(member)).toContain("see_all_contributions");
+    expect(await allowed(colleague)).not.toContain("see_all_contributions");
   });
 
   test("someone who left and is invited back has only the invited role", async () => {
     const { event, owner, member } = await setup();
     await setRoles(event, member, "Secretary", "Treasurer");
-    await setExtraPermissions(event.slug, (await membership(event, member)).id, ["roles.manage"]);
+    await setExtraPermissions(event.slug, (await membership(event, member)).id, ["manage_permission"]);
     await prisma.membership.updateMany({ where: { userId: member.id }, data: { status: "LEFT" } });
 
     await signInAs(owner);
@@ -148,10 +148,10 @@ describe("who can change a member's roles", () => {
   test("the refusal names what is missing, also if it is on no screen", async () => {
     const { event, member } = await setup();
     const manager = await addMember(event, "Member");
-    await prisma.membership.updateMany({ where: { userId: manager.id }, data: { extraPermissions: ["members.manage"] } });
+    await prisma.membership.updateMany({ where: { userId: manager.id }, data: { extraPermissions: ["manage_member_roles"] } });
     await signInAs(manager);
     expect(await setRoles(event, member, "Committee")).toEqual({
-      error: "You can't give or remove Committee. It allows more than you may do: Collect from their own people, Manage tasks.",
+      error: "You can't give or remove Committee. It allows more than you may do: manage_tasks, collect_contributions.",
     });
   });
 
@@ -165,7 +165,7 @@ describe("who can change a member's roles", () => {
   test("giving permissions alone doesn't include giving roles", async () => {
     const { event, member } = await setup();
     const giver = await addMember(event, "Member");
-    await prisma.membership.updateMany({ where: { userId: giver.id }, data: { extraPermissions: ["roles.manage"] } });
+    await prisma.membership.updateMany({ where: { userId: giver.id }, data: { extraPermissions: ["manage_permission"] } });
     await signInAs(giver);
     await expect(setRoles(event, member, "Member")).rejects.toThrow("Not allowed");
   });
@@ -237,12 +237,12 @@ describe("at the same moment", () => {
 
     let giving!: ReturnType<typeof setRoles>;
     await prisma.$transaction(async (tx) => {
-      await tx.role.update({ where: { id: target.id }, data: { permissions: { push: "contributions.record" } } });
+      await tx.role.update({ where: { id: target.id }, data: { permissions: { push: "handle_contribution" } } });
       // Keep the giver as they are: only the role being given may matter here.
       giving = setRoles(event, member, "Member", "Secretary");
       await expect.poll(waitingForLock, { timeout: 4000 }).toBe(1);
     });
-    expect(await giving).toEqual({ error: expect.stringContaining("Handle contributions and money") });
+    expect(await giving).toEqual({ error: expect.stringContaining("handle_contribution") });
     expect(await rolesOf(event, member)).toEqual(["Member"]);
   });
 
@@ -258,11 +258,11 @@ test("someone with two roles that manage permissions may take it from one, not f
   const { event } = await setup();
   const chair = await addMember(event, ["Chairperson", "Secretary"]);
   const secretary = await roleNamed(event, "Secretary");
-  await addRolePermission(event.slug, secretary.id, "roles.manage");
+  await addRolePermission(event.slug, secretary.id, "manage_permission");
 
   await signInAs(chair);
-  expect(await removeRolePermission(event.slug, secretary.id, "roles.manage")).toBeUndefined();
-  expect(await removeRolePermission(event.slug, (await roleNamed(event, "Chairperson")).id, "roles.manage")).toEqual({
+  expect(await removeRolePermission(event.slug, secretary.id, "manage_permission")).toBeUndefined();
+  expect(await removeRolePermission(event.slug, (await roleNamed(event, "Chairperson")).id, "manage_permission")).toEqual({
     error: expect.stringContaining("lock yourself out"),
   });
 });
