@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react"
 import { KeyRound } from "lucide-react"
 import { setExtraPermissions, setMemberRoles } from "@/app/actions/members"
-import { PermissionsChecklist } from "@/components/committee/permissions-checklist"
+import { PermissionEditor } from "@/components/permissions/permission-editor"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -25,7 +25,7 @@ import {
   FieldLegend,
   FieldSet,
 } from "@/components/ui/field"
-import { PERMISSION_CHOICES, combinePermissions } from "@/lib/permissions"
+import { combinePermissions, offeredPermissions } from "@/lib/permissions"
 
 /** A role as someone who may give roles needs it. */
 export type RoleChoice = {
@@ -80,10 +80,15 @@ export function AccessDialog(props: Props) {
 
 function AccessForm({ slug, member, roles, extras, onDone }: Props & { onDone: () => void }) {
   const [roleIds, setRoleIds] = useState(member.roleIds)
-  const given = (extras?.given ?? []).filter((p) => PERMISSION_CHOICES.some((choice) => choice.permission === p))
+  const given = offeredPermissions(extras?.given ?? [])
   const [chosen, setChosen] = useState(given)
   const [error, setError] = useState<string>()
   const [pending, startTransition] = useTransition()
+
+  function change(permissions: string[]) {
+    setError(undefined)
+    setChosen(offeredPermissions(permissions))
+  }
 
   // Follows the ticks above, so an extra shows as covered as soon as a role covers it.
   const heldRoles = (extras?.allowedBy ?? []).filter((role) => roleIds.includes(role.id))
@@ -138,15 +143,14 @@ function AccessForm({ slug, member, roles, extras, onDone }: Props & { onDone: (
           <FieldSet>
             <FieldLegend>Extra permissions</FieldLegend>
             <FieldDescription>Only for {member.name}. They stay when their roles change.</FieldDescription>
-            <PermissionsChecklist
-              chosen={chosen}
-              onChange={(next) => {
-                setError(undefined)
-                setChosen(next)
-              }}
-              fixed={coveredBy}
+            <PermissionEditor
+              held={chosen}
               mine={extras.mine}
+              empty="None. They may do only what their roles allow."
+              covered={coveredBy}
               disabled={pending}
+              onAdd={(permission) => change([...chosen, permission])}
+              onRemove={(permission) => change(chosen.filter((p) => p !== permission))}
             />
           </FieldSet>
         )}
