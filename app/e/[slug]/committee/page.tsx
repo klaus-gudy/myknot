@@ -1,7 +1,5 @@
-import { cn } from "cn";
 import { AccessDialog } from "@/components/committee/access-dialog";
 import { InviteDialog } from "@/components/committee/invite-dialog";
-import { RolePermissionsDialog } from "@/components/committee/role-permissions-dialog";
 import { RevokeInviteButton } from "@/components/committee/revoke-invite-button";
 import { PageHeading } from "@/components/event/page-heading";
 import { Badge } from "@/components/ui/badge";
@@ -24,17 +22,15 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatTime } from "@/lib/dates";
 import { getEventContext } from "@/lib/event-context";
 import { listPendingInvitations } from "@/lib/invitations";
-import { WITH_ROLES, onlyWayToManage, roleNames, rolePermissions, rolesOf } from "@/lib/member-roles";
+import { WITH_ROLES, roleNames, rolePermissions, rolesOf } from "@/lib/member-roles";
 import { formatPhone } from "@/lib/phone";
 import {
   PERMISSIONS,
   can,
   canAssignRole,
-  combinePermissions,
   compareRoles,
   extraPermissionLabels,
   lackedPermissions,
-  permissionLabels,
 } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 
@@ -43,7 +39,7 @@ export const instant = false;
 
 export default async function CommitteePage({ params }: PageProps<"/e/[slug]/committee">) {
   const { slug } = await params;
-  const { session, event, membership, me } = await getEventContext(slug);
+  const { session, event, me } = await getEventContext(slug);
   const canInvite = can(me, "members.invite");
   const canManagePermissions = can(me, "roles.manage");
   const canManageRoles = can(me, "members.manage");
@@ -59,10 +55,7 @@ export default async function CommitteePage({ params }: PageProps<"/e/[slug]/com
       },
       orderBy: { joinedAt: "asc" },
     }),
-    prisma.role.findMany({
-      where: { eventId: event.id },
-      include: { _count: { select: { memberships: { where: { membership: { status: "ACTIVE" } } } } } },
-    }),
+    prisma.role.findMany({ where: { eventId: event.id } }),
   ]);
   roles.sort(compareRoles);
   const invitations = canInvite ? await listPendingInvitations(event.id) : null;
@@ -105,16 +98,15 @@ export default async function CommitteePage({ params }: PageProps<"/e/[slug]/com
       </div>
 
       <Tabs defaultValue="members" className="gap-4">
-        <TabsList>
-          <TabsTrigger value="members" className="px-3">Members</TabsTrigger>
-          <TabsTrigger value="roles" className="px-3">Roles</TabsTrigger>
-          {invitations && (
+        {invitations && (
+          <TabsList>
+            <TabsTrigger value="members" className="px-3">Members</TabsTrigger>
             <TabsTrigger value="invitations" className="px-3">
               Invitations
               {invitations.length > 0 && <span className="text-muted-foreground tabular-nums">{invitations.length}</span>}
             </TabsTrigger>
-          )}
-        </TabsList>
+          </TabsList>
+        )}
 
         <TabsContent value="members">
           <Card>
@@ -195,57 +187,6 @@ export default async function CommitteePage({ params }: PageProps<"/e/[slug]/com
           </Card>
         </TabsContent>
 
-        <TabsContent value="roles">
-          <Card>
-            <CardHeader>
-              <CardTitle>Roles</CardTitle>
-              <CardDescription>New invitees get the default role.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Role</TableHead>
-                    <TableHead className="hidden lg:table-cell">Permissions</TableHead>
-                    <TableHead className="text-right">Members</TableHead>
-                    {canManagePermissions && <TableHead className="w-0"><span className="sr-only">Change</span></TableHead>}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {roles.map((role) => (
-                    <TableRow key={role.id}>
-                      <TableCell className="font-medium wrap-anywhere whitespace-normal">
-                        <span className="flex flex-wrap items-center gap-x-2">
-                          {role.name}
-                          {role.isDefault && <Badge variant="outline">Default</Badge>}
-                        </span>
-                        <PermissionList permissions={role.permissions} className="font-normal lg:hidden" />
-                      </TableCell>
-                      <TableCell className="hidden whitespace-normal lg:table-cell">
-                        <PermissionList permissions={role.permissions} />
-                      </TableCell>
-                      <TableCell className="text-right text-muted-foreground tabular-nums">
-                        {role._count.memberships}
-                      </TableCell>
-                      {canManagePermissions && (
-                        <TableCell className="text-right">
-                          <RolePermissionsDialog
-                            slug={event.slug}
-                            role={{ id: role.id, name: role.name, memberCount: role._count.memberships }}
-                            current={combinePermissions(role.permissions)}
-                            mine={mine}
-                            isOnlyWay={!me.isOwner && onlyWayToManage(membership, role.id)}
-                          />
-                        </TableCell>
-                      )}
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
         {invitations && (
           <TabsContent value="invitations">
             <Card>
@@ -304,18 +245,5 @@ export default async function CommitteePage({ params }: PageProps<"/e/[slug]/com
         )}
       </Tabs>
     </>
-  );
-}
-
-/** What a role allows. Everyone in the event may see this, as they can see roles. */
-function PermissionList({ permissions, className }: { permissions: string[]; className?: string }) {
-  const labels = permissionLabels(permissions);
-  return (
-    <span className={cn("block text-muted-foreground", className)}>
-      {labels.length === 0 && "See the event only"}
-      {labels.map((label) => (
-        <span key={label} className="block">{label}</span>
-      ))}
-    </span>
   );
 }
