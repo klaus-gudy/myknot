@@ -3,7 +3,7 @@ import { EventLink } from "@/components/event/page-area";
 import { PageHeading } from "@/components/event/page-heading";
 import { ListFooter } from "@/components/list-footer";
 import { ListSearch } from "@/components/list-search";
-import { PaymentAmount, RecordedBy, VoidButton } from "@/components/payments/payment-parts";
+import { PaymentActions, PaymentAmount, RecordedBy, VoidedMark } from "@/components/payments/payment-parts";
 import { RecordPaymentDialog } from "@/components/payments/record-payment-dialog";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -104,7 +104,7 @@ export default async function PaymentsPage({ params, searchParams }: Props) {
                   const { contributor } = p;
                   const phone = contributor.phone && formatPhone(contributor.phone);
                   const pledged = contributor.pledgeAmount > 0 ? formatAmount(contributor.pledgeAmount) : null;
-                  const voidButton = canRecord && <VoidButton slug={event.slug} payment={p} from={contributor.name} />;
+                  const actions = canRecord && <PaymentActions slug={event.slug} payment={p} from={contributor.name} />;
                   return (
                     <TableRow key={p.id}>
                       <TableCell className="w-full wrap-anywhere whitespace-normal lg:w-auto">
@@ -118,7 +118,7 @@ export default async function PaymentsPage({ params, searchParams }: Props) {
                         <div className="lg:hidden">
                           {phone && <span className="block text-muted-foreground tabular-nums">{phone}</span>}
                           <div className="mt-1">
-                            <RecordedBy payment={p} />
+                            <RecordedBy payment={p} badge={false} />
                           </div>
                         </div>
                       </TableCell>
@@ -132,13 +132,15 @@ export default async function PaymentsPage({ params, searchParams }: Props) {
                           <span className="block text-muted-foreground tabular-nums">
                             {pledged ? `${pledged} pledged` : "No pledge"}
                           </span>
-                          {voidButton}
+                          {/* Here and not beside the name, where it would take a line of its own. */}
+                          <VoidedMark payment={p} />
+                          {actions}
                         </div>
                       </TableCell>
                       <TableCell className="hidden wrap-anywhere whitespace-normal lg:table-cell">
                         <RecordedBy payment={p} />
                       </TableCell>
-                      {canRecord && <TableCell className="hidden lg:table-cell">{voidButton}</TableCell>}
+                      {canRecord && <TableCell className="hidden lg:table-cell">{actions}</TableCell>}
                     </TableRow>
                   );
                 })}
