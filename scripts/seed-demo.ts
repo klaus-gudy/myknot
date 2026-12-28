@@ -10,6 +10,7 @@ import { randomUUID } from "node:crypto";
 import { hashPassword } from "@/lib/auth/password";
 import { createEventWithOwner } from "@/lib/events";
 import type { Permission } from "@/lib/permissions";
+import { markCompletingPayments } from "@/lib/pledge-completion";
 import { generateLinkCode } from "@/lib/pledges";
 import { prisma } from "@/lib/prisma";
 
@@ -169,6 +170,7 @@ async function main() {
     });
   });
   await prisma.payment.createMany({ data: payments });
+  await markCompletingPayments(prisma, eventId);
 
   const linked = COMMITTEE.filter((m) => m.collects);
   const links = await prisma.pledgeLink.createManyAndReturn({
