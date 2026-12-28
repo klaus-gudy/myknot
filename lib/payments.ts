@@ -55,6 +55,7 @@ export async function getContributorWithPayments(eventId: string, scope: Contrib
         select: {
           id: true,
           amount: true,
+          completesPledge: true,
           createdAt: true,
           voidedAt: true,
           voidReason: true,
