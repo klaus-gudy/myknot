@@ -235,7 +235,7 @@ describe("recording from the lists", () => {
 
   test("collectors, viewers and everyone else can neither search nor record", async () => {
     const viewer = await addMember(world.event, "Member");
-    await prisma.membership.updateMany({ where: { userId: viewer.id }, data: { extraPermissions: ["contributions.view"] } });
+    await prisma.membership.updateMany({ where: { userId: viewer.id }, data: { extraPermissions: ["see_all_contributions"] } });
     for (const user of [world.neema, viewer, await addMember(world.event, "Secretary"), await addMember(world.event, "Member")]) {
       await signInAs(user);
       await expect(find("")).rejects.toThrow("Not allowed");
