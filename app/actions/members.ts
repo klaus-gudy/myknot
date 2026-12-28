@@ -73,7 +73,7 @@ export async function setMemberRoles(slug: string, membershipId: string, roleIds
  * roles stay the same. Nobody can give or take away a permission they lack themselves.
  */
 export async function setExtraPermissions(slug: string, membershipId: string, chosen: string[]): Promise<Refused> {
-  const access = await requirePermission(slug, "manage_permission", "give extra permissions");
+  const access = await requirePermission(slug, "give_extra_permissions", "give extra permissions");
   const id = requireId(membershipId, "member");
   const choices = requireChoices(chosen);
 
