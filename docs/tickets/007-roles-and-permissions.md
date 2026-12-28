@@ -127,11 +127,11 @@ Several roles:
 - [x] 6. Someone who left and is invited back has only the invited role, and no extras
 
 Roles page:
-- [ ] 7. Someone without "See roles" has no menu item, gets a 404 on both pages, and finds no role's permissions in any page's source
-- [ ] 8. Someone who may see but not manage gets no buttons, and the server refuses the action if called directly
-- [ ] 9. Searching finds a permission by its name or description. Choosing it applies it, and a member with that role can use it on their next click
-- [ ] 10. Nobody can add or remove a permission they lack, or remove their own last source of "Manage permissions"
-- [ ] 11. Two people changing one role at the same time lose neither change
+- [x] 7. Someone without "See roles" has no menu item, gets a 404 on both pages, and finds no role's permissions in any page's source
+- [x] 8. Someone who may see but not manage gets no buttons, and the server refuses the action if called directly
+- [x] 9. Searching finds a permission by its name or description. Choosing it applies it, and a member with that role can use it on their next click
+- [x] 10. Nobody can add or remove a permission they lack, or remove their own last source of "Manage permissions"
+- [x] 11. Two people changing one role at the same time lose neither change
 
 Creating roles:
 - [ ] 12. A new role starts with no permissions. Names are unique within the event
@@ -155,7 +155,7 @@ Everywhere:
 - **Result:** roles have their own menu and page, with a search to add permissions.
 - **Touches:** `nav.ts`, two new pages, a combobox component, `app/actions/roles.ts` (add or remove one permission), removing the Roles tab, the dashboard count, extras in the "Access" window.
 - **Checks:** 7 to 11.
-- **Status:** planned
+- **Status:** done (2026-12-28)
 
 ### Slice 3: Create, rename and delete roles
 
@@ -180,3 +180,10 @@ Filled in while building: surprises, and changes from the plan.
 - `roles.view` is stored but not offered on screen yet, as nothing checks it until slice 2. `members.manage` is offered now, so the tests that list what is offered were updated.
 - New demo data gives Baraka Mollel two roles. The demo event already in the development database was not replaced.
 - `next dev` once warned about `new Date()` in `getSession`, right after starting, for a login that had expired. It did not come back, and the build passes.
+
+### Slice 2
+
+- On a role's page each change is saved at once. In the "Access" window nothing is saved until "Save", because roles and extras are changed there together.
+- Removing "Handle contributions and money" leaves "See everyone's contributions" on the role, which can then be removed too. The same goes for "Manage permissions" and "See roles".
+- In the search, a permission that can't be added is shown greyed out with the reason, instead of being left out.
+- With no Roles tab, someone who can't invite has only the list of members on Committee, so no tabs are shown.
