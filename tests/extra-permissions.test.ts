@@ -8,7 +8,7 @@ import { requireContributorView } from "@/lib/event-context";
 import { getEventForMember } from "@/lib/events";
 import { can, combinePermissions, extraPermissionLabels, type Permission } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
-import { addMember, createEvent, redirectOf, signInAs, signOut } from "./helpers";
+import { addMember, createEvent, joinAs, redirectOf, roleNamed, signInAs, signOut } from "./helpers";
 
 type Event = { id: string; slug: string };
 type User = { id: string };
@@ -16,7 +16,6 @@ type User = { id: string };
 const membership = (event: Event, user: User) =>
   prisma.membership.findUniqueOrThrow({
     where: { eventId_userId: { eventId: event.id, userId: user.id } },
-    include: { role: true },
   });
 
 const extrasOf = async (event: Event, user: User) => (await membership(event, user)).extraPermissions.sort();
@@ -53,10 +52,10 @@ describe("an extra permission", () => {
     await signInAs(member);
     expect(await addContributor(event)).toEqual({ status: "saved" });
     expect(await requireContributorView(event.slug)).toMatchObject({ event: { id: event.id } });
-    const { me, membership: mine } = (await getEventForMember(event.slug, member.id))!;
+    const { me, roleNames } = (await getEventForMember(event.slug, member.id))!;
     expect(visibleNav(me).map((item) => item.title)).toContain("Contributors");
     expect((await getDashboardFigures(event.id, me)).contributions).toMatchObject({ count: 1 });
-    expect(mine.role.name).toBe("Member");
+    expect(roleNames).toBe("Member");
 
     // Nobody else with the role gets it.
     await signInAs(colleague);
@@ -69,7 +68,7 @@ describe("an extra permission", () => {
     await signInAs(member);
 
     const invite = async (name: string) => {
-      const role = await prisma.role.findUniqueOrThrow({ where: { eventId_name: { eventId: event.id, name } } });
+      const role = await roleNamed(event, name);
       return createInvitation(event.slug, undefined, form({ phone: "0712 345 678", roleId: role.id }));
     };
     expect(await invite("Treasurer")).toMatchObject({ status: "error" });
@@ -89,8 +88,7 @@ describe("an extra permission", () => {
   test("works only in the event it was given in", async () => {
     const { event, member } = await setup();
     const other = await createEvent("Other");
-    const role = await prisma.role.findFirstOrThrow({ where: { eventId: other.event.id, name: "Member" } });
-    await prisma.membership.create({ data: { eventId: other.event.id, userId: member.id, roleId: role.id } });
+    await joinAs(other.event, member, "Member");
     await give(event, member, "contributions.record");
 
     await signInAs(member);
@@ -102,9 +100,9 @@ describe("an extra permission", () => {
     await give(event, member, "roles.manage");
     await prisma.membership.updateMany({ where: { userId: member.id }, data: { status: "LEFT" } });
 
-    const role = await membership(event, member);
+    const role = await roleNamed(event, "Member");
     await signInAs(owner);
-    const invite = await createInvitation(event.slug, undefined, form({ phone: member.phone, roleId: role.roleId }));
+    const invite = await createInvitation(event.slug, undefined, form({ phone: member.phone, roleId: role.id }));
     if (invite?.status !== "created") throw new Error("Could not create the invite");
     await signInAs(member);
     await redirectOf(acceptInvitation(invite.token));
