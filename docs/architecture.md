@@ -55,7 +55,7 @@ Enforced so far: `invite_members`, `manage_member_roles`, `view_roles`, `manage_
 
 - A `Payment` belongs to one contributor. It is never edited or deleted. `voidPayment` marks a wrong one once, with who and why, and that is final.
 - Paid amounts and balances are calculated in `lib/payments.ts`, never stored. Voided payments are left out.
-- Event totals come from `listContributors` in `lib/contributors.ts` and show only on the dashboard. "Still expected" adds up what each person owes, so one person's extra never hides another's debt.
+- Event totals come from `listContributors` in `lib/contributors.ts` and show only on the dashboard. "Outstanding" adds up what each person owes, so one person's extra never hides another's debt.
 - The Payments page takes its list from `pageOfPayments` in `lib/payment-list.ts`, limited to contributors in the same scope as the contributors page. Each row has the person and their pledge now.
 - `RecordPaymentSteps` in `components/payments/` is the one form for recording, used on three screens. Without a person it starts with `PersonPicker`, whose search (`searchPayers`) is only for those who may record.
 - Each opened form has a `submissionId`, unique per event, so sending it twice saves one payment.
