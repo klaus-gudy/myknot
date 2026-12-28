@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRoleView } from "@/lib/event-context";
-import { PERMISSION_LABELS, can, offeredPermissions } from "@/lib/permissions";
+import { PERMISSION_MODULES, can, offeredPermissions } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { checkDelete, listRoles } from "@/lib/roles";
 import { cn } from "@/lib/utils";
@@ -13,17 +13,13 @@ import { cn } from "@/lib/utils";
 // The page before stays until this one is ready: see components/event/page-area.tsx.
 export const instant = false;
 
-/** How many permissions show before the rest becomes a number. */
-const SHOWN = 3;
-
 export default async function RolesPage({ params }: PageProps<"/e/[slug]/roles">) {
   const { slug } = await params;
   const { event, me } = await requireRoleView(slug);
-  const canManage = can(me, "manage_permission");
   const roles = await Promise.all(
     (await listRoles(event.id)).map(async (role) => ({
       ...role,
-      deletion: canManage ? await checkDelete(prisma, me, event.id, role.id) : null,
+      deletion: can(me, "delete_roles") ? await checkDelete(prisma, me, event.id, role.id) : null,
     })),
   );
 
@@ -31,7 +27,7 @@ export default async function RolesPage({ params }: PageProps<"/e/[slug]/roles">
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <PageHeading title="Roles" description="What each role allows. Members can have more than one." />
-        {canManage && <CreateRoleDialog slug={event.slug} />}
+        {can(me, "create_roles") && <CreateRoleDialog slug={event.slug} />}
       </div>
       <Card>
         <CardContent>
@@ -68,7 +64,7 @@ export default async function RolesPage({ params }: PageProps<"/e/[slug]/roles">
                   </TableCell>
                   <TableCell className="hidden text-right text-muted-foreground tabular-nums lg:table-cell">{role.memberCount}</TableCell>
                   <TableCell className="text-right">
-                    <RoleActions slug={event.slug} role={{ id: role.id, name: role.name }} deletion={role.deletion} />
+                    <RoleActions slug={event.slug} role={{ id: role.id, name: role.name }} canRename={can(me, "rename_roles")} deletion={role.deletion} />
                   </TableCell>
                 </TableRow>
               ))}
@@ -80,22 +76,22 @@ export default async function RolesPage({ params }: PageProps<"/e/[slug]/roles">
   );
 }
 
-/** The first few permissions of a role. Its own page has them all. */
+/** The modules a role has permissions in, with how many. Its own page has them all. */
 function PermissionSummary({ permissions, className }: { permissions: string[]; className?: string }) {
   const held = offeredPermissions(permissions);
-  if (held.length === 0) return null;
+  const modules = PERMISSION_MODULES.map(({ module, items }) => ({
+    module,
+    count: items.filter((choice) => held.includes(choice.permission)).length,
+  })).filter(({ count }) => count > 0);
+  if (modules.length === 0) return null;
   return (
     <span className={cn("flex flex-wrap gap-1", className)}>
-      {held.slice(0, SHOWN).map((permission) => (
-        <Badge key={permission} variant="secondary" className="max-lg:px-1.5 max-lg:text-[11px]">
-          {PERMISSION_LABELS[permission]}
+      {modules.map(({ module, count }) => (
+        <Badge key={module} variant="secondary" className="max-lg:px-1.5 max-lg:text-[11px]">
+          {module} <span className="text-muted-foreground tabular-nums">{count}</span>
+          <span className="sr-only"> {count === 1 ? "permission" : "permissions"}</span>
         </Badge>
       ))}
-      {held.length > SHOWN && (
-        <Badge variant="outline">
-          +{held.length - SHOWN}<span className="sr-only"> more</span>
-        </Badge>
-      )}
     </span>
   );
 }
