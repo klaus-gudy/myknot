@@ -1,6 +1,6 @@
 # Roadmap
 
-**Now:** Phases 0 to 4d are done. Ticket [008](tickets/008-permission-tags.md) for phase 4e is a draft, waiting for the owner's approval. Budget comes after it, and starts with `/analyze-ticket`.
+**Now:** Phases 0 to 4d are done. Ticket [008](tickets/008-permission-tags.md) for phase 4e is being built: slice 1 of 2 is done. Budget comes after it, and starts with `/analyze-ticket`.
 
 Status words: `planned`, `in progress`, `done`. A phase is done only when every line under "Done when" has been checked in the running app or by a test. The order after phase 2 is a proposal.
 
@@ -58,7 +58,7 @@ Outcome: roles have their own page where permissions are added and removed, and 
 
 Ticket: [007-roles-and-permissions](tickets/007-roles-and-permissions.md). Its acceptance checks are the finish line. Built after 4c, because both change the Committee page.
 
-## Phase 4e: Permission tags (planned)
+## Phase 4e: Permission tags (in progress)
 
 Outcome: each permission is one short tag, the same on screen and in the code, and quick to find and give.
 
