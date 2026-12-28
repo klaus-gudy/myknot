@@ -1,15 +1,24 @@
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { EventLink } from "@/components/event/page-area"
+import { cn } from "@/lib/utils"
 
-type Props = { label: string; value: string; note?: string; link?: { href: string; label: string } }
+const TONES = { good: "text-chart-4", bad: "text-destructive" } as const
+
+type Props = {
+  label: string
+  value: string
+  note?: string
+  tone?: keyof typeof TONES
+  link?: { href: string; label: string }
+}
 
 /** One amount or count in a card, with an optional line under it. With a link, the whole card opens it. */
-export function Figure({ label, value, note, link }: Props) {
+export function Figure({ label, value, note, tone, link }: Props) {
   return (
     <Card className="relative">
       <CardHeader>
         <CardDescription>{label}</CardDescription>
-        <CardTitle className="text-2xl tabular-nums">
+        <CardTitle className={cn("text-2xl font-semibold tabular-nums", tone && TONES[tone])}>
           {link ? (
             <EventLink
               href={link.href}
