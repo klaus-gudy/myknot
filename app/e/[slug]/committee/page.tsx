@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { PermissionsDialog } from "@/components/committee/permissions-dialog";
+import { AccessDialog } from "@/components/committee/access-dialog";
 import { InviteDialog } from "@/components/committee/invite-dialog";
 import { RolePermissionsDialog } from "@/components/committee/role-permissions-dialog";
 import { RevokeInviteButton } from "@/components/committee/revoke-invite-button";
@@ -24,8 +24,18 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatTime } from "@/lib/dates";
 import { getEventContext } from "@/lib/event-context";
 import { listPendingInvitations } from "@/lib/invitations";
+import { WITH_ROLES, onlyWayToManage, roleNames, rolePermissions, rolesOf } from "@/lib/member-roles";
 import { formatPhone } from "@/lib/phone";
-import { PERMISSIONS, can, canAssignRole, combinePermissions, compareRoles, extraPermissionLabels, permissionLabels } from "@/lib/permissions";
+import {
+  PERMISSIONS,
+  can,
+  canAssignRole,
+  combinePermissions,
+  compareRoles,
+  extraPermissionLabels,
+  lackedPermissions,
+  permissionLabels,
+} from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 
 // The page before stays until this one is ready: see components/event/page-area.tsx.
@@ -36,6 +46,8 @@ export default async function CommitteePage({ params }: PageProps<"/e/[slug]/com
   const { session, event, membership, me } = await getEventContext(slug);
   const canInvite = can(me, "members.invite");
   const canManagePermissions = can(me, "roles.manage");
+  const canManageRoles = can(me, "members.manage");
+  const canChangeAccess = canManagePermissions || canManageRoles;
   const mine = PERMISSIONS.filter((p) => can(me, p));
 
   const [members, roles] = await Promise.all([
@@ -43,13 +55,13 @@ export default async function CommitteePage({ params }: PageProps<"/e/[slug]/com
       where: { eventId: event.id, status: "ACTIVE" },
       include: {
         user: { select: { name: true, phone: true } },
-        role: { select: { name: true, permissions: true } },
+        ...WITH_ROLES,
       },
       orderBy: { joinedAt: "asc" },
     }),
     prisma.role.findMany({
       where: { eventId: event.id },
-      include: { _count: { select: { memberships: { where: { status: "ACTIVE" } } } } },
+      include: { _count: { select: { memberships: { where: { membership: { status: "ACTIVE" } } } } } },
     }),
   ]);
   roles.sort(compareRoles);
@@ -57,6 +69,16 @@ export default async function CommitteePage({ params }: PageProps<"/e/[slug]/com
   const assignableRoles = roles.filter((role) =>
     canAssignRole(me, role.permissions),
   );
+  const roleChoices = roles.map((role) => {
+    if (canAssignRole(me, role.permissions)) return { id: role.id, name: role.name };
+    // Only those who may see roles learn what is in one.
+    const what = can(me, "roles.view") ? `: ${lackedPermissions(me, role.permissions).join(", ")}` : "";
+    return {
+      id: role.id,
+      name: role.name,
+      refused: `You can't give or remove this. It allows more than you may do${what}.`,
+    };
+  });
   // The default role can be given more than this member may hand out. Then
   // suggest the last one they can, never the most senior.
   const defaultRole =
@@ -108,9 +130,9 @@ export default async function CommitteePage({ params }: PageProps<"/e/[slug]/com
                   <TableRow>
                     <TableHead>Name</TableHead>
                     <TableHead className="hidden lg:table-cell">Phone</TableHead>
-                    <TableHead>Role</TableHead>
+                    <TableHead>Roles</TableHead>
                     <TableHead className="hidden text-right lg:table-cell">Joined</TableHead>
-                    {canManagePermissions && <TableHead className="w-0"><span className="sr-only">Permissions</span></TableHead>}
+                    {canChangeAccess && <TableHead className="w-0"><span className="sr-only">Access</span></TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -130,8 +152,8 @@ export default async function CommitteePage({ params }: PageProps<"/e/[slug]/com
                         {formatPhone(m.user.phone)}
                       </TableCell>
                       <TableCell className="whitespace-normal">
-                        {m.role.name}
-                        {extraPermissionLabels(m.role.permissions, m.extraPermissions).map((label) => (
+                        {roleNames(rolesOf(m))}
+                        {extraPermissionLabels(rolePermissions(m), m.extraPermissions).map((label) => (
                           <span key={label} className="block text-primary">+ {label}</span>
                         ))}
                         <span className="block text-muted-foreground lg:hidden">
@@ -141,15 +163,26 @@ export default async function CommitteePage({ params }: PageProps<"/e/[slug]/com
                       <TableCell className="hidden text-right text-muted-foreground lg:table-cell">
                         {formatTime(m.joinedAt)}
                       </TableCell>
-                      {canManagePermissions && (
+                      {canChangeAccess && (
                         <TableCell className="text-right">
                           {m.userId !== event.ownerId && m.userId !== session.userId && (
-                            <PermissionsDialog
+                            <AccessDialog
                               slug={event.slug}
-                              member={{ id: m.id, name: m.user.name ?? formatPhone(m.user.phone), roleName: m.role.name }}
-                              fromRole={combinePermissions(m.role.permissions)}
-                              extra={m.extraPermissions}
-                              mine={mine}
+                              member={{
+                                id: m.id,
+                                name: m.user.name ?? formatPhone(m.user.phone),
+                                roleIds: m.roles.map(({ role }) => role.id),
+                              }}
+                              roles={canManageRoles ? roleChoices : null}
+                              extras={
+                                canManagePermissions
+                                  ? {
+                                      given: m.extraPermissions,
+                                      allowedBy: roles.map(({ id, name, permissions }) => ({ id, name, permissions })),
+                                      mine,
+                                    }
+                                  : null
+                              }
                             />
                           )}
                         </TableCell>
@@ -201,7 +234,7 @@ export default async function CommitteePage({ params }: PageProps<"/e/[slug]/com
                             role={{ id: role.id, name: role.name, memberCount: role._count.memberships }}
                             current={combinePermissions(role.permissions)}
                             mine={mine}
-                            isOwnRole={!me.isOwner && role.id === membership.roleId}
+                            isOnlyWay={!me.isOwner && onlyWayToManage(membership, role.id)}
                           />
                         </TableCell>
                       )}
