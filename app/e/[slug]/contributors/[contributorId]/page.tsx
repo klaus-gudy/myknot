@@ -19,6 +19,7 @@ import { formatTime } from "@/lib/dates";
 import { requireContributorView } from "@/lib/event-context";
 import { formatAmount } from "@/lib/money";
 import { pledgeStanding } from "@/lib/payment-list";
+import { listOf } from "@/lib/contributor-access";
 import { getContributorWithPayments } from "@/lib/payments";
 import { can } from "@/lib/permissions";
 import { formatPhone } from "@/lib/phone";
@@ -36,17 +37,19 @@ export default async function ContributorPage({ params }: Props) {
   const { contributor, payments, pledgeRequests, paid, owed, extra } = found;
   const showsCollector = scope === "everyone";
   const canRecord = can(me, "handle_contribution");
+  const [listTitle, listSegment] =
+    listOf({ pledgeAmount: contributor.pledgeAmount, paid }) === "leads" ? ["Leads", "leads"] : ["Contributors", "contributors"];
   const voidedCount = payments.filter((p) => p.voidedAt).length;
 
   return (
     <>
       <div className="grid gap-4">
         <EventLink
-          href={`/e/${event.slug}/contributors`}
+          href={`/e/${event.slug}/${listSegment}`}
           className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-4" />
-          Contributors
+          {listTitle}
         </EventLink>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0 wrap-anywhere">
@@ -140,7 +143,7 @@ export default async function ContributorPage({ params }: Props) {
         <Card>
           <CardHeader>
             <CardTitle>Pledges sent through a link</CardTitle>
-            <CardDescription>Each one replaced the pledge they had. If one is wrong, edit their pledge on Contributors.</CardDescription>
+            <CardDescription>Each one replaced the pledge they had. If one is wrong, edit their pledge on {listTitle}.</CardDescription>
           </CardHeader>
           <CardContent>
             <Table>
