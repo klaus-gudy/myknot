@@ -65,17 +65,17 @@ describe("dashboard figures", () => {
     expect((await figuresFor(owner, event.slug)).contributions?.totalPledged).toBe(5 * MAX_AMOUNT);
   });
 
-  test.each(["Chairperson", "Treasurer"])("a %s sees everyone's contributions", async (roleName) => {
+  test.each(["Chairperson", "Treasurer", "Committee"])("a %s starts with their own people's figures only", async (roleName) => {
     const { event } = await createEvent();
     await pledge(event, 50_000);
     const figures = await figuresFor(await addMember(event, roleName), event.slug);
-    expect(figures.contributions).toMatchObject({ count: 1, totalPledged: 50_000, totalOwed: 50_000 });
+    expect(figures.contributions).toMatchObject({ onlyOwn: true, count: 0, leads: 0, totalPledged: 0, byMember: null });
   });
 
-  test.each(["Secretary", "Member"])("a %s gets no contribution figures", async (roleName) => {
+  test.each([["Secretary", 2], ["Member", null]])("a %s gets no contribution figures", async (roleName, memberCount) => {
     const { event } = await createEvent();
     await pledge(event, 50_000);
     const figures = await figuresFor(await addMember(event, roleName), event.slug);
-    expect(figures).toEqual({ memberCount: 2, roleCount: null, contributions: null });
+    expect(figures).toEqual({ memberCount, roleCount: null, contributions: null });
   });
 });
