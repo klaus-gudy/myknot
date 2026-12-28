@@ -1,11 +1,13 @@
 import { expect, test } from "vitest";
 import { listContributors } from "@/lib/contributors";
 import { getDashboardFigures } from "@/lib/dashboard";
+import { startOfWeek } from "@/lib/dates";
 import { MAX_AMOUNT } from "@/lib/money";
+import { shareReceived } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 import { createEvent } from "./helpers";
 
-type Payment = { amount: number; voided?: boolean };
+type Payment = { amount: number; voided?: boolean; createdAt?: Date };
 
 /** A contributor who has already made these payments. */
 function person(event: { id: string }, name: string, pledgeAmount: number, ...payments: Payment[]) {
@@ -15,9 +17,10 @@ function person(event: { id: string }, name: string, pledgeAmount: number, ...pa
       name,
       pledgeAmount,
       payments: {
-        create: payments.map(({ amount, voided }) => ({
+        create: payments.map(({ amount, voided, createdAt }) => ({
           eventId: event.id,
           amount,
+          createdAt,
           submissionId: crypto.randomUUID(),
           voidedAt: voided ? new Date() : null,
         })),
@@ -41,7 +44,7 @@ test("each person's balance and the event's totals leave out voided payments", a
     "Paid in full": [30_000, 0, 0],
     "Not paid": [0, 10_000, 0],
   });
-  expect(totals).toEqual({ totalPledged: 90_000, totalReceived: 55_000, totalOwed: 35_000 });
+  expect(totals).toMatchObject({ totalPledged: 90_000, totalReceived: 55_000, totalOwed: 35_000 });
 });
 
 test("one person's extra does not lower what others still owe", async () => {
@@ -57,7 +60,7 @@ test("one person's extra does not lower what others still owe", async () => {
     ["Generous", 90_000],
   ]);
   // Pledged minus received would be below zero and hide the 40,000.
-  expect(totals).toEqual({ totalPledged: 50_000, totalReceived: 105_000, totalOwed: 40_000 });
+  expect(totals).toMatchObject({ totalPledged: 50_000, totalReceived: 105_000, totalOwed: 40_000 });
 });
 
 test("the dashboard shows the same totals, without another event's money", async () => {
@@ -72,6 +75,9 @@ test("the dashboard shows the same totals, without another event's money", async
     totalPledged: 50_000,
     totalReceived: 20_000,
     totalOwed: 30_000,
+    receivedThisWeek: 20_000,
+    pledgedBy: 1,
+    owedBy: 1,
     byMember: expect.any(Array),
   });
 });
@@ -80,4 +86,25 @@ test("received money adds up past the size of one stored amount", async () => {
   const { event } = await createEvent();
   await person(event, "Asha", 0, ...Array.from({ length: 5 }, () => ({ amount: MAX_AMOUNT })));
   expect((await listContributors(event.id, "everyone")).totalReceived).toBe(5 * MAX_AMOUNT);
+});
+
+test("counts who pledged, who still owes, and what came in this week", async () => {
+  const { event } = await createEvent();
+  const lastWeek = new Date(startOfWeek(new Date()).getTime() - 1);
+  await person(event, "Partly paid", 50_000, { amount: 20_000, createdAt: lastWeek }, { amount: 5_000 });
+  await person(event, "Paid in full", 30_000, { amount: 30_000 }, { amount: 9_999, voided: true });
+  await person(event, "No pledge", 0, { amount: 1_000 });
+
+  expect(await listContributors(event.id, "everyone")).toMatchObject({
+    receivedThisWeek: 36_000,
+    pledgedBy: 2,
+    owedBy: 1,
+  });
+});
+
+test("the share received ignores extra money and never rounds up to 100", () => {
+  expect(shareReceived(0, 0)).toBeNull();
+  expect(shareReceived(50_000, 40_000)).toBe(20);
+  expect(shareReceived(1_000, 1)).toBe(99);
+  expect(shareReceived(1_000, 0)).toBe(100);
 });
