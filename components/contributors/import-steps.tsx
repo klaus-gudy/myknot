@@ -1,7 +1,7 @@
 "use client"
 
 import { useRef, useState, useTransition } from "react"
-import { FileUp, Upload } from "lucide-react"
+import { FileUp } from "lucide-react"
 import {
   importContributors,
   previewImport,
@@ -9,15 +9,7 @@ import {
   type ImportResult,
 } from "@/app/actions/contributor-import"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
@@ -31,32 +23,8 @@ const MAX_SENT = 500_000
 const people = (count: number) => `${count} ${count === 1 ? "person" : "people"}`
 const rowsText = (count: number) => `${count} ${count === 1 ? "row" : "rows"}`
 
-/** Brings in a list: paste it or choose a file, look at the preview, then add. */
-export function ImportDialog({ slug }: { slug: string }) {
-  const [open, setOpen] = useState(false)
-  // A fresh start every time the dialog opens.
-  const [formKey, setFormKey] = useState(0)
-
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next)
-        if (next) setFormKey((k) => k + 1)
-      }}
-    >
-      <DialogTrigger render={<Button variant="outline" />}>
-        <Upload />
-        Import
-      </DialogTrigger>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl">
-        <ImportSteps key={formKey} slug={slug} onDone={() => setOpen(false)} />
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-function ImportSteps({ slug, onDone }: { slug: string; onDone: () => void }) {
+/** Brings in a list: paste it or choose a file, look at the preview, then add. Goes inside a dialog. */
+export function ImportSteps({ slug, onDone }: { slug: string; onDone: () => void }) {
   const [text, setText] = useState("")
   const [preview, setPreview] = useState<Preview>()
   const [result, setResult] = useState<Result>()
