@@ -11,13 +11,15 @@ myknot helps a committee plan an event together in one place. The first use is w
 | Person | What they need |
 |---|---|
 | Owner | Create the event, bring in the committee, keep control |
-| Chairperson | See and manage everything |
+| Chairperson | Manage members and roles, and collect from their own people |
 | Secretary | Invite and manage members, organize tasks |
-| Treasurer | Record contributions from everyone and manage the budget |
+| Treasurer | Record payments of their own people and manage the budget. Everyone's payments when the owner adds that |
 | Committee | Handle tasks, and collect from their own people |
 | Member | See the event |
 
 The owner is a fact about the event, not a role. The rest are default roles.
+
+Only the owner sees everything. Every role starts with its own data, and seeing or changing other people's is a permission that is added, separately for the dashboard, leads, contributors, payments, imports, members and invitations.
 
 ## Terms
 
@@ -30,7 +32,8 @@ Use these words in the interface, the code and the tickets.
 | Permission | Something a member may do. Comes from any of their roles, or is given to one person as an extra. Shown in plain words, such as "Invite members"; the code calls it `invite_members`. Never call these "powers" |
 | Contributor | A person who has pledged or paid. Needs no account |
 | Lead | A person who hasn't pledged or paid yet. Becomes a contributor when they do |
-| Collector | A member who collects from their own people, and sees only those |
+| Collector | The member whose person someone is: whoever added them, or was given them |
+| Import | A list of people added at once. Kept as who, when and how many |
 | Pledge link | A member's own link, where their people pledge without an account. A pledge counts at once |
 | Pledge | The amount a contributor has promised |
 | Payment | Money actually received from a contributor |
