@@ -15,7 +15,7 @@ describe("loading an event", () => {
     const treasurer = await addMember(event, "Treasurer");
     const access = await getEventForMember(event.slug, treasurer.id);
     expect(access?.membership.userId).toBe(treasurer.id);
-    expect(access?.membership.role.name).toBe("Treasurer");
+    expect(access?.roleNames).toBe("Treasurer");
     expect(access?.isOwner).toBe(false);
   });
 
