@@ -83,4 +83,3 @@ Outcome: real events can use it safely. Includes phone verification by code (OTP
 - Transferring ownership of an event.
 - Invite links carry the token in the address. Before launch, make sure the production server or proxy does not write those addresses to its access logs.
 - A history of who changed which permission. Worth a look before launch.
-- Every member sees the extra permissions of others on Committee, while only those with `view_roles` see what a role allows. Decide whether extras should be hidden the same way.
