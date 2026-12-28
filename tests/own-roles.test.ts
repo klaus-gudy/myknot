@@ -6,7 +6,7 @@ import { hashToken } from "@/lib/auth/tokens";
 import { getEventForMember } from "@/lib/events";
 import type { Permission } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
-import { getRole } from "@/lib/roles";
+import { checkDelete } from "@/lib/roles";
 import { addMember, createEvent, createUser, redirectOf, roleNamed, signInAs, signOut } from "./helpers";
 
 type Event = { id: string; slug: string };
@@ -155,11 +155,28 @@ describe("deleting a role", () => {
     const { event } = await setup();
     const { invitee, token } = await invite(event, "Treasurer");
     const id = (await roleNamed(event, "Treasurer")).id;
-    expect(await getRole(event.id, id)).toMatchObject({ invitesWaiting: 1, holders: 0 });
+    const owner = { isOwner: true, permissions: [] };
+    expect(await checkDelete(prisma, owner, event.id, id)).toEqual({ refused: undefined, invites: 1, invitesWillGive: "Member" });
     await redirectOf(remove(event, "Treasurer"));
     await signInAs(invitee);
     await redirectOf(acceptInvitation(token));
     expect(await getEventForMember(event.slug, invitee.id)).toMatchObject({ roleNames: "Member" });
+  });
+
+  test("can't turn an open invite into more than the person deleting may do", async () => {
+    const { event } = await setup();
+    await addRolePermission(event.slug, (await roleNamed(event, "Member")).id, "contributions.view");
+    await create(event, "Helper");
+    const { token } = await invite(event, "Helper");
+    const manager = await addMember(event, "Secretary");
+    await prisma.membership.updateMany({ where: { userId: manager.id }, data: { extraPermissions: ["roles.manage"] } });
+    await signInAs(manager);
+    expect(await remove(event, "Helper")).toEqual({
+      error: "Open invites with this role would give Member instead, which allows more than you may do: See everyone's contributions.",
+    });
+    // Without the invite nothing is given out.
+    await prisma.invitation.update({ where: { tokenHash: hashToken(token) }, data: { status: "REVOKED" } });
+    expect(await redirectOf(remove(event, "Helper"))).toBe(`/e/${event.slug}/roles`);
   });
 
   test("while an invite with it is being accepted leaves the invite open", async () => {
