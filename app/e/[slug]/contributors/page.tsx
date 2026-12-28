@@ -6,7 +6,7 @@ import { ImportDialog } from "@/components/contributors/import-dialog";
 import { AddContributorDialog } from "@/components/contributors/add-contributor-dialog";
 import { CollectorFilter } from "@/components/contributors/collector-filter";
 import { ContributorActions } from "@/components/contributors/contributor-actions";
-import { StatusBadge } from "@/components/contributors/status-badge";
+import { PledgeProgress } from "@/components/contributors/status-badge";
 import { EventLink } from "@/components/event/page-area";
 import { PageHeading } from "@/components/event/page-heading";
 import { ListFooter } from "@/components/list-footer";
@@ -26,9 +26,8 @@ import { NOT_ASSIGNED, contributorTabs, contributorViewHref, readContributorView
 import { pageOfContributors } from "@/lib/contributors";
 import { requireContributorView } from "@/lib/event-context";
 import { readListParams } from "@/lib/list-params";
-import { formatAmount } from "@/lib/money";
+import { formatPlainAmount } from "@/lib/money";
 import { pledgeStanding } from "@/lib/payment-list";
-import { pledgeStatus } from "@/lib/payments";
 import { can } from "@/lib/permissions";
 import { formatPhone } from "@/lib/phone";
 import { findOwnLinkCode } from "@/lib/pledges";
@@ -90,7 +89,6 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
     ...c,
     phone: c.phone && formatPhone(c.phone),
     standing: pledgeStanding(c.pledgeAmount, c.paid),
-    status: pledgeStatus(c.pledgeAmount, c.paid),
     collectorName: collector ? memberName(collector) : "Not assigned",
   }));
   // Someone who may no longer collect can still have people, and be chosen from the dashboard.
@@ -138,7 +136,7 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
               </CardTitle>
               <CardDescription aria-live="polite">
                 {search && `${matches} of `}
-                {total} {total === 1 ? "person" : "people"}
+                {total} {total === 1 ? "person" : "people"} · Amounts in TZS
               </CardDescription>
             </div>
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
@@ -198,11 +196,6 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
                       {showsCollector && (
                         <span className="block font-normal text-muted-foreground xl:hidden">{c.collectorName}</span>
                       )}
-                      {c.status !== "Owed" && (
-                        <span className="mt-1 block lg:hidden">
-                          <StatusBadge status={c.status} />
-                        </span>
-                      )}
                     </TableCell>
                     <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">
                       {c.phone ?? "—"}
@@ -214,29 +207,38 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
                     )}
                     <TableCell className="text-right tabular-nums">
                       {c.pledgeAmount > 0 ? (
-                        formatAmount(c.pledgeAmount)
+                        formatPlainAmount(c.pledgeAmount)
                       ) : (
                         <span className="text-muted-foreground">Not yet</span>
                       )}
-                      {/* Without room for every column, what was paid and the balance sit under the pledge. */}
+                      {/* Without room for every column, the rest sits under the pledge. */}
                       {c.paid > 0 && (
-                        <span className="block text-muted-foreground lg:hidden">{formatAmount(c.paid)} paid</span>
+                        <span className="block text-muted-foreground lg:hidden">{formatPlainAmount(c.paid)} paid</span>
                       )}
                       {c.owed > 0 && (
-                        <span className="block text-muted-foreground lg:hidden">{formatAmount(c.owed)} balance</span>
+                        <span className="block text-muted-foreground lg:hidden">{formatPlainAmount(c.owed)} balance</span>
                       )}
                       {c.extra > 0 && (
-                        <span className="block text-muted-foreground lg:hidden">{formatAmount(c.extra)} extra</span>
+                        <span className="block text-muted-foreground lg:hidden">{formatPlainAmount(c.extra)} extra</span>
                       )}
+                      <span className="mt-1.5 flex justify-end lg:hidden">
+                        <PledgeProgress pledged={c.pledgeAmount} paid={c.paid} owed={c.owed} />
+                      </span>
                     </TableCell>
                     <TableCell className="hidden text-right tabular-nums lg:table-cell">
-                      {c.paid > 0 ? formatAmount(c.paid) : <span className="text-muted-foreground">—</span>}
+                      {c.paid > 0 ? formatPlainAmount(c.paid) : <span className="text-muted-foreground">—</span>}
                     </TableCell>
-                    <TableCell className="hidden text-right text-muted-foreground tabular-nums lg:table-cell">
-                      {balanceText(c) ?? "—"}
+                    <TableCell className="hidden text-right tabular-nums lg:table-cell">
+                      {c.owed > 0 ? (
+                        <span className="font-semibold">{formatPlainAmount(c.owed)}</span>
+                      ) : (
+                        <span className="text-muted-foreground">
+                          {c.extra > 0 ? `${formatPlainAmount(c.extra)} extra` : "—"}
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell className="hidden lg:table-cell">
-                      <StatusBadge status={c.status} />
+                      <PledgeProgress pledged={c.pledgeAmount} paid={c.paid} owed={c.owed} />
                     </TableCell>
                     {editable && (
                       <TableCell>
@@ -262,10 +264,4 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
       )}
     </>
   );
-}
-
-/** What is left to pay, or came on top of the pledge. Null if neither. */
-function balanceText({ owed, extra }: { owed: number; extra: number }) {
-  if (owed > 0) return formatAmount(owed);
-  return extra > 0 ? `${formatAmount(extra)} extra` : null;
 }
