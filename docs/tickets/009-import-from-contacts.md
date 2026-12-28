@@ -92,10 +92,12 @@ Each slice can be used or tested on its own.
 - **Result:** "Choose a file" accepts a `.vcf` file, with one person or many.
 - **Touches:** `import-steps.tsx`, reading the file in the same new file in `lib/`, tests with files from an iPhone and from Android.
 - **Checks:** the contacts file, and names with special letters.
-- **Status:** planned
+- **Status:** in progress
 
 ## Build notes
 
 - 2026-12-28, slice 1: built and tested, but **not yet tried on a real Android phone**; there was none to use. In the browser a stand-in took the place of the phone's picker. The slice is done when the first check passes on a phone.
 - All numbers of a contact travel in one cell, split by "|", and the server takes the first valid one. The rules for phone numbers stay on the server, so the browser doesn't download them. A pasted list with "|" between numbers now works the same way.
 - To try it: connect the phone by cable with USB debugging on, open `chrome://inspect` in Chrome on the Mac, forward port 4100 to `localhost:4100`, and open `http://localhost:4100` on the phone.
+- 2026-12-28, slice 2: built and tested with made-up files in the formats of iPhones (version 3), older Android phones (2.1) and version 4. **Not yet tried with a file from a real iPhone**, and the steps shown on screen for making one come from guides. The slice is done when the contacts file check passes with a real one.
+- The file is read in the browser, up to 50 MB because it can hold photos. Only names and numbers are sent.
