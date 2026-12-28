@@ -1,6 +1,6 @@
 import { memberName } from "@/lib/collectors";
 import type { Prisma } from "@/lib/generated/prisma/client";
-import { type can, canAssignRole, compareRoles, lackedPermissions } from "@/lib/permissions";
+import { can, canAssignRole, compareRoles, lackedPermissions } from "@/lib/permissions";
 import { formatPhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 
@@ -82,8 +82,12 @@ export async function listRoles(eventId: string) {
   return roles.map(({ _count, ...role }) => ({ ...role, memberCount: _count.memberships })).sort(compareRoles);
 }
 
-/** One role of the event with the members who have it, by name. Null if the event has no such role. */
-export async function getRole(eventId: string, id: string) {
+/**
+ * One role of the event with the members who have it, by name. Null if the event
+ * has no such role. `members` is null, and a phone left out, for a viewer who
+ * may not see them.
+ */
+export async function getRole(eventId: string, id: string, viewer: Parameters<typeof can>[0]) {
   const role = await prisma.role.findFirst({
     where: { id, eventId },
     select: {
@@ -100,7 +104,7 @@ export async function getRole(eventId: string, id: string) {
   if (!role) return null;
   const { memberships, ...rest } = role;
   const members = memberships
-    .map(({ membership: { id, user } }) => ({ id, name: memberName(user), phone: formatPhone(user.phone) }))
+    .map(({ membership: { id, user } }) => ({ id, name: memberName(user), phone: can(viewer, "see_member_phones") ? formatPhone(user.phone) : null }))
     .sort((a, b) => a.name.localeCompare(b.name));
-  return { ...rest, members };
+  return { ...rest, memberCount: members.length, members: can(viewer, "see_members") ? members : null };
 }
