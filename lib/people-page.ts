@@ -1,18 +1,27 @@
 import { findCollector, listCollectors, memberName } from "@/lib/collectors";
-import type { ContributorScope, PeopleList } from "@/lib/contributor-access";
+import {
+  covers,
+  coversAll,
+  deletablePeople,
+  editablePeople,
+  movablePeople,
+  payablePeople,
+  visiblePayments,
+  type ContributorScope,
+  type PeopleList,
+} from "@/lib/contributor-access";
 import type { CONTRIBUTOR_COLUMNS } from "@/lib/contributor-sort";
 import { NOT_ASSIGNED, contributorsHref, readCollector } from "@/lib/contributor-views";
 import { pageOfContributors } from "@/lib/contributors";
 import { listHref, readListParams } from "@/lib/list-params";
 import { readSort, sortedHref } from "@/lib/list-sort";
 import { pledgeStanding } from "@/lib/payment-list";
-import { can } from "@/lib/permissions";
 import { formatPhone } from "@/lib/phone";
 
 /**
  * What the Contributors and Leads pages share: whose people are shown, the
- * search, order and page asked for in the address, and the people found. Get
- * `visible` from `requireContributorView`.
+ * search, order and page asked for in the address, the people found, and what the
+ * member may do with each. Get `visible` from `requirePeopleView`.
  */
 export async function readPeoplePage({
   eventId,
@@ -24,7 +33,7 @@ export async function readPeoplePage({
   query,
 }: {
   eventId: string;
-  me: Parameters<typeof can>[0] & { userId: string };
+  me: Parameters<typeof visiblePayments>[0];
   visible: ContributorScope;
   list: PeopleList;
   path: string;
@@ -38,13 +47,17 @@ export async function readPeoplePage({
   const member = filter ? askedMember : undefined;
   const scope = filter?.scope ?? visible;
   const unsortedPath = contributorsHref(path, member);
-  const sort = readSort(query, columns);
+  // In the order of what they owe, people would tell what they paid.
+  const seesPaid = visiblePayments(me);
+  const askedSort = readSort(query, columns);
+  const sort = askedSort?.by === "balance" && !coversAll(seesPaid, scope) ? null : askedSort;
 
   const { search, page: asked, pageSize } = readListParams(query);
-  const canRecord = can(me, "handle_contribution");
+  const canMove = movablePeople(me)[list] !== null;
+  const may = { edit: editablePeople(me)[list], delete: deletablePeople(me)[list], record: payablePeople(me)[list] };
   const [{ contributors, ...found }, collectors] = await Promise.all([
     pageOfContributors(eventId, scope, { search, page: asked, pageSize }, sort, list),
-    canRecord || showsCollector ? listCollectors(eventId) : [],
+    canMove || showsCollector ? listCollectors(eventId, list) : [],
   ]);
 
   // Someone who may no longer collect can still have people, and be chosen from the dashboard.
@@ -60,10 +73,12 @@ export async function readPeoplePage({
 
   return {
     ...found,
-    people: contributors.map(({ collector, ...c }) => ({
+    people: contributors.map(({ collector, paid, owed, extra, ...c }) => ({
       ...c,
       phone: c.phone && formatPhone(c.phone),
-      standing: pledgeStanding(c.pledgeAmount, c.paid),
+      /** Null for those who may not see what this person paid. */
+      money: covers(seesPaid, c) ? { paid, owed, extra, standing: pledgeStanding(c.pledgeAmount, paid) } : null,
+      may: { edit: covers(may.edit, c), delete: covers(may.delete, c), record: covers(may.record, c) },
       collectorName: collector ? memberName(collector) : "Not assigned",
     })),
     scope,
@@ -75,9 +90,11 @@ export async function readPeoplePage({
     unsortedPath,
     listPath: sortedHref(unsortedPath, sort),
     sorting: { path: unsortedPath, sort, search, pageSize },
-    canRecord,
+    seesMoney: seesPaid !== null,
+    sortsBalance: coversAll(seesPaid, scope),
+    hasActions: canMove || Object.values(may).some(Boolean),
     /** The members a person can be moved to, for those who may move people. */
-    moveTo: canRecord ? collectors : undefined,
+    moveTo: canMove ? collectors : undefined,
     /** The "Collected by" filter. Null for those who see only their own people. */
     collectedBy: showsCollector
       ? {
