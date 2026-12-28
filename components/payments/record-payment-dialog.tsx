@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { newSubmissionId } from "@/lib/submission-id"
 
 /** The "Record payment" button and its dialog. Without a person, that is chosen first. */
 export function RecordPaymentDialog({ slug, person }: { slug: string; person?: Payer }) {
@@ -58,7 +59,7 @@ export function RecordPaymentSteps({
 }) {
   const [chosen, setChosen] = useState(person)
   // One id for as long as the dialog is open, so it can save only one payment.
-  const [submissionId] = useState(() => crypto.randomUUID())
+  const [submissionId] = useState(newSubmissionId)
 
   if (!chosen) return <PersonPicker slug={slug} onChoose={setChosen} />
   return (
