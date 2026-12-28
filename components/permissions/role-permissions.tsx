@@ -39,7 +39,7 @@ export function RolePermissions({
         mine={mine}
         empty={empty}
         locked={(p) =>
-          p === "roles.manage" && isOnlyWay
+          p === "manage_permission" && isOnlyWay
             ? "Only this role lets you manage permissions, so you would lock yourself out."
             : undefined
         }
