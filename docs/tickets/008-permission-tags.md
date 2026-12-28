@@ -1,6 +1,6 @@
 # 008: Permissions are tags, and easy to reach from the Roles page
 
-- **Status:** draft
+- **Status:** in progress (approved 2026-12-28)
 - **Phase:** 4e
 - **Created:** 2026-12-28
 
@@ -37,10 +37,10 @@ Assumed, not confirmed:
 
 | # | Question | Recommendation | Why | Answer |
 |---|---|---|---|---|
-| 1 | What are the tags? | The five you gave, exactly as written, and six in the same style: see the table below | You named five of eleven. Renaming later means another change to the database | |
-| 2 | Is a role also saved all together, with a "Save" button? | Yes, the same as for one person | One way of working in both places. It replaces saving on each click, from ticket 007. Leaving without saving changes nothing | |
-| 3 | Where do the descriptions go? | Out of the list. "What do these mean?" under the badges opens a short explanation of every tag | `handle_contribution` lets someone record and void money, which the tag alone doesn't say. A hint on hover wouldn't work on a phone | |
-| 4 | Does the search still find plain words? | Yes. "money" finds `handle_contribution` | It costs no space and helps those who don't know the tags | |
+| 1 | What are the tags? | The five you gave, exactly as written, and six in the same style: see the table below | You named five of eleven. Renaming later means another change to the database | As recommended |
+| 2 | Is a role also saved all together, with a "Save" button? | Yes, the same as for one person | One way of working in both places. It replaces saving on each click, from ticket 007. Leaving without saving changes nothing | As recommended |
+| 3 | Where do the descriptions go? | Out of the list. "What do these mean?" under the badges opens a short explanation of every tag | `handle_contribution` lets someone record and void money, which the tag alone doesn't say. A hint on hover wouldn't work on a phone | As recommended |
+| 4 | Does the search still find plain words? | Yes. "money" finds `handle_contribution` | It costs no space and helps those who don't know the tags | As recommended |
 
 The tags:
 
@@ -102,9 +102,9 @@ The tags:
 
 ## Acceptance checks
 
-- [ ] 1. After the migration every member may do exactly what they could before
-- [ ] 2. No old name is left in the code, the tests or the database
-- [ ] 3. Every tag on screen is the same word as in the code
+- [x] 1. After the migration every member may do exactly what they could before
+- [x] 2. No old name is left in the code, the tests or the database, except in tests that replay old migrations
+- [x] 3. Every tag on screen is the same word as in the code
 - [ ] 4. From the Roles page, a visible button opens each role's permissions, also on a phone
 - [ ] 5. The list shows one line per tag. Several can be picked, and show as badges before saving
 - [ ] 6. Nothing is stored until "Save". "Cancel" puts everything back
@@ -122,7 +122,7 @@ The tags:
 - **Result:** the code, the database and the screens use the same tags.
 - **Touches:** a migration, `lib/permissions.ts` and every file that names a permission, demo data, tests, `docs/architecture.md`.
 - **Checks:** 1 to 3.
-- **Status:** planned
+- **Status:** done (2026-12-28)
 
 ### Slice 2: Pick tags, see badges, save together
 
@@ -134,3 +134,12 @@ The tags:
 ## Build notes
 
 Filled in while building: surprises, and changes from the plan.
+
+### Slice 1
+
+- The migration was tried on a copy first, then run on the development database. All 26 roles and 16 memberships are the same apart from the names. Backup: `~/.myknot-backups/myknot-before-008.dump`.
+- Two test files still use old names on purpose: they run the old migrations, which know only those.
+- The two checks against locking yourself out are typed now, so a wrong name there no longer compiles.
+- The titles are gone, so "money" moved into the description of `handle_contribution`. The search finds a tag with or without its underscores.
+- Refusals name tags too, also those that are on no screen yet, such as `manage_tasks`.
+- Until slice 2 the list still shows a description under each tag, and a role is still saved at each click.
