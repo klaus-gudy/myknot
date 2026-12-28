@@ -18,9 +18,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { editableContributors } from "@/lib/contributor-access";
+import { coversAll, visiblePeople } from "@/lib/contributor-access";
 import { listContributors } from "@/lib/contributors";
-import { requireContributorView } from "@/lib/event-context";
+import { requirePeopleView } from "@/lib/event-context";
 import { readPeoplePage } from "@/lib/people-page";
 import { can } from "@/lib/permissions";
 import { findOwnLinkCode } from "@/lib/pledges";
@@ -33,9 +33,9 @@ export const instant = false;
 /** People who haven't pledged or paid. Those who have are on Contributors: see `onList`. */
 export default async function LeadsPage({ params, searchParams }: Props) {
   const { slug } = await params;
-  const { event, me, scope: visible } = await requireContributorView(slug);
-  const editable = editableContributors(me);
-  const collects = can(me, "collect_contributions");
+  const { event, me, scope: visible } = await requirePeopleView(slug, "leads");
+  const canAdd = can(me, "add_leads");
+  const canImport = can(me, "import_people");
   const path = `/e/${event.slug}/leads`;
 
   const { people: leads, total, matches, page, pageCount, ...view } = await readPeoplePage({
@@ -47,19 +47,22 @@ export default async function LeadsPage({ params, searchParams }: Props) {
     columns: ["name"],
     query: await searchParams,
   });
-  const { scope, filter, isMine, search, pageSize, sort, sorting, listPath, collectedBy, moveTo, canRecord } = view;
-  // With nobody left to ask, either everyone pledged or nobody was added yet.
-  const allPledged = total === 0 && (await listContributors(event.id, scope)).contributors.length > 0;
+  const { scope, filter, isMine, search, pageSize, sort, sorting, listPath, collectedBy, moveTo, hasActions } = view;
+  // With nobody left to ask, either everyone pledged or nobody was added yet. Said only to those who may see who pledged.
+  const allPledged =
+    total === 0 &&
+    coversAll(visiblePeople(me).contributors, scope) &&
+    (await listContributors(event.id, scope)).contributors.length > 0;
 
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-4 sm:gap-x-4">
         <PageHeading title="Leads" description="Not pledged yet." />
         <div className="flex flex-wrap gap-2">
-          {collects && (
+          {can(me, "share_pledge_link") && (
             <MyLinkDialog slug={event.slug} eventName={event.name} code={await findOwnLinkCode(event.id, me.userId)} />
           )}
-          {editable && <AddLeadsMenu slug={event.slug} />}
+          {(canAdd || canImport) && <AddLeadsMenu slug={event.slug} canAdd={canAdd} canImport={canImport} />}
         </div>
       </div>
 
@@ -75,7 +78,7 @@ export default async function LeadsPage({ params, searchParams }: Props) {
             <p className="max-w-sm text-sm text-muted-foreground">
               {allPledged
                 ? `${isMine ? "All your people have" : "Everyone has"} pledged or paid, and ${isMine ? "are" : "is"} on Contributors.`
-                : editable
+                : canAdd || canImport
                   ? "Add the people you want to ask, or import a list. When they pledge or pay, they move to Contributors."
                   : "People to ask show here once members add them."}
             </p>
@@ -110,7 +113,7 @@ export default async function LeadsPage({ params, searchParams }: Props) {
                   </TableHead>
                   <TableHead>Phone</TableHead>
                   {collectedBy && <TableHead className="hidden sm:table-cell">Collected by</TableHead>}
-                  {editable && (
+                  {hasActions && (
                     <TableHead className="w-0">
                       <span className="sr-only">Actions</span>
                     </TableHead>
@@ -138,11 +141,9 @@ export default async function LeadsPage({ params, searchParams }: Props) {
                         {c.collectorName}
                       </TableCell>
                     )}
-                    {editable && (
+                    {hasActions && (
                       <TableCell>
-                        {(editable === "everyone" || c.collectorId === editable.collectorId) && (
-                          <ContributorActions slug={event.slug} contributor={c} collectors={moveTo} canRecord={canRecord} />
-                        )}
+                        <ContributorActions slug={event.slug} list="leads" contributor={c} may={c.may} collectors={moveTo} />
                       </TableCell>
                     )}
                   </TableRow>
