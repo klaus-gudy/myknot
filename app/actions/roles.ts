@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { requireChoices, requireId, requirePermission } from "@/lib/action-context";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { WITH_ROLES, onlyWayToManage } from "@/lib/member-roles";
-import { PERMISSIONS, broughtBy, canChange, combinePermissions } from "@/lib/permissions";
+import { PERMISSIONS, PERMISSION_LABELS, broughtBy, canChange, combinePermissions } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { checkDelete, checkRoleName } from "@/lib/roles";
 
@@ -113,7 +113,10 @@ export async function changeRolePermissions(
     }
     // Another permission brought it back.
     const kept = removed.find((p) => after.includes(p));
-    if (kept) return { error: `${kept} comes with ${broughtBy(after, kept)}. Remove that first.` };
+    const parent = kept && broughtBy(after, kept);
+    if (parent) {
+      return { error: `"${PERMISSION_LABELS[kept]}" comes with "${PERMISSION_LABELS[parent]}". Remove that first.` };
+    }
     if (before.includes("manage_permission") && removed.includes("manage_permission") && !me.isOwner) {
       const now = await tx.membership.findFirstOrThrow({ where: { id: membership.id, eventId: event.id }, include: WITH_ROLES });
       if (onlyWayToManage(now, id)) {
