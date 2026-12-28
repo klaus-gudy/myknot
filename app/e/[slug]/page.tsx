@@ -44,19 +44,21 @@ export default async function DashboardPage({ params }: PageProps<"/e/[slug]">) 
         }
       />
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className={roleCount === null ? "grid gap-4" : "grid grid-cols-2 gap-4"}>
         <Card>
           <CardHeader>
             <CardDescription>Committee members</CardDescription>
             <CardTitle className="text-3xl tabular-nums">{memberCount}</CardTitle>
           </CardHeader>
         </Card>
-        <Card>
-          <CardHeader>
-            <CardDescription>Roles</CardDescription>
-            <CardTitle className="text-3xl tabular-nums">{roleCount}</CardTitle>
-          </CardHeader>
-        </Card>
+        {roleCount !== null && (
+          <Card>
+            <CardHeader>
+              <CardDescription>Roles</CardDescription>
+              <CardTitle className="text-3xl tabular-nums">{roleCount}</CardTitle>
+            </CardHeader>
+          </Card>
+        )}
       </div>
 
       {contributions && (
