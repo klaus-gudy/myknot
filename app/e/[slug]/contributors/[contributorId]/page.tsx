@@ -35,7 +35,7 @@ export default async function ContributorPage({ params }: Props) {
   if (!found) notFound();
   const { contributor, payments, pledgeRequests, paid, owed, extra } = found;
   const showsCollector = scope === "everyone";
-  const canRecord = can(me, "contributions.record");
+  const canRecord = can(me, "handle_contribution");
   const voidedCount = payments.filter((p) => p.voidedAt).length;
 
   return (
