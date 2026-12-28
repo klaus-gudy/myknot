@@ -1,10 +1,11 @@
 // Permission keys a role can hold, or a member can be given on top of their
-// role. The database must only contain keys from this list.
+// roles. The database must only contain keys from this list.
 export const PERMISSIONS = [
   "event.view",
   "event.settings",
   "members.invite",
   "members.manage",
+  "roles.view",
   "roles.manage",
   "tasks.manage",
   "contributions.collect",
@@ -45,6 +46,7 @@ export const OWNER_ROLE_NAME = "Chairperson";
 /** Having the first is no use without the second, so it always comes with it. */
 const COMES_WITH: Partial<Record<Permission, Permission>> = {
   "contributions.record": "contributions.view",
+  "roles.manage": "roles.view",
 };
 
 /** Permissions that do something today, in plain words. Add one here when a feature starts checking it. */
@@ -53,6 +55,11 @@ export const PERMISSION_CHOICES: { permission: Permission; label: string; descri
     permission: "members.invite",
     label: "Invite members",
     description: "Send invite links, and cancel ones not used yet.",
+  },
+  {
+    permission: "members.manage",
+    label: "Manage members' roles",
+    description: "Give roles to members and take them away. Only roles that allow no more than they may do.",
   },
   {
     permission: "contributions.collect",
@@ -76,6 +83,15 @@ export const PERMISSION_CHOICES: { permission: Permission; label: string; descri
     description: "Change what a role allows, or what one member may do. Never more than their own.",
   },
 ];
+
+/** Permissions that aren't offered on screen, in plain words, for when one gets in the way. */
+const NOT_OFFERED: Partial<Record<Permission, string>> = {
+  "event.view": "See the event",
+  "event.settings": "Change the event's settings",
+  "roles.view": "See roles",
+  "tasks.manage": "Manage tasks",
+  "budget.manage": "Manage the budget",
+};
 
 type MemberContext = { isOwner: boolean; permissions: string[] };
 
@@ -102,6 +118,12 @@ export function canAssignRole(member: MemberContext, rolePermissions: string[]):
   return member.isOwner || rolePermissions.every((p) => member.permissions.includes(p));
 }
 
+/** What a role allows that the member may not do, in plain words. */
+export function lackedPermissions(member: MemberContext, rolePermissions: string[]): string[] {
+  const lacked = rolePermissions.filter((p) => !can(member, p as Permission));
+  return [...permissionLabels(lacked), ...lacked.flatMap((p) => NOT_OFFERED[p as Permission] ?? [])];
+}
+
 // Default roles keep their seniority order; roles the owner adds follow, by name.
 export function compareRoles(a: { name: string }, b: { name: string }): number {
   const rank = (name: string) => {
@@ -124,8 +146,7 @@ export function permissionLabels(permissions: string[]): string[] {
   return held.filter((choice) => !held.some((h) => h.comesWith === choice.permission)).map((choice) => choice.label);
 }
 
-/** The permissions a member has only because they were given to them, in plain words. */
-export function extraPermissionLabels(rolePermissions: string[], extraPermissions: string[]): string[] {
-  const fromRole = combinePermissions(rolePermissions);
-  return permissionLabels(extraPermissions.filter((p) => !fromRole.includes(p)));
+/** The permissions a member has only because they were given to them personally, in plain words. */
+export function extraPermissionLabels(fromRoles: string[], extraPermissions: string[]): string[] {
+  return permissionLabels(extraPermissions.filter((p) => !fromRoles.includes(p)));
 }
