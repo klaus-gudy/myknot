@@ -9,6 +9,7 @@ import { editableContributors } from "@/lib/contributor-access";
 import { getDashboardFigures } from "@/lib/dashboard";
 import { getEventContext } from "@/lib/event-context";
 import { formatAmount } from "@/lib/money";
+import { can } from "@/lib/permissions";
 
 // The page before stays until this one is ready: see components/event/page-area.tsx.
 export const instant = false;
@@ -21,8 +22,10 @@ export default async function DashboardPage({ params }: PageProps<"/e/[slug]">) 
 
   const steps: { label: string; done: boolean; href?: string }[] = [
     { label: "Create your event", done: true },
-    { label: "Invite your committee", done: memberCount > 1, href: `/e/${event.slug}/committee` },
   ];
+  if (can(me, "members.invite")) {
+    steps.push({ label: "Invite your committee", done: memberCount > 1, href: `/e/${event.slug}/committee` });
+  }
   if (contributions) {
     steps.push({
       label: "Add contributors",
