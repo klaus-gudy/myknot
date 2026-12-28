@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Figure } from "@/components/contributors/figure";
 import { EventLink } from "@/components/event/page-area";
 import { PageHeading } from "@/components/event/page-heading";
-import { PaymentAmount, RecordedBy, VoidButton } from "@/components/payments/payment-parts";
+import { PaymentActions, PaymentAmount, RecordedBy } from "@/components/payments/payment-parts";
 import { RecordPaymentDialog } from "@/components/payments/record-payment-dialog";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -125,7 +125,7 @@ export default async function ContributorPage({ params }: Props) {
                     </TableCell>
                     {canRecord && (
                       <TableCell className="align-top">
-                        <VoidButton slug={event.slug} payment={p} from={contributor.name} />
+                        <PaymentActions slug={event.slug} payment={p} from={contributor.name} />
                       </TableCell>
                     )}
                   </TableRow>
