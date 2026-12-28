@@ -4,6 +4,7 @@ import { LinkTabs } from "@/components/link-tabs";
 import { buttonVariants } from "@/components/ui/button";
 import { ImportDialog } from "@/components/contributors/import-dialog";
 import { AddContributorDialog } from "@/components/contributors/add-contributor-dialog";
+import { CollectorFilter } from "@/components/contributors/collector-filter";
 import { ContributorActions } from "@/components/contributors/contributor-actions";
 import { StatusBadge } from "@/components/contributors/status-badge";
 import { EventLink } from "@/components/event/page-area";
@@ -21,7 +22,7 @@ import {
 } from "@/components/ui/table";
 import { findCollector, listCollectors, memberName } from "@/lib/collectors";
 import { editableContributors } from "@/lib/contributor-access";
-import { contributorTabs, contributorViewHref, readContributorView } from "@/lib/contributor-views";
+import { NOT_ASSIGNED, contributorTabs, contributorViewHref, readContributorView } from "@/lib/contributor-views";
 import { pageOfContributors } from "@/lib/contributors";
 import { requireContributorView } from "@/lib/event-context";
 import { readListParams } from "@/lib/list-params";
@@ -73,7 +74,7 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
 
   const filter = view?.member !== undefined ? await findCollector(event.id, view.member) : null;
   const scope = !view ? visible : view.tab === "mine" ? { collectorId: me.userId } : (filter?.scope ?? "everyone");
-  const showsCollector = view?.tab === "everyone" && !filter;
+  const showsCollector = view?.tab === "everyone";
   const listPath = view
     ? contributorViewHref(path, { tab: view.tab, member: filter ? view.member : undefined })
     : path;
@@ -82,7 +83,7 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
   const canRecord = can(me, "handle_contribution");
   const [found, collectors] = await Promise.all([
     pageOfContributors(event.id, scope, { search, page: asked, pageSize }),
-    canRecord ? listCollectors(event.id) : undefined,
+    canRecord || showsCollector ? listCollectors(event.id) : [],
   ]);
   const { total, matches, page, pageCount } = found;
   const contributors = found.contributors.map(({ collector, ...c }) => ({
@@ -92,6 +93,11 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
     status: pledgeStatus(c.pledgeAmount, c.paid),
     collectorName: collector ? memberName(collector) : "Not assigned",
   }));
+  // Someone who may no longer collect can still have people, and be chosen from the dashboard.
+  const choosable =
+    filter && view?.member && view.member !== NOT_ASSIGNED && !collectors.some((c) => c.userId === view.member)
+      ? [...collectors, { userId: view.member, name: filter.name }]
+      : collectors;
   const isMine = scope !== "everyone" && scope.collectorId === me.userId;
 
   return (
@@ -99,7 +105,7 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
       {heading}
       {tabs}
 
-      {total === 0 ? (
+      {total === 0 && !filter ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
             <div className="flex size-12 items-center justify-center rounded-full bg-muted">
@@ -109,11 +115,9 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
             <p className="max-w-sm text-sm text-muted-foreground">
               {isMine
                 ? "Send your people your link to pledge themselves, import a list you have, or add them one by one."
-                : filter
-                  ? "Nobody here right now."
-                  : editable
-                    ? "Add the people supporting this event and what each of them has promised."
-                    : "Contributors will show here once members add them."}
+                : editable
+                  ? "Add the people supporting this event and what each of them has promised."
+                  : "Contributors will show here once members add them."}
             </p>
             {view && scope !== "everyone" && (
               <EventLink
@@ -130,25 +134,25 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
           <CardHeader className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <CardTitle className="wrap-anywhere">
-                {isMine ? "Your people" : filter ? filter.title : "All contributors"}
+                {filter ? filter.title : isMine ? "Your people" : "All contributors"}
               </CardTitle>
               <CardDescription aria-live="polite">
                 {search && `${matches} of `}
                 {total} {total === 1 ? "person" : "people"}
-                {filter && (
-                  <>
-                    {" · "}
-                    <EventLink
-                      href={contributorViewHref(path, { tab: "everyone" })}
-                      className="underline underline-offset-4 hover:text-foreground"
-                    >
-                      Show everyone
-                    </EventLink>
-                  </>
-                )}
               </CardDescription>
             </div>
-            <ListSearch key={listPath} path={listPath} search={search} pageSize={pageSize} label="Search name or phone" />
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+              {showsCollector && (
+                <CollectorFilter
+                  path={path}
+                  member={filter ? view.member : undefined}
+                  collectors={choosable}
+                  search={search}
+                  pageSize={pageSize}
+                />
+              )}
+              <ListSearch key={listPath} path={listPath} search={search} pageSize={pageSize} label="Search name or phone" />
+            </div>
           </CardHeader>
           <CardContent>
             <Table>
@@ -172,7 +176,7 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
                 {contributors.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={8} className="py-10 text-center wrap-anywhere whitespace-normal text-muted-foreground">
-                      No one matches “{search}”.
+                      {search ? `No one matches “${search}”.` : "Nobody here right now."}
                     </TableCell>
                   </TableRow>
                 )}
@@ -194,9 +198,11 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
                       {showsCollector && (
                         <span className="block font-normal text-muted-foreground xl:hidden">{c.collectorName}</span>
                       )}
-                      <span className="mt-1 block lg:hidden">
-                        <StatusBadge status={c.status} />
-                      </span>
+                      {c.status !== "Owed" && (
+                        <span className="mt-1 block lg:hidden">
+                          <StatusBadge status={c.status} />
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">
                       {c.phone ?? "—"}
@@ -212,11 +218,16 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
                       ) : (
                         <span className="text-muted-foreground">Not yet</span>
                       )}
-                      {/* Without room for every column, what was paid and is owed sits under the pledge. */}
+                      {/* Without room for every column, what was paid and the balance sit under the pledge. */}
                       {c.paid > 0 && (
                         <span className="block text-muted-foreground lg:hidden">{formatAmount(c.paid)} paid</span>
                       )}
-                      <span className="block whitespace-normal text-muted-foreground lg:hidden">{balanceText(c)}</span>
+                      {c.owed > 0 && (
+                        <span className="block text-muted-foreground lg:hidden">{formatAmount(c.owed)} balance</span>
+                      )}
+                      {c.extra > 0 && (
+                        <span className="block text-muted-foreground lg:hidden">{formatAmount(c.extra)} extra</span>
+                      )}
                     </TableCell>
                     <TableCell className="hidden text-right tabular-nums lg:table-cell">
                       {c.paid > 0 ? formatAmount(c.paid) : <span className="text-muted-foreground">—</span>}
@@ -230,7 +241,7 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
                     {editable && (
                       <TableCell>
                         {(editable === "everyone" || c.collectorId === editable.collectorId) && (
-                          <ContributorActions slug={event.slug} contributor={c} collectors={collectors} canRecord={canRecord} />
+                          <ContributorActions slug={event.slug} contributor={c} collectors={canRecord ? collectors : undefined} canRecord={canRecord} />
                         )}
                       </TableCell>
                     )}
@@ -255,6 +266,6 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
 
 /** What is left to pay, or came on top of the pledge. Null if neither. */
 function balanceText({ owed, extra }: { owed: number; extra: number }) {
-  if (owed > 0) return `${formatAmount(owed)} owed`;
+  if (owed > 0) return formatAmount(owed);
   return extra > 0 ? `${formatAmount(extra)} extra` : null;
 }
