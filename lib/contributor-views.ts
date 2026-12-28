@@ -14,7 +14,7 @@ const TITLES: Record<ContributorTab, string> = { mine: "My people", everyone: "E
 
 /** The tabs this member has. The first is the one the page opens on. */
 function tabsFor(me: Member): ContributorTab[] {
-  return can(me, "contributions.collect") ? ["mine", "everyone"] : ["everyone"];
+  return can(me, "collect_contributions") ? ["mine", "everyone"] : ["everyone"];
 }
 
 export function readContributorView(
