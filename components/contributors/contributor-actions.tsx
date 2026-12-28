@@ -22,7 +22,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { listOf } from "@/lib/contributor-access"
+import type { PeopleList } from "@/lib/contributor-access"
 import { amountInputValue, formatAmount } from "@/lib/money"
 
 type Contributor = {
@@ -31,25 +31,31 @@ type Contributor = {
   phone: string | null
   pledgeAmount: number
   collectorId: string | null
-  standing: string
-  paid: number
-  owed: number
+  /** Null for those who may not see what they paid. */
+  money: { standing: string; paid: number; owed: number } | null
 }
 
 /** The menu at the end of a contributor's or lead's row: add a lead's pledge, record a payment, edit, move to another member, or delete after confirming. */
 export function ContributorActions({
   slug,
+  list,
   contributor,
+  may,
   collectors,
-  canRecord,
 }: {
   slug: string
+  /** The page they are on. */
+  list: PeopleList
   contributor: Contributor
+  /** What the member may do with this person. */
+  may: { edit: boolean; delete: boolean; record: boolean }
   /** The members this person can move to. Left out for those who may not move people. */
   collectors?: { userId: string; name: string }[]
-  canRecord: boolean
 }) {
-  const isLead = listOf(contributor) === "leads"
+  const isLead = list === "leads"
+  const { money } = contributor
+  // Nobody records a payment without seeing what was paid before.
+  const payer = may.record && money ? { ...contributor, standing: money.standing, owed: money.owed } : null
   const [pledging, setPledging] = useState(false)
   const [recording, setRecording] = useState(false)
   const [moving, setMoving] = useState(false)
@@ -60,6 +66,7 @@ export function ContributorActions({
   const [deleteError, setDeleteError] = useState<string>()
   const [pending, startTransition] = useTransition()
 
+  if (!may.edit && !may.delete && !payer && !collectors) return null
   return (
     <>
       <DropdownMenu>
@@ -69,7 +76,7 @@ export function ContributorActions({
           <MoreHorizontal />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-auto">
-          {isLead && (
+          {isLead && may.edit && (
             <DropdownMenuItem
               onClick={() => {
                 setFormKey((k) => k + 1)
@@ -80,7 +87,7 @@ export function ContributorActions({
               Add pledge
             </DropdownMenuItem>
           )}
-          {canRecord && (
+          {payer && (
             <DropdownMenuItem
               onClick={() => {
                 setFormKey((k) => k + 1)
@@ -91,15 +98,17 @@ export function ContributorActions({
               Record payment
             </DropdownMenuItem>
           )}
-          <DropdownMenuItem
-            onClick={() => {
-              setFormKey((k) => k + 1)
-              setEditing(true)
-            }}
-          >
-            <Pencil />
-            Edit
-          </DropdownMenuItem>
+          {may.edit && (
+            <DropdownMenuItem
+              onClick={() => {
+                setFormKey((k) => k + 1)
+                setEditing(true)
+              }}
+            >
+              <Pencil />
+              Edit
+            </DropdownMenuItem>
+          )}
           {collectors && (
             <DropdownMenuItem
               onClick={() => {
@@ -111,13 +120,18 @@ export function ContributorActions({
               Move
             </DropdownMenuItem>
           )}
-          <DropdownMenuItem variant="destructive" onClick={() => {
-              setDeleteError(undefined)
-              setDeleting(true)
-            }}>
-            <Trash2 />
-            Delete
-          </DropdownMenuItem>
+          {may.delete && (
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={() => {
+                setDeleteError(undefined)
+                setDeleting(true)
+              }}
+            >
+              <Trash2 />
+              Delete
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 
@@ -137,13 +151,13 @@ export function ContributorActions({
         </DialogContent>
       </Dialog>
 
-      {canRecord && (
+      {payer && (
         <Dialog open={recording} onOpenChange={setRecording}>
           <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
             <RecordPaymentSteps
               key={formKey}
               slug={slug}
-              person={contributor}
+              person={payer}
               onSaved={() => setRecording(false)}
             />
           </DialogContent>
@@ -159,11 +173,11 @@ export function ContributorActions({
             pledgeNote={
               isLead
                 ? "Leave empty if they haven't promised an amount yet."
-                : contributor.pledgeAmount > 0 && contributor.paid === 0
+                : contributor.pledgeAmount > 0 && money?.paid === 0
                   ? "If you empty this, they go back to Leads."
                   : undefined
             }
-            description="Changes show for everyone who can see contributions."
+            description="Changes show for everyone who can see this person."
             submitText="Save changes"
             pendingText="Saving…"
             save={updateContributor.bind(null, slug, contributor.id)}
