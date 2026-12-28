@@ -1,6 +1,6 @@
 # 009: Choose contributors from the phone's contacts
 
-- **Status:** draft
+- **Status:** approved (2026-12-28)
 - **Phase:** 4f
 - **Created:** 2026-12-28
 
@@ -34,9 +34,9 @@ Assumed, not confirmed:
 
 | # | Question | Recommendation | Why | Answer |
 |---|---|---|---|---|
-| 1 | What do iPhone users get? | "Choose a file" also accepts a contacts file (`.vcf`), with a short explanation of how to make one | There is no picker for websites on iPhone. It is more steps, but better than typing. The alternative is Android only | |
-| 2 | Contacts have no pledge. What then? | Add people without one. Each is filled in later with "Edit", or by the person through "My link" | Choosing stays quick. The alternative is an amount box beside each person in the preview, which is slow on a phone with many people | |
-| 3 | A contact has several numbers. Which one? | The first valid one. The preview shows it before anything is saved | Asking for each contact is slow. A wrong one can be corrected with "Edit" | |
+| 1 | What do iPhone users get? | "Choose a file" also accepts a contacts file (`.vcf`), with a short explanation of how to make one | There is no picker for websites on iPhone. It is more steps, but better than typing. The alternative is Android only | As recommended |
+| 2 | Contacts have no pledge. What then? | Add people without one. Each is filled in later with "Edit", or by the person through "My link" | Choosing stays quick. The alternative is an amount box beside each person in the preview, which is slow on a phone with many people | As recommended |
+| 3 | A contact has several numbers. Which one? | The first valid one. The preview shows it before anything is saved | Asking for each contact is slow. A wrong one can be corrected with "Edit" | As recommended |
 
 ## Proposed change
 
