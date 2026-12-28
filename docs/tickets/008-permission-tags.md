@@ -1,6 +1,6 @@
 # 008: Permissions are tags, and easy to reach from the Roles page
 
-- **Status:** in progress (approved 2026-12-28)
+- **Status:** done (2026-12-28; approved 2026-12-28)
 - **Phase:** 4e
 - **Created:** 2026-12-28
 
