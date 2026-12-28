@@ -8,8 +8,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { editableContributors } from "@/lib/contributor-access";
 import { getDashboardFigures } from "@/lib/dashboard";
 import { getEventContext } from "@/lib/event-context";
-import { formatAmount } from "@/lib/money";
+import { formatPlainAmount } from "@/lib/money";
+import { shareReceived } from "@/lib/payments";
 import { can } from "@/lib/permissions";
+
+type Contributions = NonNullable<Awaited<ReturnType<typeof getDashboardFigures>>["contributions"]>;
+
+const people = (count: number) => `${count} ${count === 1 ? "person" : "people"}`;
 
 // The page before stays until this one is ready: see components/event/page-area.tsx.
 export const instant = false;
@@ -64,24 +69,7 @@ export default async function DashboardPage({ params }: PageProps<"/e/[slug]">) 
         )}
       </div>
 
-      {contributions && (
-        <div className="grid gap-4 lg:grid-cols-3">
-          <Figure
-            label={contributions.onlyOwn ? "Your people" : "Contributors"}
-            value={String(contributions.count)}
-            note={`${formatAmount(contributions.totalPledged)} pledged`}
-          />
-          <Figure
-            label={contributions.onlyOwn ? "Received from your people" : "Received"}
-            value={formatAmount(contributions.totalReceived)}
-            link={{ href: `/e/${event.slug}/payments`, label: "See the payments" }}
-          />
-          <Figure
-            label={contributions.onlyOwn ? "Still expected from your people" : "Still expected"}
-            value={formatAmount(contributions.totalOwed)}
-          />
-        </div>
-      )}
+      {contributions && <MoneyFigures figures={contributions} paymentsHref={`/e/${event.slug}/payments`} />}
 
       {contributions?.byMember && (
         <CollectionsByMember
@@ -129,5 +117,40 @@ export default async function DashboardPage({ params }: PageProps<"/e/[slug]">) 
         </CardContent>
       </Card>
     </>
+  );
+}
+
+/** The event's money in four cards. The first names the currency for all of them. */
+function MoneyFigures({ figures, paymentsHref }: { figures: Contributions; paymentsHref: string }) {
+  const { onlyOwn, totalPledged, totalReceived, totalOwed, receivedThisWeek, pledgedBy, owedBy } = figures;
+  const share = shareReceived(totalPledged, totalOwed);
+  const collectedNote = [
+    share !== null && `${share}% of pledges`,
+    receivedThisWeek > 0 && `+${formatPlainAmount(receivedThisWeek)} this week`,
+  ].filter(Boolean);
+
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* Stays a dash until events have a budget (phase 5). "Pledged" then also shows its share of the target. */}
+      <Figure label="Budget target" value="-" note="TZS · not set yet" />
+      <Figure
+        label={onlyOwn ? "Pledged by your people" : "Pledged"}
+        value={formatPlainAmount(totalPledged)}
+        note={people(pledgedBy)}
+      />
+      <Figure
+        label={onlyOwn ? "Collected from your people" : "Collected"}
+        value={formatPlainAmount(totalReceived)}
+        note={collectedNote.join(" · ") || undefined}
+        tone="good"
+        link={{ href: paymentsHref, label: "See the payments" }}
+      />
+      <Figure
+        label={onlyOwn ? "Outstanding from your people" : "Outstanding"}
+        value={formatPlainAmount(totalOwed)}
+        note={owedBy > 0 ? `owed by ${people(owedBy)}` : "nothing owed"}
+        tone={totalOwed > 0 ? "bad" : undefined}
+      />
+    </div>
   );
 }
