@@ -24,6 +24,8 @@ The owner passes every `can` check. Others can only assign roles whose permissio
 
 The contributor pages and the Payments page call `requireContributorView(slug)` from the same file, which shows a 404 to members who may see no contributors. Navigation items can name permissions in `components/event/nav.ts`; that only hides the link.
 
+`createRole`, `renameRole` and `deleteRole` need `roles.manage`. The first two lock the event row, so two roles can't get names that differ only in capitals. A role can be deleted when it isn't the default, nobody active or suspended has it, and the person holds every permission it allows (`whyNotDelete` in `lib/roles.ts`, used by the page and the action). Open invites with a deleted role give the default role. `acceptInvitation` locks the role, so it can't be deleted while someone joins with it.
+
 The Roles pages call `requireRoleView(slug)`, a 404 without `roles.view`. Other pages must not send what a role allows to the browser of someone without it.
 
 Enforced so far: `members.invite`, `members.manage`, `roles.view`, `roles.manage`, `contributions.collect`, `contributions.view` and `contributions.record`. The other keys are defined for features that are not built.
