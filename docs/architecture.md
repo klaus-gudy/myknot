@@ -18,13 +18,15 @@ Permission keys live in `lib/permissions.ts`. Roles store a list of them per eve
 
 A member has one or more roles (`MembershipRole`; the database refuses a role of another event). What they may do is everything any of those roles allows, plus `Membership.extraPermissions`, given to that person only. `lib/member-roles.ts` combines them: load memberships with `WITH_ROLES` and use `memberPermissions`. `getEventForMember` puts the result in `me`; check access with `can(me, …)`, never with one role's own list.
 
-`setMemberRoles` changes a member's roles: it needs `members.manage`, checks every role added or removed with `canAssignRole`, keeps at least one, and refuses your own and the owner's. It locks the member and those roles, so a role can't gain a permission while it is given out. `setExtraPermissions` changes the extras: it needs `roles.manage`, refuses permissions the giver lacks, and refuses your own. Joining an event again clears them. `setRolePermissions` changes a role for everyone who has it, under the same rules, and stops a non-owner from removing `roles.manage` if nothing else gives it to them. `PERMISSION_CHOICES` in `lib/permissions.ts` lists the ones offered on screen; add a key there when a feature starts checking it.
+`setMemberRoles` changes a member's roles: it needs `members.manage`, checks every role added or removed with `canAssignRole`, keeps at least one, and refuses your own and the owner's. It locks the member and those roles, so a role can't gain a permission while it is given out. `setExtraPermissions` changes the extras: it needs `roles.manage`, refuses permissions the giver lacks, and refuses your own. Joining an event again clears them. `addRolePermission` and `removeRolePermission` change one permission of a role for everyone who has it, under the same rules. They lock the role, so two people changing it at once lose neither change. They refuse removing one that comes with another, and stop a non-owner from removing `roles.manage` if nothing else gives it to them. `PERMISSION_CHOICES` in `lib/permissions.ts` lists the ones offered on screen; add a key there when a feature starts checking it.
 
 The owner passes every `can` check. Others can only assign roles whose permissions they hold (`canAssignRole`).
 
 The contributor pages and the Payments page call `requireContributorView(slug)` from the same file, which shows a 404 to members who may see no contributors. Navigation items can name permissions in `components/event/nav.ts`; that only hides the link.
 
-Enforced so far: `members.invite`, `members.manage`, `roles.manage`, `contributions.collect`, `contributions.view` and `contributions.record`. The other keys are defined for features that are not built.
+The Roles pages call `requireRoleView(slug)`, a 404 without `roles.view`. Other pages must not send what a role allows to the browser of someone without it.
+
+Enforced so far: `members.invite`, `members.manage`, `roles.view`, `roles.manage`, `contributions.collect`, `contributions.view` and `contributions.record`. The other keys are defined for features that are not built.
 
 ## Sessions and invitations
 
