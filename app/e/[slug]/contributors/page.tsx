@@ -1,17 +1,15 @@
 import { HandCoins } from "lucide-react";
 import { MyLinkDialog } from "@/components/pledges/my-link-dialog";
-import { LinkTabs } from "@/components/link-tabs";
 import { buttonVariants } from "@/components/ui/button";
-import { ImportDialog } from "@/components/contributors/import-dialog";
-import { AddContributorDialog } from "@/components/contributors/add-contributor-dialog";
-import { CollectorFilter } from "@/components/contributors/collector-filter";
+import { AddContributorsMenu } from "@/components/contributors/add-contributors-menu";
 import { ContributorActions } from "@/components/contributors/contributor-actions";
-import { SortHeading, ariaSort } from "@/components/contributors/sort-heading";
 import { PledgeProgress } from "@/components/contributors/status-badge";
 import { EventLink } from "@/components/event/page-area";
 import { PageHeading } from "@/components/event/page-heading";
+import { ListFilter } from "@/components/list-filter";
 import { ListFooter } from "@/components/list-footer";
 import { ListSearch } from "@/components/list-search";
+import { SortHeading, ariaSort } from "@/components/sort-heading";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -23,11 +21,12 @@ import {
 } from "@/components/ui/table";
 import { findCollector, listCollectors, memberName } from "@/lib/collectors";
 import { editableContributors } from "@/lib/contributor-access";
-import { readContributorSort, sortedHref } from "@/lib/contributor-sort";
-import { NOT_ASSIGNED, contributorTabs, contributorViewHref, readContributorView } from "@/lib/contributor-views";
+import { CONTRIBUTOR_COLUMNS } from "@/lib/contributor-sort";
+import { NOT_ASSIGNED, contributorsHref, readCollector } from "@/lib/contributor-views";
 import { pageOfContributors } from "@/lib/contributors";
 import { requireContributorView } from "@/lib/event-context";
-import { readListParams } from "@/lib/list-params";
+import { listHref, readListParams } from "@/lib/list-params";
+import { readSort, sortedHref } from "@/lib/list-sort";
 import { formatPlainAmount } from "@/lib/money";
 import { pledgeStanding } from "@/lib/payment-list";
 import { can } from "@/lib/permissions";
@@ -49,37 +48,28 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
 
   const collects = can(me, "collect_contributions");
   const heading = (
-    <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-4 sm:gap-x-4">
       <PageHeading
         title="Contributors"
-        description={
-          onlyOwn
-            ? "The people you collect from, and what they've pledged and paid."
-            : "People supporting this event and what they've pledged and paid."
-        }
+        description={onlyOwn ? "Your people's pledges." : "Everyone's pledges."}
       />
       <div className="flex flex-wrap gap-2">
         {collects && (
           <MyLinkDialog slug={event.slug} eventName={event.name} code={await findOwnLinkCode(event.id, me.userId)} />
         )}
-        {editable && <ImportDialog slug={event.slug} />}
-        {editable && <AddContributorDialog slug={event.slug} />}
+        {editable && <AddContributorsMenu slug={event.slug} />}
       </div>
     </div>
   );
 
-  // Those who see everyone choose between tabs. Collectors have only their own.
-  const view = onlyOwn ? null : readContributorView(query, me);
-  const choices = contributorTabs(path, me);
-  const tabs = view && choices.length > 1 && <LinkTabs label="Contributors" current={view.tab} tabs={choices} />;
-
-  const filter = view?.member !== undefined ? await findCollector(event.id, view.member) : null;
-  const scope = !view ? visible : view.tab === "mine" ? { collectorId: me.userId } : (filter?.scope ?? "everyone");
-  const showsCollector = view?.tab === "everyone";
-  const unsortedPath = view
-    ? contributorViewHref(path, { tab: view.tab, member: filter ? view.member : undefined })
-    : path;
-  const sort = readContributorSort(query);
+  // Those who see everyone choose whose people to look at. Collectors have only their own.
+  const askedMember = onlyOwn ? undefined : readCollector(query);
+  const filter = askedMember ? await findCollector(event.id, askedMember) : null;
+  const member = filter ? askedMember : undefined;
+  const scope = filter?.scope ?? visible;
+  const showsCollector = !onlyOwn;
+  const unsortedPath = contributorsHref(path, member);
+  const sort = readSort(query, CONTRIBUTOR_COLUMNS);
   const listPath = sortedHref(unsortedPath, sort);
 
   const { search, page: asked, pageSize } = readListParams(query);
@@ -97,18 +87,23 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
   }));
   // Someone who may no longer collect can still have people, and be chosen from the dashboard.
   const choosable =
-    filter && view?.member && view.member !== NOT_ASSIGNED && !collectors.some((c) => c.userId === view.member)
-      ? [...collectors, { userId: view.member, name: filter.name }]
+    filter && member && member !== NOT_ASSIGNED && !collectors.some((c) => c.userId === member)
+      ? [...collectors, { userId: member, name: filter.name }]
       : collectors;
+  const choice = (value: string, label: string, to?: string) => ({
+    value,
+    label,
+    href: listHref(sortedHref(contributorsHref(path, to), sort), { search, page: 1, pageSize }),
+  });
+  const mine = choosable.some((c) => c.userId === me.userId) ? [choice(me.userId, "My people", me.userId)] : [];
   const sorting = { path: unsortedPath, sort, search, pageSize };
   const isMine = scope !== "everyone" && scope.collectorId === me.userId;
 
   return (
     <>
       {heading}
-      {tabs}
 
-      {total === 0 && !filter ? (
+      {total === 0 && (!filter || isMine) ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
             <div className="flex size-12 items-center justify-center rounded-full bg-muted">
@@ -122,9 +117,9 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
                   ? "Add the people supporting this event and what each of them has promised."
                   : "Contributors will show here once members add them."}
             </p>
-            {view && scope !== "everyone" && (
+            {filter && (
               <EventLink
-                href={contributorViewHref(path, { tab: "everyone" })}
+                href={path}
                 className={buttonVariants({ variant: "outline" })}
               >
                 See everyone
@@ -137,7 +132,7 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
           <CardHeader className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <CardTitle className="wrap-anywhere">
-                {filter ? filter.title : isMine ? "Your people" : "All contributors"}
+                {isMine ? "Your people" : (filter?.title ?? "All contributors")}
               </CardTitle>
               <CardDescription aria-live="polite">
                 {search && `${matches} of `}
@@ -146,13 +141,17 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
             </div>
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
               {showsCollector && (
-                <CollectorFilter
-                  path={path}
-                  member={filter ? view.member : undefined}
-                  collectors={choosable}
-                  sort={sort}
-                  search={search}
-                  pageSize={pageSize}
+                <ListFilter
+                  label="Collected by"
+                  value={member ?? "anyone"}
+                  choices={[
+                    choice("anyone", "Collected by anyone"),
+                    ...mine,
+                    ...choosable
+                      .filter((c) => c.userId !== me.userId)
+                      .map(({ userId, name }) => choice(userId, name, userId)),
+                    choice(NOT_ASSIGNED, "Not assigned", NOT_ASSIGNED),
+                  ]}
                 />
               )}
               <ListSearch key={unsortedPath} path={listPath} search={search} pageSize={pageSize} label="Search name or phone" />
@@ -208,9 +207,6 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
                         <span className="block font-normal whitespace-nowrap text-muted-foreground tabular-nums sm:hidden">
                           {c.phone}
                         </span>
-                      )}
-                      {showsCollector && (
-                        <span className="block font-normal text-muted-foreground xl:hidden">{c.collectorName}</span>
                       )}
                     </TableCell>
                     <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">
