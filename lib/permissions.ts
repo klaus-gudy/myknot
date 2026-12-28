@@ -1,17 +1,62 @@
 // What a role can allow, or a member can be given on top of their roles. The code
 // and the database use these tags, and the database must only contain tags from
 // this list. People see the name in PERMISSION_LABELS instead.
+//
+// Each module has its own. `own` covers the people a member collects from, with
+// their payments and totals; `all` covers everyone's.
 export const PERMISSIONS = [
   "view_event",
   "manage_event",
-  "invite_members",
+  // Dashboard
+  "see_own_totals",
+  "see_all_totals",
+  "see_member_totals",
+  // Leads
+  "see_own_leads",
+  "see_all_leads",
+  "add_leads",
+  "edit_own_leads",
+  "edit_all_leads",
+  "delete_own_leads",
+  "delete_all_leads",
+  "move_leads",
+  // Contributors
+  "see_own_contributors",
+  "see_all_contributors",
+  "add_contributors",
+  "edit_own_contributors",
+  "edit_all_contributors",
+  "delete_own_contributors",
+  "delete_all_contributors",
+  "move_contributors",
+  "share_pledge_link",
+  // Payments
+  "see_own_payments",
+  "see_all_payments",
+  "record_own_payments",
+  "record_all_payments",
+  "void_own_payments",
+  "void_all_payments",
+  // Imports
+  "import_people",
+  "see_all_imports",
+  // Committee
+  "see_members",
+  "see_member_phones",
   "manage_member_roles",
+  // Invitations
+  "invite_members",
+  "see_all_invitations",
+  "cancel_all_invitations",
+  // Roles
   "view_roles",
+  "create_roles",
+  "rename_roles",
+  "delete_roles",
   "manage_permission",
+  "give_extra_permissions",
+  // Not built yet
   "manage_tasks",
-  "collect_contributions",
-  "see_all_contributions",
-  "handle_contribution",
   "manage_budget",
 ] as const;
 
@@ -21,76 +66,223 @@ export type Permission = (typeof PERMISSIONS)[number];
 export const PERMISSION_LABELS: Record<Permission, string> = {
   view_event: "See the event",
   manage_event: "Manage the event",
-  invite_members: "Invite members",
+  see_own_totals: "See their own totals",
+  see_all_totals: "See the event's totals",
+  see_member_totals: "See totals by member",
+  see_own_leads: "See their own leads",
+  see_all_leads: "See everyone's leads",
+  add_leads: "Add leads",
+  edit_own_leads: "Edit their own leads",
+  edit_all_leads: "Edit everyone's leads",
+  delete_own_leads: "Delete their own leads",
+  delete_all_leads: "Delete everyone's leads",
+  move_leads: "Move leads to another member",
+  see_own_contributors: "See their own contributors",
+  see_all_contributors: "See everyone's contributors",
+  add_contributors: "Add contributors",
+  edit_own_contributors: "Edit their own contributors",
+  edit_all_contributors: "Edit everyone's contributors",
+  delete_own_contributors: "Delete their own contributors",
+  delete_all_contributors: "Delete everyone's contributors",
+  move_contributors: "Move contributors to another member",
+  share_pledge_link: "Share their own pledge link",
+  see_own_payments: "See their own people's payments",
+  see_all_payments: "See everyone's payments",
+  record_own_payments: "Record their own people's payments",
+  record_all_payments: "Record everyone's payments",
+  void_own_payments: "Void their own people's payments",
+  void_all_payments: "Void everyone's payments",
+  import_people: "Import people, and see their own imports",
+  see_all_imports: "See everyone's imports",
+  see_members: "See the other members",
+  see_member_phones: "See members' phone numbers",
   manage_member_roles: "Manage members' roles",
+  invite_members: "Invite members",
+  see_all_invitations: "See everyone's invitations",
+  cancel_all_invitations: "Cancel everyone's invitations",
   view_roles: "See roles",
-  manage_permission: "Manage permissions",
+  create_roles: "Create roles",
+  rename_roles: "Rename roles",
+  delete_roles: "Delete roles",
+  manage_permission: "Change what roles allow",
+  give_extra_permissions: "Give one person extra permissions",
   manage_tasks: "Manage tasks",
-  collect_contributions: "Collect from their own people",
-  see_all_contributions: "See everyone's contributions",
-  handle_contribution: "Handle contributions and money",
   manage_budget: "Manage the budget",
 };
 
 type DefaultRole = { name: string; permissions: Permission[]; isDefault?: boolean };
 
+/** Working with people of their own, and nobody else's. */
+const OWN_PEOPLE: Permission[] = [
+  "see_own_totals",
+  "see_own_leads",
+  "add_leads",
+  "edit_own_leads",
+  "delete_own_leads",
+  "see_own_contributors",
+  "add_contributors",
+  "edit_own_contributors",
+  "delete_own_contributors",
+  "share_pledge_link",
+  "see_own_payments",
+  "import_people",
+];
+const OWN_MONEY: Permission[] = ["record_own_payments", "void_own_payments"];
+
 // Created for every new event. The owner can rename, edit or delete them later.
-// Deleting or transferring the event is owner-only and is not a permission.
+// None sees another member's people, payments, totals, imports or invites: the
+// owner adds that where it is needed. Deleting or transferring the event is
+// owner-only and is not a permission.
 export const DEFAULT_ROLES: DefaultRole[] = [
-  { name: "Chairperson", permissions: [...PERMISSIONS] },
   {
-    name: "Secretary",
-    permissions: ["view_event", "invite_members", "manage_member_roles", "manage_tasks"],
-  },
-  {
-    name: "Treasurer",
+    name: "Chairperson",
     permissions: [
       "view_event",
-      "collect_contributions",
-      "see_all_contributions",
-      "handle_contribution",
+      "manage_event",
+      ...OWN_PEOPLE,
+      ...OWN_MONEY,
+      "see_members",
+      "manage_member_roles",
+      "invite_members",
+      "view_roles",
+      "create_roles",
+      "rename_roles",
+      "delete_roles",
+      "manage_permission",
+      "give_extra_permissions",
+      "manage_tasks",
       "manage_budget",
     ],
   },
-  { name: "Committee", permissions: ["view_event", "manage_tasks", "collect_contributions"] },
+  {
+    name: "Secretary",
+    permissions: ["view_event", "see_members", "manage_member_roles", "invite_members", "manage_tasks"],
+  },
+  { name: "Treasurer", permissions: ["view_event", ...OWN_PEOPLE, ...OWN_MONEY, "manage_budget"] },
+  { name: "Committee", permissions: ["view_event", ...OWN_PEOPLE, "manage_tasks"] },
   { name: "Member", permissions: ["view_event"], isDefault: true },
 ];
 
 // The role the owner gets in an event they create.
 export const OWNER_ROLE_NAME = "Chairperson";
 
-/** Having the first is no use without the second, so it always comes with it. */
-const COMES_WITH: Partial<Record<Permission, Permission>> = {
-  handle_contribution: "see_all_contributions",
-  manage_permission: "view_roles",
+/** Having the first is no use without the others, so they always come with it. */
+const COMES_WITH: Partial<Record<Permission, Permission[]>> = {
+  see_all_totals: ["see_own_totals"],
+  see_member_totals: ["see_all_totals"],
+  see_all_leads: ["see_own_leads"],
+  add_leads: ["see_own_leads"],
+  edit_own_leads: ["see_own_leads"],
+  edit_all_leads: ["edit_own_leads", "see_all_leads"],
+  delete_own_leads: ["see_own_leads"],
+  delete_all_leads: ["delete_own_leads", "see_all_leads"],
+  move_leads: ["see_all_leads"],
+  see_all_contributors: ["see_own_contributors"],
+  add_contributors: ["see_own_contributors"],
+  edit_own_contributors: ["see_own_contributors"],
+  edit_all_contributors: ["edit_own_contributors", "see_all_contributors"],
+  delete_own_contributors: ["see_own_contributors"],
+  delete_all_contributors: ["delete_own_contributors", "see_all_contributors"],
+  move_contributors: ["see_all_contributors"],
+  share_pledge_link: ["see_own_contributors"],
+  see_all_payments: ["see_own_payments"],
+  // Whom the money came from has to be chosen first.
+  record_own_payments: ["see_own_payments", "see_own_contributors"],
+  record_all_payments: ["record_own_payments", "see_all_payments", "see_all_contributors"],
+  void_own_payments: ["see_own_payments"],
+  void_all_payments: ["void_own_payments", "see_all_payments"],
+  import_people: ["see_own_leads", "see_own_contributors"],
+  see_member_phones: ["see_members"],
+  manage_member_roles: ["see_members"],
+  cancel_all_invitations: ["see_all_invitations"],
+  create_roles: ["view_roles"],
+  rename_roles: ["view_roles"],
+  delete_roles: ["view_roles"],
+  manage_permission: ["view_roles"],
+  give_extra_permissions: ["view_roles", "see_members"],
 };
 
+type Choice = { permission: Permission; module: string; keywords?: string };
+
+const inModule = (module: string, choices: [Permission, string?][]): Choice[] =>
+  choices.map(([permission, keywords]) => ({ permission, module, keywords }));
+
 /**
- * Permissions that do something today. Add one here when a feature starts
- * checking it. `keywords` are other words people may search for.
+ * Permissions that do something today, by module. Add one here when a feature
+ * starts checking it. The second word list is what else people may search for.
  */
-export const PERMISSION_CHOICES: { permission: Permission; keywords?: string; comesWith?: Permission }[] = [
-  { permission: "invite_members", keywords: "send links" },
-  { permission: "manage_member_roles", keywords: "give change" },
-  { permission: "collect_contributions", keywords: "pledge link share" },
-  { permission: "see_all_contributions", keywords: "view all pledges paid" },
-  {
-    permission: "handle_contribution",
-    keywords: "add edit contributors record void payments",
-    comesWith: COMES_WITH.handle_contribution,
-  },
-  { permission: "view_roles", keywords: "view" },
-  { permission: "manage_permission", keywords: "change roles", comesWith: COMES_WITH.manage_permission },
+export const PERMISSION_CHOICES: Choice[] = [
+  ...inModule("Dashboard", [
+    ["see_own_totals", "view figures"],
+    ["see_all_totals", "view everyone's figures"],
+    ["see_member_totals", "view everyone's collections"],
+  ]),
+  ...inModule("Leads", [
+    ["see_own_leads", "view"],
+    ["see_all_leads", "view"],
+    ["add_leads"],
+    ["edit_own_leads", "change pledge"],
+    ["edit_all_leads", "change pledge"],
+    ["delete_own_leads", "remove"],
+    ["delete_all_leads", "remove"],
+    ["move_leads", "assign collector"],
+  ]),
+  ...inModule("Contributors", [
+    ["see_own_contributors", "view contributions pledges"],
+    ["see_all_contributors", "view contributions pledges"],
+    ["add_contributors", "contributions pledges"],
+    ["edit_own_contributors", "change contributions pledges"],
+    ["edit_all_contributors", "change contributions pledges"],
+    ["delete_own_contributors", "remove"],
+    ["delete_all_contributors", "remove"],
+    ["move_contributors", "assign collector"],
+    ["share_pledge_link", "send collect"],
+  ]),
+  ...inModule("Payments", [
+    ["see_own_payments", "view money paid"],
+    ["see_all_payments", "view money paid"],
+    ["record_own_payments", "add money"],
+    ["record_all_payments", "add money"],
+    ["void_own_payments", "cancel money"],
+    ["void_all_payments", "cancel money"],
+  ]),
+  ...inModule("Imports", [
+    ["import_people", "lists contacts leads contributors"],
+    ["see_all_imports", "view lists"],
+  ]),
+  ...inModule("Committee", [
+    ["see_members", "view"],
+    ["see_member_phones", "view"],
+    ["manage_member_roles", "give change"],
+  ]),
+  ...inModule("Invitations", [
+    ["invite_members", "send links"],
+    ["see_all_invitations", "view invites"],
+    ["cancel_all_invitations", "revoke invites"],
+  ]),
+  ...inModule("Roles", [
+    ["view_roles", "view"],
+    ["create_roles", "add"],
+    ["rename_roles", "change"],
+    ["delete_roles", "remove"],
+    ["manage_permission", "manage permissions"],
+    ["give_extra_permissions", "manage member"],
+  ]),
 ];
+
+/** The same choices, one group for each module. */
+export const PERMISSION_MODULES: { module: string; items: Choice[] }[] = [
+  ...new Set(PERMISSION_CHOICES.map((choice) => choice.module)),
+].map((module) => ({ module, items: PERMISSION_CHOICES.filter((choice) => choice.module === module) }));
 
 type MemberContext = { isOwner: boolean; permissions: string[] };
 
 /** Everything these lists of permissions allow together. */
 export function combinePermissions(...lists: string[][]): string[] {
+  // Grows while it is read, so what comes with something that came along counts too.
   const all = new Set(lists.flat());
-  for (const permission of [...all]) {
-    const needed = COMES_WITH[permission as Permission];
-    if (needed) all.add(needed);
+  for (const permission of all) {
+    for (const needed of COMES_WITH[permission as Permission] ?? []) all.add(needed);
   }
   return [...all];
 }
@@ -110,9 +302,11 @@ export function canAssignRole(member: MemberContext, rolePermissions: string[]):
 
 /** What a role allows that the member may not do, as shown on screen. Includes permissions that are on no screen yet. */
 export function lackedPermissions(member: MemberContext, rolePermissions: string[]): string[] {
-  return withoutImplied(rolePermissions.filter((p) => !can(member, p as Permission))).map(
+  const names = withoutImplied(rolePermissions.filter((p) => !can(member, p as Permission))).map(
     (p) => PERMISSION_LABELS[p as Permission],
   );
+  // Few enough to read. A role can allow dozens.
+  return names.length > 4 ? [...names.slice(0, 3), `and ${names.length - 3} more`] : names;
 }
 
 // Default roles keep their seniority order; roles the owner adds follow, by name.
@@ -143,12 +337,17 @@ export function offeredPermissions(permissions: string[]): Permission[] {
 
 /** The permission in the list that this one comes with, if there is one. */
 export function broughtBy(held: string[], permission: string): Permission | undefined {
-  return PERMISSION_CHOICES.find((choice) => choice.comesWith === permission && held.includes(choice.permission))?.permission;
+  return PERMISSION_CHOICES.find(
+    (choice) =>
+      choice.permission !== permission &&
+      held.includes(choice.permission) &&
+      combinePermissions([choice.permission]).includes(permission),
+  )?.permission;
 }
 
-/** Whether every word searched for is in the permission's name, keywords or tag. */
-export function searchPermission({ permission, keywords = "" }: (typeof PERMISSION_CHOICES)[number], query: string): boolean {
-  const text = `${PERMISSION_LABELS[permission]} ${keywords} ${permission}`.toLowerCase();
+/** Whether every word searched for is in the permission's name, module, keywords or tag. */
+export function searchPermission({ permission, module, keywords = "" }: (typeof PERMISSION_CHOICES)[number], query: string): boolean {
+  const text = `${PERMISSION_LABELS[permission]} ${module} ${keywords} ${permission}`.toLowerCase();
   return query.toLowerCase().split(/\s+/).every((word) => text.includes(word));
 }
 
