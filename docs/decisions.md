@@ -4,6 +4,14 @@ Newest first. Add an entry when a choice would be expensive to reverse, or when 
 
 Entries dated before 2026-12-26 were reconstructed from code comments and commits.
 
+## 2026-12-29: Tickets are built without waiting for approval
+
+Asked for by the owner. Replaces the rule that the owner approves each ticket before building:
+
+- Claude takes the recommended answer to each open decision, marks it "(chosen by Claude)" in the ticket, and builds every slice without stopping.
+- Between equal options it takes the one that gives less access, keeps more data and is easier to undo.
+- The price: the owner sees product decisions after they are built. The final report lists them, those on data, access and scope first.
+
 ## 2026-12-29: People who haven't pledged are leads, on their own page
 
 From ticket [010](tickets/010-people-not-pledged-yet.md). Asked for by the owner:
