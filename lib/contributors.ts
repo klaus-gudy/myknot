@@ -1,7 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { CONTRIBUTIONS_LIFE, contributionsTag } from "@/lib/contribution-cache";
 import type { Prisma } from "@/lib/generated/prisma/client";
-import { contributorsIn, onList, type ContributorScope, type PeopleList } from "@/lib/contributor-access";
+import { contributorsIn, onList, type ContributorScope, type PeopleList, type PeopleScope } from "@/lib/contributor-access";
 import { sortContributors, type ContributorSort } from "@/lib/contributor-sort";
 import { startOfWeek } from "@/lib/dates";
 import type { ListParams } from "@/lib/list-params";
@@ -31,7 +31,7 @@ function withBalance({ payments, ...person }: Prisma.ContributorGetPayload<{ sel
 /**
  * All the event's contributors in scope, newest first, with what each has paid
  * and still owes, and their totals. Leads are only counted. Get the scope from
- * `visibleContributors`.
+ * `visibleTotals`.
  */
 export async function listContributors(eventId: string, scope: ContributorScope) {
   "use cache";
@@ -64,11 +64,11 @@ export async function listContributors(eventId: string, scope: ContributorScope)
  * One page of the event's people in scope, newest first or in the order asked
  * for: those on one list, or on both if none is named. `matches` counts those
  * found by the search and `total` everyone there. A page past the end becomes
- * the last one. Get the scope from `visibleContributors`.
+ * the last one. Get the scope from lib/contributor-access.ts.
  */
 export async function pageOfContributors(
   eventId: string,
-  scope: ContributorScope,
+  scope: ContributorScope | PeopleScope,
   { search, page, pageSize }: ListParams,
   sort: ContributorSort | null = null,
   list?: PeopleList,
@@ -97,9 +97,14 @@ function holds(text: string) {
   return { contains: text.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" as const };
 }
 
-/** Finds names holding every word typed, in any order, or phones holding the digits typed. */
+/** Finds names holding every word typed, in any order. */
+export function nameMatching(search: string): Prisma.ContributorWhereInput {
+  return { AND: search.split(" ").filter(Boolean).map((word) => ({ name: holds(word) })) };
+}
+
+/** The same, or phones holding the digits typed. */
 export function contributorMatching(search: string): Prisma.ContributorWhereInput {
-  const byName = { AND: search.split(" ").filter(Boolean).map((word) => ({ name: holds(word) })) };
+  const byName = nameMatching(search);
   // Part of a number can't be normalized like a whole one. Dropping its leading
   // zero is enough for "0712 345" to find +255712345678.
   const digits = /^[+\d\s().-]+$/.test(search)
