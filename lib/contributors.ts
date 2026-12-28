@@ -2,6 +2,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { CONTRIBUTIONS_LIFE, contributionsTag } from "@/lib/contribution-cache";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { contributorsIn, type ContributorScope } from "@/lib/contributor-access";
+import { sortContributors, type ContributorSort } from "@/lib/contributor-sort";
 import { startOfWeek } from "@/lib/dates";
 import type { ListParams } from "@/lib/list-params";
 import { balanceOf, sumPaid } from "@/lib/payments";
@@ -55,14 +56,15 @@ export async function listContributors(eventId: string, scope: ContributorScope)
 }
 
 /**
- * One page of the event's contributors in scope, newest first. `matches` counts
- * those found by the search and `total` everyone in scope. A page past the end
+ * One page of the event's contributors in scope, newest first or in the order
+ * asked for. `matches` counts those found by the search and `total` everyone in scope. A page past the end
  * becomes the last one. Get the scope from `visibleContributors`.
  */
 export async function pageOfContributors(
   eventId: string,
   scope: ContributorScope,
   { search, page, pageSize }: ListParams,
+  sort: ContributorSort | null = null,
 ) {
   "use cache";
   cacheTag(contributionsTag(eventId));
@@ -75,13 +77,12 @@ export async function pageOfContributors(
   ]);
   const pageCount = Math.max(1, Math.ceil(matches / pageSize));
   const shown = Math.min(page, pageCount);
-  const rows = await prisma.contributor.findMany({
-    where,
-    ...ROWS,
-    skip: (shown - 1) * pageSize,
-    take: pageSize,
-  });
-  return { contributors: rows.map(withBalance), total, matches, page: shown, pageCount };
+  const skip = (shown - 1) * pageSize;
+  // A balance is calculated, never stored, so the database can't sort by it.
+  const contributors = sort
+    ? sortContributors((await prisma.contributor.findMany({ where, ...ROWS })).map(withBalance), sort).slice(skip, skip + pageSize)
+    : (await prisma.contributor.findMany({ where, ...ROWS, skip, take: pageSize })).map(withBalance);
+  return { contributors, total, matches, page: shown, pageCount };
 }
 
 /** Text holding what was typed, whatever its case. % and _ are wildcards to the database, not text. */
