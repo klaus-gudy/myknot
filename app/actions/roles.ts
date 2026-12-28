@@ -4,10 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireChoices, requireId, requirePermission } from "@/lib/action-context";
 import type { Prisma } from "@/lib/generated/prisma/client";
-import { onlyWayToManage } from "@/lib/member-roles";
+import { WITH_ROLES, onlyWayToManage } from "@/lib/member-roles";
 import { PERMISSIONS, broughtBy, canChange, combinePermissions } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
-import { checkRoleName, countHolders, whyNotDelete } from "@/lib/roles";
+import { checkDelete, checkRoleName } from "@/lib/roles";
 
 type Refused = { error: string } | undefined;
 export type RoleNameState = { status: "error"; error: string; name: string } | { status: "saved" } | undefined;
@@ -64,12 +64,12 @@ export async function deleteRole(slug: string, roleId: string): Promise<Refused>
   const { event, me } = await requirePermission(slug, "roles.manage", "delete roles");
   const id = requireId(roleId, "role");
   const refused = await prisma.$transaction(async (tx): Promise<Refused> => {
-    // Locked, so nobody can get the role between this check and the delete.
-    await tx.$queryRaw`SELECT 1 FROM "Role" WHERE "id" = ${id} AND "eventId" = ${event.id} FOR UPDATE`;
-    const role = await tx.role.findFirst({ where: { id, eventId: event.id }, include: { _count: countHolders } });
-    if (!role) return { error: "This role no longer exists." };
-    const error = whyNotDelete(me, { ...role, holders: role._count.memberships });
-    if (error) return { error };
+    // Locked, so nobody can get the role between this check and the delete. The
+    // default role too, as open invites will give that one.
+    await tx.$queryRaw`SELECT 1 FROM "Role" WHERE "eventId" = ${event.id} AND ("id" = ${id} OR "isDefault") ORDER BY "id" FOR UPDATE`;
+    const deletion = await checkDelete(tx, me, event.id, id);
+    if (!deletion) return { error: "This role no longer exists." };
+    if (deletion.refused) return { error: deletion.refused };
 
     // What is left belongs to people who left. They get a new role if they are invited back.
     await tx.membershipRole.deleteMany({ where: { roleId: id, eventId: event.id } });
@@ -107,6 +107,8 @@ async function changeRole(
   requireChoices([permission]);
 
   const refused = await prisma.$transaction(async (tx): Promise<Refused> => {
+    // Their own access too, so removing "Manage permissions" from two of their roles at once can't lock them out.
+    await tx.$queryRaw`SELECT 1 FROM "Membership" WHERE "id" = ${membership.id} AND "eventId" = ${event.id} FOR UPDATE`;
     await tx.$queryRaw`SELECT 1 FROM "Role" WHERE "id" = ${id} AND "eventId" = ${event.id} FOR UPDATE`;
     const role = await tx.role.findFirst({ where: { id, eventId: event.id } });
     if (!role) return { error: "This role no longer exists." };
@@ -120,8 +122,11 @@ async function changeRole(
     const removes = before.includes(permission) && !after.some((p) => p === permission);
     const parent = broughtBy(before, permission);
     if (removes && parent) return { error: `This comes with "${parent}". Remove that first.` };
-    if (removes && permission === "roles.manage" && !me.isOwner && onlyWayToManage(membership, id)) {
-      return { error: "Only this role lets you manage permissions, so you would lock yourself out." };
+    if (removes && permission === "roles.manage" && !me.isOwner) {
+      const now = await tx.membership.findFirstOrThrow({ where: { id: membership.id, eventId: event.id }, include: WITH_ROLES });
+      if (onlyWayToManage(now, id)) {
+        return { error: "Only this role lets you manage permissions, so you would lock yourself out." };
+      }
     }
     await tx.role.update({ where: { id, eventId: event.id }, data: { permissions: after } });
   });
