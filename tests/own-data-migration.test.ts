@@ -17,8 +17,8 @@ const OLD_DEFAULTS: Record<string, string[]> = {
   Member: ["view_event"],
 };
 
-async function migrate() {
-  const folder = readdirSync("prisma/migrations").find((name) => name.endsWith("_own_data_only"));
+async function migrate(change = "own_data_only") {
+  const folder = readdirSync("prisma/migrations").find((name) => name.endsWith(`_${change}`));
   await prisma.$transaction((tx) => tx.$executeRawUnsafe(readFileSync(`prisma/migrations/${folder}/migration.sql`, "utf8")));
 }
 
@@ -36,6 +36,7 @@ const rolesOf = async (event: { id: string }) =>
 test("untouched default roles get the new defaults", async () => {
   const event = await oldEvent();
   await migrate();
+  await migrate("treasurer_sees_everyone");
   expect(await rolesOf(event)).toEqual(Object.fromEntries(DEFAULT_ROLES.map((r) => [r.name, r.permissions.toSorted()])));
 });
 
@@ -93,4 +94,22 @@ test("stops at a name it doesn't know, and changes nothing", async () => {
   const before = await rolesOf(event);
   await expect(migrate()).rejects.toThrow("Unknown permission: oops");
   expect(await rolesOf(event)).toEqual(before);
+});
+
+test("only an untouched Treasurer role gets everyone's people and payments", async () => {
+  const untouched = await oldEvent();
+  const changed = await oldEvent();
+  await migrate();
+  const { Treasurer } = await rolesOf(untouched);
+  const roles = (name: string) => ({ eventId: changed.id, name });
+  await prisma.role.updateMany({ where: roles("Treasurer"), data: { permissions: Treasurer.filter((p) => p !== "import_people") } });
+  // The same permissions under another name are the owner's own choice.
+  await prisma.role.updateMany({ where: roles("Committee"), data: { permissions: Treasurer } });
+  const before = { untouched: await rolesOf(untouched), changed: await rolesOf(changed) };
+
+  // Running it again changes nothing more.
+  for (let i = 0; i < 2; i++) await migrate("treasurer_sees_everyone");
+  expect(await rolesOf(changed)).toEqual(before.changed);
+  const everyones = ["see_all_leads", "see_all_contributors", "see_all_payments", "record_all_payments"];
+  expect(await rolesOf(untouched)).toEqual({ ...before.untouched, Treasurer: [...Treasurer, ...everyones].toSorted() });
 });
