@@ -1,4 +1,4 @@
-import { combinePermissions, compareRoles } from "@/lib/permissions";
+import { can, combinePermissions, compareRoles } from "@/lib/permissions";
 
 /** Loads a membership's roles. Use with `rolesOf` and `memberPermissions`. */
 export const WITH_ROLES = {
@@ -27,9 +27,8 @@ export function memberPermissions(membership: WithAccess): string[] {
 /** Whether this role is the only reason the member may manage permissions. */
 export function onlyWayToManage(membership: WithAccess, roleId: string): boolean {
   const others = { ...membership, roles: membership.roles.filter(({ role }) => role.id !== roleId) };
-  return (
-    memberPermissions(membership).includes("roles.manage") && !memberPermissions(others).includes("roles.manage")
-  );
+  const manages = (m: WithAccess) => can({ isOwner: false, permissions: memberPermissions(m) }, "manage_permission");
+  return manages(membership) && !manages(others);
 }
 
 /** "Secretary, Treasurer" */
