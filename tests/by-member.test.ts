@@ -134,6 +134,12 @@ describe("one member's people", () => {
     expect(await namesFor("none")).toEqual({ title: "Not assigned", names: ["Zawadi"] });
   });
 
+  test("can still be named once they may no longer collect, though the filter doesn't offer them", async () => {
+    await removeFromEvent(world.neema);
+    expect((await listCollectors(world.event.id)).map((c) => c.name)).not.toContain("Neema");
+    expect(await findCollector(world.event.id, world.neema.id)).toMatchObject({ name: "Neema" });
+  });
+
   test("shows no name from outside the event", async () => {
     const { owner: stranger } = await createEvent("Other");
     expect(await namesFor(stranger.id)).toBeNull();
