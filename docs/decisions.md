@@ -4,6 +4,23 @@ Newest first. Add an entry when a choice would be expensive to reverse, or when 
 
 Entries dated before 2026-12-26 were reconstructed from code comments and commits.
 
+## 2026-12-28: The payment that completed a pledge is marked in the database
+
+Asked for by the owner, so that Payments can show it in green without adding up everyone's payments each time:
+
+- `Payment.completesPledge` is true for the one payment that took what someone had paid to their pledge. Payments after it are extra and are not marked.
+- It can stop being true. Voiding a payment, editing a pledge, or a new pledge sent through a link marks that person's payments again, in the same transaction. The price: any new code that changes a payment or a pledge must do this too.
+- Only the mark is stored. Paid amounts and balances are still calculated.
+
+## 2026-12-28: One filter instead of tabs, and less on phones
+
+After the owner used both pages on a phone. This replaces the "My people" and "Everyone" tabs from earlier entries:
+
+- Contributors has one "Collected by" filter, with "My people" in it, for those who may see everyone. It opens on everyone. Other collectors see only their own people and no filter.
+- Payments can be sorted, and narrowed to who recorded them.
+- On small screens neither list says who collected or recorded something. A voided payment is only crossed out there; the person's own page says who voided it and why.
+- Adding one person and importing a list are one button with two choices.
+
 ## 2026-12-28: Contributors show how far each pledge is paid
 
 From a picture the owner sent. This replaces the part of the entry below about badges:
