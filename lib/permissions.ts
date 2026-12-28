@@ -1,6 +1,6 @@
-// What a role can allow, or a member can be given on top of their roles. Each is
-// one tag: the same word here, on screen and in the database, which must only
-// contain tags from this list.
+// What a role can allow, or a member can be given on top of their roles. The code
+// and the database use these tags, and the database must only contain tags from
+// this list. People see the name in PERMISSION_LABELS instead.
 export const PERMISSIONS = [
   "view_event",
   "manage_event",
@@ -16,6 +16,21 @@ export const PERMISSIONS = [
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
+
+/** What each is called on screen. It has to be clear by itself, as nothing else explains it. */
+export const PERMISSION_LABELS: Record<Permission, string> = {
+  view_event: "See the event",
+  manage_event: "Manage the event",
+  invite_members: "Invite members",
+  manage_member_roles: "Manage members' roles",
+  view_roles: "See roles",
+  manage_permission: "Manage permissions",
+  manage_tasks: "Manage tasks",
+  collect_contributions: "Collect from their own people",
+  see_all_contributions: "See everyone's contributions",
+  handle_contribution: "Handle contributions and money",
+  manage_budget: "Manage the budget",
+};
 
 type DefaultRole = { name: string; permissions: Permission[]; isDefault?: boolean };
 
@@ -50,38 +65,22 @@ const COMES_WITH: Partial<Record<Permission, Permission>> = {
   manage_permission: "view_roles",
 };
 
-/** Permissions that do something today, and what that is. Add one here when a feature starts checking it. */
-export const PERMISSION_CHOICES: { permission: Permission; description: string; comesWith?: Permission }[] = [
-  {
-    permission: "invite_members",
-    description: "Send invite links, and cancel ones not used yet.",
-  },
-  {
-    permission: "manage_member_roles",
-    description: "Give roles to members and take them away. Only roles that allow no more than they may do.",
-  },
-  {
-    permission: "collect_contributions",
-    description: "Share a link to pledge on, add contributors of their own, and see what those pledged and paid. Not anyone else's.",
-  },
-  {
-    permission: "see_all_contributions",
-    description: "Every contributor, what they pledged and what they paid.",
-  },
+/**
+ * Permissions that do something today. Add one here when a feature starts
+ * checking it. `keywords` are other words people may search for.
+ */
+export const PERMISSION_CHOICES: { permission: Permission; keywords?: string; comesWith?: Permission }[] = [
+  { permission: "invite_members", keywords: "send links" },
+  { permission: "manage_member_roles", keywords: "give change" },
+  { permission: "collect_contributions", keywords: "pledge link share" },
+  { permission: "see_all_contributions", keywords: "view all pledges paid" },
   {
     permission: "handle_contribution",
-    description: "Handle everyone's contributions and money: add and edit any contributor, and record or void payments.",
+    keywords: "add edit contributors record void payments",
     comesWith: COMES_WITH.handle_contribution,
   },
-  {
-    permission: "view_roles",
-    description: "Open the Roles page: what each role allows, and who has it.",
-  },
-  {
-    permission: "manage_permission",
-    description: "Manage permissions: change what a role allows, or what one member may do. Never more than their own.",
-    comesWith: COMES_WITH.manage_permission,
-  },
+  { permission: "view_roles", keywords: "view" },
+  { permission: "manage_permission", keywords: "change roles", comesWith: COMES_WITH.manage_permission },
 ];
 
 type MemberContext = { isOwner: boolean; permissions: string[] };
@@ -109,9 +108,11 @@ export function canAssignRole(member: MemberContext, rolePermissions: string[]):
   return member.isOwner || rolePermissions.every((p) => member.permissions.includes(p));
 }
 
-/** What a role allows that the member may not do. Includes permissions that are on no screen yet. */
+/** What a role allows that the member may not do, as shown on screen. Includes permissions that are on no screen yet. */
 export function lackedPermissions(member: MemberContext, rolePermissions: string[]): string[] {
-  return withoutImplied(rolePermissions.filter((p) => !can(member, p as Permission)));
+  return withoutImplied(rolePermissions.filter((p) => !can(member, p as Permission))).map(
+    (p) => PERMISSION_LABELS[p as Permission],
+  );
 }
 
 // Default roles keep their seniority order; roles the owner adds follow, by name.
@@ -130,28 +131,28 @@ export function canChange(member: MemberContext, before: string[], after: string
 }
 
 /** Leaves out the permissions that come with another in the list, as they go without saying. */
-function withoutImplied(permissions: string[]): string[] {
+function withoutImplied<T extends string>(permissions: T[]): T[] {
   return permissions.filter((p) => broughtBy(permissions, p) === undefined);
 }
 
 /** The permissions in a list that are offered on screen, with those that come with them. */
-export function offeredPermissions(permissions: string[]): string[] {
+export function offeredPermissions(permissions: string[]): Permission[] {
   const all = combinePermissions(permissions);
   return PERMISSION_CHOICES.map((choice) => choice.permission).filter((p) => all.includes(p));
 }
 
 /** The permission in the list that this one comes with, if there is one. */
-export function broughtBy(held: string[], permission: string): string | undefined {
+export function broughtBy(held: string[], permission: string): Permission | undefined {
   return PERMISSION_CHOICES.find((choice) => choice.comesWith === permission && held.includes(choice.permission))?.permission;
 }
 
-/** Whether every word searched for is in the tag, with or without its underscores, or in the description. */
-export function searchPermission(choice: { permission: string; description: string }, query: string): boolean {
-  const text = `${choice.permission} ${choice.permission.replaceAll("_", " ")} ${choice.description}`.toLowerCase();
+/** Whether every word searched for is in the permission's name, keywords or tag. */
+export function searchPermission({ permission, keywords = "" }: (typeof PERMISSION_CHOICES)[number], query: string): boolean {
+  const text = `${PERMISSION_LABELS[permission]} ${keywords} ${permission}`.toLowerCase();
   return query.toLowerCase().split(/\s+/).every((word) => text.includes(word));
 }
 
 /** The permissions a member has only because they were given to them personally. */
-export function personalPermissions(fromRoles: string[], extraPermissions: string[]): string[] {
+export function personalPermissions(fromRoles: string[], extraPermissions: string[]): Permission[] {
   return withoutImplied(offeredPermissions(extraPermissions).filter((p) => !fromRoles.includes(p)));
 }
