@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/sidebar"
 import { initials } from "@/components/event/nav"
 
-type EventSummary = { id: string; name: string; slug: string; roleName: string }
+type EventSummary = { id: string; name: string; slug: string; roleNames: string }
 
 /** Sidebar header: the current event as the "organization", with a switcher. */
 export function EventSwitcher({
@@ -48,7 +48,7 @@ export function EventSwitcher({
             </div>
             <div className="grid flex-1 text-left text-sm leading-tight">
               <span className="truncate font-semibold">{current.name}</span>
-              <span className="truncate text-xs text-muted-foreground">{current.roleName}</span>
+              <span className="truncate text-xs text-muted-foreground">{current.roleNames}</span>
             </div>
             <ChevronsUpDown className="ml-auto" />
           </DropdownMenuTrigger>
