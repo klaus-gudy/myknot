@@ -26,7 +26,7 @@ export async function listCollectors(eventId: string) {
     .filter((m) =>
       can(
         { isOwner: m.event.ownerId === m.userId, permissions: memberPermissions(m) },
-        "contributions.collect",
+        "collect_contributions",
       ),
     )
     .map((m) => ({ userId: m.userId, name: memberName(m.user) }))
