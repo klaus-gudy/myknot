@@ -1,4 +1,4 @@
-import { contributorsIn, listOf, type ContributorScope, type PeopleList } from "@/lib/contributor-access";
+import { contributorsIn, listOf, type PeopleList, type PeopleScope } from "@/lib/contributor-access";
 import { UNREACHABLE_ERROR, checkContributor, type ContributorValues } from "@/lib/contributor-input";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { formatAmount } from "@/lib/money";
@@ -180,16 +180,21 @@ const nameKey = (name: string) => name.toLowerCase();
 export async function planImport(
   db: Prisma.TransactionClient,
   eventId: string,
-  { visible, editable }: { visible: ContributorScope; editable: ContributorScope },
+  { visible, editable }: { visible: PeopleScope; editable: PeopleScope },
   rows: ImportRow[],
 ) {
   const phones = rows.flatMap((r) => r.data?.phone ?? []);
   const needsNames = rows.some((r) => r.data && !r.data.phone);
   const taken = await db.contributor.findMany({ where: { eventId, phone: { in: phones } }, select: { phone: true } });
   const known = await db.contributor.findMany({
-    where: { ...contributorsIn(eventId, visible), ...(!needsNames && { phone: { in: phones } }) },
-    select: { phone: true, name: true, pledgeAmount: true, collectorId: true },
+    where: { AND: [contributorsIn(eventId, visible), needsNames ? {} : { phone: { in: phones } }] },
+    select: { phone: true, name: true, pledgeAmount: true },
   });
+  const changeable = await db.contributor.findMany({
+    where: { AND: [contributorsIn(eventId, editable), { phone: { in: phones } }] },
+    select: { phone: true },
+  });
+  const changeablePhones = new Set(changeable.map((c) => c.phone));
   const takenPhones = new Set(taken.map((c) => c.phone));
   const byPhone = new Map(known.map((c) => [c.phone, c]));
   const knownNames = new Set(known.map((c) => nameKey(c.name)));
@@ -214,7 +219,7 @@ export async function planImport(
       if (first) return skip(`Same phone as row ${first}.`);
       const there = byPhone.get(data.phone);
       if (there) {
-        const mayChange = editable === "everyone" || there.collectorId === editable.collectorId;
+        const mayChange = changeablePhones.has(data.phone);
         if (there.pledgeAmount > 0 || data.pledgeAmount === 0 || !mayChange) return skip("Already on the list.");
         phoneRows.set(data.phone, row);
         fill.push({ phone: data.phone, pledgeAmount: data.pledgeAmount });
