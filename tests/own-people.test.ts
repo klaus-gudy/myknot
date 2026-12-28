@@ -73,7 +73,7 @@ function form(values: Record<string, string>) {
   return data;
 }
 const add = (values: Record<string, string>) =>
-  createContributor(world.event.slug, undefined, form({ name: "New Person", ...values }));
+  createContributor(world.event.slug, undefined, form({ name: "New Person", pledge: "1,000", ...values }));
 const edit = (id: string, values: Record<string, string>) =>
   updateContributor(world.event.slug, id, undefined, form({ name: "Changed", ...values }));
 const stored = (id: string) => prisma.contributor.findUnique({ where: { id } });
@@ -106,6 +106,7 @@ describe("a collector", () => {
     expect(await dashboardFor(world.neema)).toEqual({
       onlyOwn: true,
       count: 1,
+      leads: 0,
       totalPledged: 50_000,
       totalReceived: 10_000,
       totalOwed: 40_000,
