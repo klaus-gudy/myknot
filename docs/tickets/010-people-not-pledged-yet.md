@@ -1,6 +1,6 @@
 # 010: People who haven't pledged yet get their own page
 
-- **Status:** draft
+- **Status:** done (approved and built 2026-12-29)
 - **Phase:** 4g
 - **Created:** 2026-12-28
 
@@ -39,12 +39,12 @@ Assumed, not confirmed:
 
 | # | Question | Recommendation | Why | Answer |
 |---|---|---|---|---|
-| 1 | What is the menu item called? | "Not pledged yet" | It says exactly who is there. "Leads" sounds like selling | |
-| 2 | How are the two kept apart in the database? | One record per person. The pages differ by one rule: a pledge, or a payment that isn't voided, makes someone a contributor | People move by themselves, in both directions, and one phone can never be in both. Two tables would need every person copied across, and access, import and phone checks built twice. On screen there is no difference | |
-| 3 | An imported list may hold pledges. Where do those people go? | Straight to Contributors. The preview says how many go to each page | They have pledged. Holding them back would make someone type it again | |
-| 4 | The list has a pledge for someone who is on "Not pledged yet". What then? | Their pledge is filled in, and they move. Anyone who already has a pledge stays unchanged | Common: contacts first, a spreadsheet with amounts later. Today they are skipped. Only an empty pledge is filled, so nothing is overwritten | |
-| 5 | Must someone without a pledge have a phone? | Yes, when added or imported from now on | Without it nothing connects them to their pledge, and they would be counted twice. Those already there stay | |
-| 6 | Does "Add contributor" need a pledge? | Yes. Without one, people are added on the new page. Someone who only gives money is added there first, and "Record payment" moves them | Otherwise a new person would vanish from the page they were just added on | |
+| 1 | What is the menu item called? | "Not pledged yet" | It says exactly who is there. "Leads" sounds like selling | Another name; none was given. "Leads", the word the owner used first |
+| 2 | How are the two kept apart in the database? | One record per person. The pages differ by one rule: a pledge, or a payment that isn't voided, makes someone a contributor | People move by themselves, in both directions, and one phone can never be in both. Two tables would need every person copied across, and access, import and phone checks built twice. On screen there is no difference | As recommended |
+| 3 | An imported list may hold pledges. Where do those people go? | Straight to Contributors. The preview says how many go to each page | They have pledged. Holding them back would make someone type it again | As recommended |
+| 4 | The list has a pledge for someone who is on "Not pledged yet". What then? | Their pledge is filled in, and they move. Anyone who already has a pledge stays unchanged | Common: contacts first, a spreadsheet with amounts later. Today they are skipped. Only an empty pledge is filled, so nothing is overwritten | As recommended |
+| 5 | Must someone without a pledge have a phone? | Yes, when added or imported from now on | Without it nothing connects them to their pledge, and they would be counted twice. Those already there stay | As recommended |
+| 6 | Does "Add contributor" need a pledge? | Yes. Without one, people are added on the new page. Someone who only gives money is added there first, and "Record payment" moves them | Otherwise a new person would vanish from the page they were just added on | As recommended |
 
 ## Proposed change
 
@@ -87,37 +87,42 @@ Assumed, not confirmed:
 
 ## Acceptance checks
 
-- [ ] Every person of the event is on exactly one of the two pages, also after a pledge, payment, void or edit
-- [ ] Someone imported without a pledge is on "Not pledged yet" and not on Contributors
-- [ ] When they pledge through a link with the same phone, they are on Contributors with the same collector and name, and no longer on the first page
-- [ ] Recording a payment for someone without a pledge moves them. Voiding it moves them back
-- [ ] Removing the pledge of someone who hasn't paid moves them back, after saying so
-- [ ] A list with and without pledges puts each person on the right page, as the preview said
-- [ ] A list fills in the pledge of someone who had none, and changes nobody who had one
-- [ ] A new person without pledge and phone is refused, in the form and in a list, with a reason
-- [ ] Pledged, collected and outstanding on the dashboard are the same as before the change
-- [ ] A Committee member sees only their own people on the new page, and can't open or change another member's
-- [ ] A Secretary or Member has no menu item, gets "not found" at the address, and can't import by calling the action directly
-- [ ] Both pages and the menu fit a phone of 375px
+- [x] Every person of the event is on exactly one of the two pages, also after a pledge, payment, void or edit
+- [x] Someone imported without a pledge is on "Not pledged yet" and not on Contributors
+- [x] When they pledge through a link with the same phone, they are on Contributors with the same collector and name, and no longer on the first page
+- [x] Recording a payment for someone without a pledge moves them. Voiding it moves them back
+- [x] Removing the pledge of someone who hasn't paid moves them back, after saying so
+- [x] A list with and without pledges puts each person on the right page, as the preview said
+- [x] A list fills in the pledge of someone who had none, and changes nobody who had one
+- [x] A new person without pledge and phone is refused, in the form and in a list, with a reason
+- [x] Pledged, collected and outstanding on the dashboard are the same as before the change
+- [x] A Committee member sees only their own people on the new page, and can't open or change another member's
+- [x] A Secretary or Member has no menu item, gets "not found" at the address, and can't import by calling the action directly
+- [x] Both pages and the menu fit a phone of 375px
 
 ## Slices
 
-Each slice can be used or tested on its own.
+Each slice can be used or tested on its own. The owner asked for both together, on 2026-12-29. Where this ticket says "Not pledged yet", the page is called "Leads".
 
 ### Slice 1: Two pages
 
 - **Result:** "Not pledged yet" is in the menu, each person is on the right page, and they move when they pledge or pay.
 - **Touches:** the rule in `lib/contributor-access.ts`, `lib/contributors.ts`, dashboard counts, the menu, the new page, Contributors, a person's back link, tests. The "Add" menu moves to the new page.
 - **Checks:** all about who is where, access and totals.
-- **Status:** planned
+- **Status:** done
 
 ### Slice 2: Adding and importing with the new rules
 
 - **Result:** a phone is required without a pledge, "Add contributor" requires a pledge, and a list puts people on the right page and fills in missing pledges.
 - **Touches:** `lib/contributor-input.ts`, `lib/contributor-import.ts`, both import actions, the preview, the forms, tests.
 - **Checks:** all about forms and lists.
-- **Status:** planned
+- **Status:** done
 
 ## Build notes
 
-Filled in while building: surprises, and changes from the plan.
+- The two pages share their search, filter and order in `lib/people-page.ts`.
+- `changeContributions` in `lib/pledge-completion.ts` now wraps every change to one person's pledge or payments, and says if it moved them. A message says so on screen.
+- The preview first counted people with a pledge as leads, because it read an amount that was already written out as text. Found in the browser. The server now says which page each person goes to.
+- Someone without a pledge whose only payment is voided can be a lead without a phone. They stay, as those already there do.
+- A lead's own page is at `/contributors/<id>` like everyone's, so the bar at the top says "Contributors". The link back says "Leads".
+- No access for a Secretary or Member was checked by tests, not in the browser. Choosing from contacts was only moved, and still waits for a real phone (ticket 009).
