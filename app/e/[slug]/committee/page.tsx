@@ -145,9 +145,13 @@ export default async function CommitteePage({ params }: PageProps<"/e/[slug]/com
                       </TableCell>
                       <TableCell className="whitespace-normal">
                         {roleNames(rolesOf(m))}
-                        {personalPermissions(rolePermissions(m), m.extraPermissions).map((permission) => (
-                          <span key={permission} className="block text-primary">+ {permission}</span>
-                        ))}
+                        <span className="my-1 flex flex-wrap gap-1 empty:hidden">
+                          {personalPermissions(rolePermissions(m), m.extraPermissions).map((permission) => (
+                            <Badge key={permission} variant="secondary" className="max-lg:px-1.5 max-lg:text-[11px]">
+                              {permission}
+                            </Badge>
+                          ))}
+                        </span>
                         <span className="block text-muted-foreground lg:hidden">
                           Joined {formatTime(m.joinedAt)}
                         </span>
