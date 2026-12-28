@@ -1,4 +1,4 @@
-import { can, combinePermissions, compareRoles } from "@/lib/permissions";
+import { can, combinePermissions, compareRoles, personalPermissions } from "@/lib/permissions";
 
 /** Loads a membership's roles. Use with `rolesOf` and `memberPermissions`. */
 export const WITH_ROLES = {
@@ -22,6 +22,11 @@ export function rolePermissions(membership: WithRoles): string[] {
 /** Everything a member may do: what any of their roles allows, plus their own extras. */
 export function memberPermissions(membership: WithAccess): string[] {
   return combinePermissions(rolePermissions(membership), membership.extraPermissions);
+}
+
+/** The extras of another member to show to `viewer`: none, unless they may see what roles allow too. */
+export function visibleExtras(viewer: Parameters<typeof can>[0], membership: WithAccess): string[] {
+  return can(viewer, "view_roles") ? personalPermissions(rolePermissions(membership), membership.extraPermissions) : [];
 }
 
 /** Whether this role is the only reason the member may manage permissions. */
