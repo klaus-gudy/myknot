@@ -1,6 +1,6 @@
 # 007: Roles have their own page, and a member can have several
 
-- **Status:** approved (2026-12-28), waiting for ticket 006
+- **Status:** in progress (approved 2026-12-28)
 - **Phase:** 4d
 - **Created:** 2026-12-28
 
@@ -119,12 +119,12 @@ Access by default, for new and existing events alike:
 ## Acceptance checks
 
 Several roles:
-- [ ] 1. After the migration every member may do exactly what they could before, except that those with `roles.manage` also have `roles.view`
-- [ ] 2. A member with Secretary and Treasurer can invite and record payments. Removing Treasurer stops the second on their next click, without logging in again
-- [ ] 3. A permission given to one person works for them, and nobody else with the same roles gets it. It stays when their roles change
-- [ ] 4. Someone with "Manage members' roles" cannot give or remove a role that allows more than they may, nor change their own roles
-- [ ] 5. A member's last role cannot be removed, and a role of another event is refused
-- [ ] 6. Someone who left and is invited back has only the invited role, and no extras
+- [x] 1. After the migration every member may do exactly what they could before, except that those with `roles.manage` also have `roles.view`
+- [x] 2. A member with Secretary and Treasurer can invite and record payments. Removing Treasurer stops the second on their next click, without logging in again
+- [x] 3. A permission given to one person works for them, and nobody else with the same roles gets it. It stays when their roles change
+- [x] 4. Someone with "Manage members' roles" cannot give or remove a role that allows more than they may, nor change their own roles
+- [x] 5. A member's last role cannot be removed, and a role of another event is refused
+- [x] 6. Someone who left and is invited back has only the invited role, and no extras
 
 Roles page:
 - [ ] 7. Someone without "See roles" has no menu item, gets a 404 on both pages, and finds no role's permissions in any page's source
@@ -143,14 +143,12 @@ Everywhere:
 
 ## Slices
 
-All of them wait for ticket 006.
-
 ### Slice 1: A member can have several roles
 
 - **Result:** roles can be added to and removed from a member on Committee, and all of them count.
 - **Touches:** a migration, `lib/events.ts`, `lib/permissions.ts`, `lib/collectors.ts`, accepting invites, `app/actions/members.ts`, `app/actions/roles.ts`, the Committee page, everywhere a role name shows, demo data, test helpers.
 - **Checks:** 1 to 6.
-- **Status:** planned
+- **Status:** done (2026-12-28)
 
 ### Slice 2: The Roles page
 
@@ -171,3 +169,14 @@ All of them wait for ticket 006.
 ## Build notes
 
 Filled in while building: surprises, and changes from the plan.
+
+### Slice 1
+
+- All 16 memberships in the development database were compared before and after the migration. The only difference is `roles.view` for the 5 who have `roles.manage`. Backup: `~/.myknot-backups/myknot-before-007.dump`.
+- The rule that a role someone holds can't be deleted is checked at the end of a transaction. Checked at once, it also stopped a whole event from being deleted; a test caught that.
+- The "Access" window came in this slice, because roles needed a place to be changed. Extras are in it, still as tick boxes. Slice 2 adds the search.
+- The owner's roles can't be changed by anyone. It would change nothing, as the owner may do everything.
+- When a role allows more than the person giving it may do, the window says which permissions only to those who may see roles. The answer from the server always says which.
+- `roles.view` is stored but not offered on screen yet, as nothing checks it until slice 2. `members.manage` is offered now, so the tests that list what is offered were updated.
+- New demo data gives Baraka Mollel two roles. The demo event already in the development database was not replaced.
+- `next dev` once warned about `new Date()` in `getSession`, right after starting, for a login that had expired. It did not come back, and the build passes.
