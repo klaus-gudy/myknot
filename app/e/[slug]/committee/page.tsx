@@ -26,10 +26,12 @@ import { WITH_ROLES, roleNames, rolesOf, visibleExtras } from "@/lib/member-role
 import { formatPhone } from "@/lib/phone";
 import {
   PERMISSIONS,
+  PERMISSION_LABELS,
   can,
   canAssignRole,
   compareRoles,
   lackedPermissions,
+  type Permission,
 } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 
@@ -143,13 +145,9 @@ export default async function CommitteePage({ params }: PageProps<"/e/[slug]/com
                         {formatPhone(m.user.phone)}
                       </TableCell>
                       <TableCell className="whitespace-normal">
-                        {roleNames(rolesOf(m))}
-                        <span className="my-1 flex flex-wrap gap-1 empty:hidden">
-                          {visibleExtras(me, m).map((permission) => (
-                            <Badge key={permission} variant="secondary" className="max-lg:px-1.5 max-lg:text-[11px]">
-                              {permission}
-                            </Badge>
-                          ))}
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          {roleNames(rolesOf(m))}
+                          <Extras permissions={visibleExtras(me, m)} />
                         </span>
                         <span className="block text-muted-foreground lg:hidden">
                           Joined {formatTime(m.joinedAt)}
@@ -248,5 +246,15 @@ export default async function CommitteePage({ params }: PageProps<"/e/[slug]/com
         )}
       </Tabs>
     </>
+  );
+}
+
+/** How many permissions someone has on top of their roles. "Access" says which. */
+function Extras({ permissions }: { permissions: Permission[] }) {
+  if (permissions.length === 0) return null;
+  return (
+    <Badge variant="secondary" title={permissions.map((p) => PERMISSION_LABELS[p]).join(", ")}>
+      +{permissions.length} more<span className="sr-only"> permissions of their own</span>
+    </Badge>
   );
 }
