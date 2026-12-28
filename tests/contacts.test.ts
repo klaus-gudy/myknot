@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { importContributors, previewImport } from "@/app/actions/contributor-import";
-import { canPickContacts, contactsToList, pickContacts, type PickedContact } from "@/lib/contacts";
+import {
+  canPickContacts,
+  contactsToList,
+  isContactsFile,
+  pickContacts,
+  readContactsFile,
+  type PickedContact,
+} from "@/lib/contacts";
 import { MAX_ROWS, readImport } from "@/lib/contributor-import";
 import { prisma } from "@/lib/prisma";
 import { addMember, createEvent, signInAs } from "./helpers";
@@ -42,6 +49,68 @@ describe("contacts as a list", () => {
 
   test("refuses more people than a list may have", () => {
     expect(read(...Array.from({ length: MAX_ROWS + 1 }, (_, i) => ({ name: [`Person ${i}`] })))).toContain(`at most ${MAX_ROWS}`);
+  });
+});
+
+describe("a contacts file", () => {
+  const card = (...lines: string[]) => ["BEGIN:VCARD", "VERSION:3.0", ...lines, "END:VCARD", ""].join("\r\n");
+  const people = (file: string) => read(...readContactsFile(file));
+
+  test("from an iPhone gives every person, and nothing but names and numbers", () => {
+    const file =
+      card(
+        "PRODID:-//Apple Inc.//iPhone OS 18.1//EN",
+        "N:Juma;Asha;;;",
+        "FN:Asha Juma",
+        "item1.EMAIL;type=INTERNET:asha@example.com",
+        "TEL;type=CELL;type=VOICE;type=pref:\u202A0712\u00A0345\u00A0678\u202C",
+        "item2.TEL:+255 713 000 111",
+        "item1.ADR;type=HOME:;;1 Secret Street;Dar es Salaam;;;Tanzania",
+        "PHOTO;ENCODING=b;TYPE=JPEG:/9j/4AAQSkZJRgABAQ",
+        " TEL:0799999999AAAA",
+        " AAAA==",
+      ) + card("N:Ali;Baraka;;;", "FN:Baraka Ali");
+    expect(isContactsFile(file)).toBe(true);
+    expect(people(file)).toEqual([["Asha Juma", "+255712345678"], ["Baraka Ali", null]]);
+    expect(contactsToList(readContactsFile(file))).not.toMatch(/example|Secret|JPEG|0799/);
+  });
+
+  test("from an older Android phone keeps special letters, also across cut lines", () => {
+    const file = [
+      "BEGIN:VCARD",
+      "VERSION:2.1",
+      "N;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:;=5A=6F=C3=AB=20=4D=61=6D=",
+      "=61;;;",
+      "FN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:=5A=6F=C3=AB=20=4D=61=6D=",
+      "=61",
+      "TEL;CELL;PREF:0712345678",
+      "END:VCARD",
+    ].join("\n");
+    expect(people(file)).toEqual([["Zoë Mama", "+255712345678"]]);
+  });
+
+  test.each([
+    ["version 4 numbers", card("FN:Asha", 'TEL;VALUE=uri;TYPE="voice,cell":tel:+255-712-345-678;ext=5'), ["Asha", "+255712345678"]],
+    ["marked commas and semicolons", card("FN:Asha\\, Mama Juma\\; Dar"), ["Asha, Mama Juma; Dar", null]],
+    ["a long name on two lines", card("FN:Asha Ju", " ma"), ["Asha Juma", null]],
+    ["only name parts", card("N:Juma;Asha;Neema;Dr;", "FN:"), ["Asha Neema Juma", null]],
+    ["small letters and a hidden mark", "\uFEFFbegin:vcard\nfn:Asha\ntel:0712345678\nend:vcard", ["Asha", "+255712345678"]],
+  ])("understands %s", (_, file, person) => {
+    expect(isContactsFile(file)).toBe(true);
+    expect(people(file)).toEqual([person]);
+  });
+
+  test("without contacts gives none, and a pasted list is not one", () => {
+    expect(readContactsFile("hello\nFN:Nobody")).toEqual([]);
+    expect(isContactsFile("Name,Phone\nAsha,0712345678")).toBe(false);
+  });
+
+  test("with many photos is read quickly", () => {
+    const photo = Array.from({ length: 700 }, () => ` ${"A".repeat(74)}`);
+    const file = Array.from({ length: 400 }, (_, i) => card(`FN:Person ${i}`, "PHOTO;ENCODING=b:", ...photo)).join("");
+    const start = performance.now();
+    expect(readContactsFile(file)).toHaveLength(400);
+    expect(performance.now() - start).toBeLessThan(3_000);
   });
 });
 
