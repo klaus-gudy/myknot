@@ -10,6 +10,7 @@ const EXPECTED: Record<string, { can: Permission[]; assigns: string[] }> = {
       "event.settings",
       "members.invite",
       "members.manage",
+      "roles.view",
       "roles.manage",
       "tasks.manage",
       "contributions.collect",
