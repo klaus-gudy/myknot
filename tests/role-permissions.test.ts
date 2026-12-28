@@ -31,6 +31,7 @@ const remove = (event: Event, name: string, permission: Permission) => change(ev
 const addPerson = (event: Event) => {
   const form = new FormData();
   form.set("name", "Asha Juma");
+  form.set("pledge", "1,000");
   return createContributor(event.slug, undefined, form);
 };
 
