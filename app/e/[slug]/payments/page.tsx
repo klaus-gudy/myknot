@@ -1,16 +1,19 @@
 import { Receipt } from "lucide-react";
 import { EventLink } from "@/components/event/page-area";
 import { PageHeading } from "@/components/event/page-heading";
+import { ListFilter } from "@/components/list-filter";
 import { ListFooter } from "@/components/list-footer";
 import { ListSearch } from "@/components/list-search";
-import { PaymentActions, PaymentAmount, RecordedBy, VoidedMark } from "@/components/payments/payment-parts";
+import { PaymentActions, PaymentAmount, RecordedBy } from "@/components/payments/payment-parts";
 import { RecordPaymentDialog } from "@/components/payments/record-payment-dialog";
+import { SortHeading, ariaSort } from "@/components/sort-heading";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireContributorView } from "@/lib/event-context";
-import { readListParams } from "@/lib/list-params";
-import { formatAmount } from "@/lib/money";
-import { pageOfPayments } from "@/lib/payment-list";
+import { listHref, readListParams } from "@/lib/list-params";
+import { readSort, sortedHref } from "@/lib/list-sort";
+import { formatAmount, formatPlainAmount } from "@/lib/money";
+import { PAYMENT_COLUMNS, listRecorders, pageOfPayments } from "@/lib/payment-list";
 import { can } from "@/lib/permissions";
 import { formatPhone } from "@/lib/phone";
 
@@ -27,11 +30,26 @@ export default async function PaymentsPage({ params, searchParams }: Props) {
   const path = `/e/${event.slug}/payments`;
   const contributorsPath = `/e/${event.slug}/contributors`;
 
-  const { search, page: asked, pageSize } = readListParams(await searchParams);
-  const { payments, total, matches, page, pageCount } = await pageOfPayments(event.id, scope, {
-    search,
-    page: asked,
-    pageSize,
+  const query = await searchParams;
+  const { search, page: asked, pageSize } = readListParams(query);
+  const sort = readSort(query, PAYMENT_COLUMNS);
+  const recorders = await listRecorders(event.id, scope);
+  const recorder = recorders.find((r) => r.userId === query.recordedBy);
+  const { payments, total, matches, page, pageCount } = await pageOfPayments(
+    event.id,
+    scope,
+    { search, page: asked, pageSize },
+    { sort, recordedById: recorder?.userId },
+  );
+
+  const recordedByHref = (userId?: string) => (userId ? `${path}?${new URLSearchParams({ recordedBy: userId })}` : path);
+  const unsortedPath = recordedByHref(recorder?.userId);
+  const listPath = sortedHref(unsortedPath, sort);
+  const sorting = { path: unsortedPath, sort, search, pageSize };
+  const recorderChoice = (value: string, label: string, userId?: string) => ({
+    value,
+    label,
+    href: listHref(sortedHref(recordedByHref(userId), sort), { search, page: 1, pageSize }),
   });
 
   return (
@@ -39,11 +57,7 @@ export default async function PaymentsPage({ params, searchParams }: Props) {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <PageHeading
           title="Payments"
-          description={
-            onlyOwn
-              ? "Money received from your people, latest first."
-              : "Money received, latest first."
-          }
+          description={onlyOwn ? "Money received from your people." : "Money received."}
         />
         {canRecord && <RecordPaymentDialog slug={event.slug} />}
       </div>
@@ -68,25 +82,47 @@ export default async function PaymentsPage({ params, searchParams }: Props) {
         <Card>
           <CardHeader className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <CardTitle>{onlyOwn ? "From your people" : "All payments"}</CardTitle>
+              <CardTitle className="wrap-anywhere">
+                {recorder ? `Recorded by ${recorder.name}` : onlyOwn ? "From your people" : "All payments"}
+              </CardTitle>
               <CardDescription aria-live="polite">
                 {search && `${matches} of `}
-                {total} {total === 1 ? "payment" : "payments"}
+                {total} {total === 1 ? "payment" : "payments"} · <span className="text-success">Green</span> completed a pledge
               </CardDescription>
             </div>
-            <ListSearch path={path} search={search} pageSize={pageSize} label="Search name or phone" />
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+              <ListFilter
+                label="Recorded by"
+                value={recorder?.userId ?? "anyone"}
+                choices={[
+                  recorderChoice("anyone", "Recorded by anyone"),
+                  ...recorders.map(({ userId, name }) => recorderChoice(userId, name, userId)),
+                ]}
+              />
+              <ListSearch key={unsortedPath} path={listPath} search={search} pageSize={pageSize} label="Search name or phone" />
+            </div>
           </CardHeader>
           <CardContent>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Name</TableHead>
+                  <TableHead aria-sort={ariaSort(sort, "name")}>
+                    <SortHeading {...sorting} by="name" title="Name" />
+                  </TableHead>
                   <TableHead className="hidden lg:table-cell">Phone</TableHead>
-                  <TableHead className="hidden text-right lg:table-cell">Pledged</TableHead>
-                  <TableHead className="text-right">Received</TableHead>
+                  <TableHead className="hidden text-right lg:table-cell" aria-sort={ariaSort(sort, "pledged")}>
+                    <SortHeading {...sorting} by="pledged" title="Pledged" />
+                  </TableHead>
+                  <TableHead className="text-right" aria-sort={ariaSort(sort, "received")}>
+                    <SortHeading {...sorting} by="received" title="Received" />
+                    {/* The pledge sits under the amount there, and so does its heading. */}
+                    <span className="block lg:hidden">
+                      <SortHeading {...sorting} by="pledged" title="Pledged" />
+                    </span>
+                  </TableHead>
                   <TableHead className="hidden lg:table-cell">Recorded by</TableHead>
                   {canRecord && (
-                    <TableHead className="hidden w-0 lg:table-cell">
+                    <TableHead className="w-0">
                       <span className="sr-only">Actions</span>
                     </TableHead>
                   )}
@@ -104,7 +140,6 @@ export default async function PaymentsPage({ params, searchParams }: Props) {
                   const { contributor } = p;
                   const phone = contributor.phone && formatPhone(contributor.phone);
                   const pledged = contributor.pledgeAmount > 0 ? formatAmount(contributor.pledgeAmount) : null;
-                  const actions = canRecord && <PaymentActions slug={event.slug} payment={p} from={contributor.name} />;
                   return (
                     <TableRow key={p.id}>
                       <TableCell className="w-full wrap-anywhere whitespace-normal lg:w-auto">
@@ -114,13 +149,9 @@ export default async function PaymentsPage({ params, searchParams }: Props) {
                         >
                           {contributor.name}
                         </EventLink>
-                        {/* Without room for every column, the rest sits under the name and the amount. */}
-                        <div className="lg:hidden">
-                          {phone && <span className="block text-muted-foreground tabular-nums">{phone}</span>}
-                          <div className="mt-1">
-                            <RecordedBy payment={p} badge={false} />
-                          </div>
-                        </div>
+                        {/* Without room for every column, the phone and pledge sit under the name and the amount.
+                            Who recorded it, and why it was voided, are on the person's own page. */}
+                        {phone && <span className="block whitespace-nowrap text-muted-foreground tabular-nums lg:hidden">{phone}</span>}
                       </TableCell>
                       <TableCell className="hidden text-muted-foreground tabular-nums lg:table-cell">{phone ?? "—"}</TableCell>
                       <TableCell className="hidden text-right tabular-nums lg:table-cell">
@@ -130,24 +161,25 @@ export default async function PaymentsPage({ params, searchParams }: Props) {
                         <PaymentAmount payment={p} />
                         <div className="font-normal lg:hidden">
                           <span className="block text-muted-foreground tabular-nums">
-                            {pledged ? `${pledged} pledged` : "No pledge"}
+                            {pledged ? `${formatPlainAmount(contributor.pledgeAmount)} pledged` : "No pledge"}
                           </span>
-                          {/* Here and not beside the name, where it would take a line of its own. */}
-                          <VoidedMark payment={p} />
-                          {actions}
                         </div>
                       </TableCell>
                       <TableCell className="hidden wrap-anywhere whitespace-normal lg:table-cell">
                         <RecordedBy payment={p} />
                       </TableCell>
-                      {canRecord && <TableCell className="hidden lg:table-cell">{actions}</TableCell>}
+                      {canRecord && (
+                        <TableCell>
+                          <PaymentActions slug={event.slug} payment={p} from={contributor.name} />
+                        </TableCell>
+                      )}
                     </TableRow>
                   );
                 })}
               </TableBody>
             </Table>
             <ListFooter
-              path={path}
+              path={listPath}
               search={search}
               page={page}
               pageSize={pageSize}
