@@ -66,7 +66,6 @@ describe("changing a role", () => {
       "contributions.record",
       "contributions.view",
       "event.view",
-      "members.manage",
       "tasks.manage",
     ]);
   });
@@ -162,8 +161,14 @@ describe("who can change roles", () => {
 
 test("default roles are described by what they allow", () => {
   expect(Object.fromEntries(DEFAULT_ROLES.map((r) => [r.name, permissionLabels(r.permissions)]))).toEqual({
-    Chairperson: ["Invite members", "Collect from their own people", "Handle contributions and money", "Manage permissions"],
-    Secretary: ["Invite members"],
+    Chairperson: [
+      "Invite members",
+      "Manage members' roles",
+      "Collect from their own people",
+      "Handle contributions and money",
+      "Manage permissions",
+    ],
+    Secretary: ["Invite members", "Manage members' roles"],
     Treasurer: ["Collect from their own people", "Handle contributions and money"],
     Committee: ["Collect from their own people"],
     Member: [],
