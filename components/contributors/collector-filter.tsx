@@ -4,15 +4,17 @@ import { useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { NOT_ASSIGNED, contributorViewHref } from "@/lib/contributor-views"
+import { sortedHref, type ContributorSort } from "@/lib/contributor-sort"
 import { listHref } from "@/lib/list-params"
 
 const ANYONE = "anyone"
 
-/** Narrows the "Everyone" tab to one member's people. Keeps the search, and starts again from the first page. */
+/** Narrows the "Everyone" tab to one member's people. Keeps the search and the order, and starts again from the first page. */
 export function CollectorFilter({
   path,
   member,
   collectors,
+  sort,
   search,
   pageSize,
 }: {
@@ -20,6 +22,7 @@ export function CollectorFilter({
   /** The member chosen now, or NOT_ASSIGNED. Left out for everyone. */
   member?: string
   collectors: { userId: string; name: string }[]
+  sort: ContributorSort | null
   search: string
   pageSize: number
 }) {
@@ -38,7 +41,7 @@ export function CollectorFilter({
       onValueChange={(value) => {
         if (value === null) return
         const view = contributorViewHref(path, { tab: "everyone", member: value === ANYONE ? undefined : value })
-        startTransition(() => router.push(listHref(view, { search, page: 1, pageSize }), { scroll: false }))
+        startTransition(() => router.push(listHref(sortedHref(view, sort), { search, page: 1, pageSize }), { scroll: false }))
       }}
     >
       <SelectTrigger aria-label="Collected by" aria-busy={pending} className="w-full sm:w-52">
