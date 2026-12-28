@@ -6,7 +6,7 @@ import { getDashboardFigures } from "@/lib/dashboard";
 import { requireContributorView } from "@/lib/event-context";
 import { getEventForMember } from "@/lib/events";
 import { getContributorWithPayments } from "@/lib/payments";
-import { pageOfPayments, pledgeStanding } from "@/lib/payment-list";
+import { listRecorders, pageOfPayments, pledgeStanding, type PaymentSort } from "@/lib/payment-list";
 import { prisma } from "@/lib/prisma";
 import { addMember, createEvent, redirectOf, signInAs, signOut } from "./helpers";
 
@@ -142,6 +142,48 @@ describe("the payments page", () => {
     const access = await getEventForMember(world.event.slug, world.treasurer.id);
     const { contributions } = await getDashboardFigures(world.event.id, access!.me);
     expect(contributions?.totalReceived).toBe([...paid.values()].reduce((a, b) => a + b, 0));
+  });
+});
+
+describe("sorting and filtering payments", () => {
+  const ALL = { search: "", page: 1, pageSize: 10 };
+
+  // Amounts tell the payments apart. Equal ones stay latest first: Asha's 15,000 before her 10,000.
+  test.each([
+    ["name", false, [15_000, 10_000, 25_000, 7_000]],
+    ["name", true, [7_000, 25_000, 15_000, 10_000]],
+    ["pledged", true, [15_000, 10_000, 25_000, 7_000]],
+    ["pledged", false, [7_000, 25_000, 15_000, 10_000]],
+    ["received", true, [25_000, 15_000, 10_000, 7_000]],
+    ["received", false, [7_000, 10_000, 15_000, 25_000]],
+  ] as const)("by %s, descending: %s", async (by, descending, expected) => {
+    const sort: PaymentSort = { by, descending };
+    expect(amounts(await pageOfPayments(world.event.id, "everyone", ALL, { sort }))).toEqual(expected);
+    const second = await pageOfPayments(world.event.id, "everyone", { ...ALL, page: 2, pageSize: 3 }, { sort });
+    expect(amounts(second)).toEqual(expected.slice(3));
+  });
+
+  test("shows what one member recorded, also with a search and an order", async () => {
+    await addPerson(world.event, { name: "Chuma Ali", pledgeAmount: 0 }, [{ amount: 3_000, day: "2026-12-12" }], world.owner.id);
+    const by = (recordedById: string, search = "") =>
+      pageOfPayments(world.event.id, "everyone", { ...ALL, search }, { recordedById, sort: { by: "received", descending: false } });
+    expect(amounts(await by(world.treasurer.id))).toEqual([10_000, 15_000]);
+    expect(await by(world.owner.id, "ali")).toMatchObject({ total: 1, matches: 1, payments: [{ amount: 3_000 }] });
+    expect(await by(world.other.owner.id)).toMatchObject({ total: 0 });
+  });
+
+  test("offers only those who recorded a payment the member can see", async () => {
+    const names = async (eventId: string, scope: Parameters<typeof listRecorders>[1]) =>
+      (await listRecorders(eventId, scope)).map((r) => r.name);
+    expect(await names(world.event.id, "everyone")).toEqual(["Treasurer"]);
+    expect(await names(world.event.id, { collectorId: world.neema.id })).toEqual(["Treasurer"]);
+    expect(await names(world.event.id, { collectorId: world.juma.id })).toEqual([]);
+    expect(await names(world.other.event.id, "everyone")).toEqual([]);
+  });
+
+  test("never reaches past the member's own people", async () => {
+    const found = await pageOfPayments(world.event.id, { collectorId: world.juma.id }, ALL, { recordedById: world.treasurer.id });
+    expect(found.total).toBe(0);
   });
 });
 
