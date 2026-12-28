@@ -58,7 +58,7 @@ export async function setMemberRoles(slug: string, membershipId: string, roleIds
       return { error: `You can't give or remove ${tooMuch.name}. It allows more than you may do: ${lacked}.` };
     }
 
-    await tx.membershipRole.deleteMany({ where: { membershipId: id, roleId: { in: removed } } });
+    await tx.membershipRole.deleteMany({ where: { membershipId: id, roleId: { in: removed }, eventId: event.id } });
     await tx.membershipRole.createMany({
       data: added.map((roleId) => ({ membershipId: id, roleId, eventId: event.id })),
     });
