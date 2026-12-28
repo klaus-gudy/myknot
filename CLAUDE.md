@@ -26,8 +26,8 @@ Read the file that answers the question; don't load them all.
 
 ## How work happens
 
-1. A new feature starts with `/analyze-ticket`. No code until the user approves the ticket.
-2. `/build-slice` builds one approved slice, checks it and commits it.
+1. A new feature starts with `/analyze-ticket`. It writes the ticket, takes the recommended answer to each open decision, and goes on to build without waiting for approval.
+2. `/build-slice` builds the slices one after another, checking and committing each, and reports once at the end.
 3. `/close-phase` reviews finished work and updates the roadmap.
 
 Small fixes (a typo, one obvious bug) skip the ticket.
