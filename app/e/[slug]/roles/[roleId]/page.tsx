@@ -18,12 +18,12 @@ const EMPTY = "No permissions. Members with only this role can see the event, an
 export default async function RolePage({ params }: PageProps<"/e/[slug]/roles/[roleId]">) {
   const { slug, roleId } = await params;
   const { event, me, membership } = await requireRoleView(slug);
-  const role = await getRole(event.id, roleId);
+  const role = await getRole(event.id, roleId, me);
   if (!role) notFound();
 
   const canManage = can(me, "manage_permission");
   const held = offeredPermissions(role.permissions);
-  const count = role.members.length;
+  const count = role.memberCount;
 
   return (
     <>
@@ -69,13 +69,13 @@ export default async function RolePage({ params }: PageProps<"/e/[slug]/roles/[r
             <CardTitle>Members</CardTitle>
             <CardDescription>{count === 0 ? "Nobody has this role yet." : `${count} with this role`}</CardDescription>
           </CardHeader>
-          {count > 0 && (
+          {role.members && count > 0 && (
             <CardContent>
               <ul className="grid gap-3 text-sm">
                 {role.members.map((member) => (
                   <li key={member.id} className="wrap-anywhere">
                     <span className="block font-medium">{member.name}</span>
-                    <span className="block text-muted-foreground tabular-nums">{member.phone}</span>
+                    {member.phone && <span className="block text-muted-foreground tabular-nums">{member.phone}</span>}
                   </li>
                 ))}
               </ul>
