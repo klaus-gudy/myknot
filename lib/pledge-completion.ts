@@ -1,3 +1,4 @@
+import { onList, type PeopleList } from "@/lib/contributor-access";
 import { Prisma } from "@/lib/generated/prisma/client";
 
 // Payment.completesPledge marks the payment with which someone's pledge was
@@ -5,10 +6,10 @@ import { Prisma } from "@/lib/generated/prisma/client";
 
 /**
  * Makes other changes to this contributor's payments and pledge wait until the
- * transaction ends. Call it before changing a payment, so that two changes at
- * once can't both mark from old amounts. False if the event has no such contributor.
+ * transaction ends, so that two changes at once can't both mark from old
+ * amounts. False if the event has no such contributor.
  */
-export async function lockContributor(tx: Prisma.TransactionClient, eventId: string, contributorId: string) {
+async function lockContributor(tx: Prisma.TransactionClient, eventId: string, contributorId: string) {
   const found = await tx.$queryRaw<unknown[]>`
     SELECT 1 FROM "Contributor" WHERE "id" = ${contributorId} AND "eventId" = ${eventId} FOR UPDATE`;
   return found.length > 0;
@@ -17,11 +18,11 @@ export async function lockContributor(tx: Prisma.TransactionClient, eventId: str
 /**
  * Marks the payment that completed the pledge and unmarks any other. Call it in
  * the same transaction as every change to a payment or a pledge: voiding a
- * payment or raising the pledge can leave none, or move the mark. Without a
- * contributor it does the whole event.
+ * payment or raising the pledge can leave none, or move the mark. Without
+ * contributors it does the whole event.
  */
-export async function markCompletingPayments(tx: Prisma.TransactionClient, eventId: string, contributorId?: string) {
-  const person = contributorId === undefined ? Prisma.empty : Prisma.sql`AND p."contributorId" = ${contributorId}`;
+export async function markCompletingPayments(tx: Prisma.TransactionClient, eventId: string, contributorIds?: string[]) {
+  const person = contributorIds ? Prisma.sql`AND p."contributorId" = ANY(${contributorIds})` : Prisma.empty;
   await tx.$executeRaw`
     WITH step AS (
       SELECT p."id", p."amount", p."voidedAt", c."pledgeAmount",
@@ -37,4 +38,26 @@ export async function markCompletingPayments(tx: Prisma.TransactionClient, event
     )
     UPDATE "Payment" SET "completesPledge" = marked."completes"
     FROM marked WHERE "Payment"."id" = marked."id" AND "Payment"."completesPledge" <> marked."completes"`;
+}
+
+/**
+ * Runs a change to one contributor's pledge or payments with everything that
+ * goes with it: others wait, and the completing payment is marked again.
+ * `movedTo` is the page they are on now, if the change made a lead a contributor
+ * or the other way round. Null if the event has no such contributor.
+ */
+export async function changeContributions<T>(
+  tx: Prisma.TransactionClient,
+  eventId: string,
+  contributorId: string,
+  change: () => Promise<T>,
+): Promise<{ changed: T; movedTo?: PeopleList } | null> {
+  if (!(await lockContributor(tx, eventId, contributorId))) return null;
+  const isContributor = async () =>
+    (await tx.contributor.count({ where: { AND: [{ id: contributorId, eventId }, onList("contributors")] } })) > 0;
+  const before = await isContributor();
+  const changed = await change();
+  await markCompletingPayments(tx, eventId, [contributorId]);
+  const after = await isContributor();
+  return { changed, ...(before !== after && { movedTo: after ? "contributors" : "leads" }) };
 }
