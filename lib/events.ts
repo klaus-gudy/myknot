@@ -87,3 +87,12 @@ export async function listUserEvents(userId: string) {
   });
   return memberships.map((m) => ({ ...m.event, roleNames: roleNames(rolesOf(m)) }));
 }
+
+/**
+ * The event to open for someone who didn't ask for one: the last they opened,
+ * or the one they joined most recently if they are no longer a member of that.
+ */
+export async function findEventToOpen(userId: string, activeEventId: string | null) {
+  const events = await listUserEvents(userId);
+  return events.find((event) => event.id === activeEventId) ?? events[0] ?? null;
+}
