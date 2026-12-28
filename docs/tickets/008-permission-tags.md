@@ -151,3 +151,7 @@ Filled in while building: surprises, and changes from the plan.
 - Saving a role is all or nothing: if one change is refused, none is stored.
 - Choosing `handle_contribution` shows `see_all_contributions` too. Taking the first back before saving takes both back. Once saved, the second stays until it is removed itself, as before.
 - At phone width the new button was cut off at first. The number of members now sits under the role's name there.
+
+### After closing
+
+- The owner preferred plain words on screen, so checks 3 and 5 no longer describe what is shown. The tags stay in the code and the database. See the newest entry in `docs/decisions.md`.
