@@ -46,7 +46,8 @@ const EXPECTED: Record<string, { can: Permission[]; assigns: string[] }> = {
       "manage_tasks",
       "manage_budget",
     ],
-    assigns: ["Chairperson", "Secretary", "Treasurer", "Committee", "Member"],
+    // Not Treasurer: that role sees everyone's people and payments.
+    assigns: ["Chairperson", "Secretary", "Committee", "Member"],
   },
   Secretary: {
     can: ["view_event", "see_members", "manage_member_roles", "invite_members", "manage_tasks"],
@@ -54,7 +55,17 @@ const EXPECTED: Record<string, { can: Permission[]; assigns: string[] }> = {
     assigns: ["Secretary", "Member"],
   },
   Treasurer: {
-    can: ["view_event", ...OWN_PEOPLE, "record_own_payments", "void_own_payments", "manage_budget"],
+    can: [
+      "view_event",
+      ...OWN_PEOPLE,
+      "record_own_payments",
+      "void_own_payments",
+      "see_all_leads",
+      "see_all_contributors",
+      "see_all_payments",
+      "record_all_payments",
+      "manage_budget",
+    ],
     assigns: ["Treasurer", "Member"],
   },
   Committee: { can: ["view_event", ...OWN_PEOPLE, "manage_tasks"], assigns: ["Committee", "Member"] },
@@ -93,8 +104,8 @@ test("every permission is one tag in the same style", () => {
   for (const permission of PERMISSIONS) expect(permission).toMatch(/^[a-z]+(_[a-z]+)+$/);
 });
 
-test("no default role reaches anyone else's data", () => {
-  for (const { permissions } of DEFAULT_ROLES) {
+test("only the Treasurer starts with anyone else's data", () => {
+  for (const { permissions } of DEFAULT_ROLES.filter((role) => role.name !== "Treasurer")) {
     expect(permissions.filter((p) => /_all_|member_totals|member_phones|^move_/.test(p))).toEqual([]);
   }
 });
