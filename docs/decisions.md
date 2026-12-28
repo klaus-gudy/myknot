@@ -4,6 +4,13 @@ Newest first. Add an entry when a choice would be expensive to reverse, or when 
 
 Entries dated before 2026-12-26 were reconstructed from code comments and commits.
 
+## 2026-12-28: Why a payment was voided is one press away
+
+After the owner used the Payments page. The rules for voiding stay as they were:
+
+- A voided payment is crossed out with a "Voided" badge. Pressing the badge shows who voided it, when and why. The reason is no longer in the row, where it made the row taller.
+- "Void payment" is in a three-dot menu, although it is the only thing there. The button is red because voiding can't be undone.
+
 ## 2026-12-28: Permissions are shown in plain words
 
 After the owner used the tags on screen. This replaces the parts of the entry below about what is shown:
