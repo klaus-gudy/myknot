@@ -9,7 +9,7 @@ import { markCompletingPayments } from "@/lib/pledge-completion";
 import { MAX_PER_HOUR, findWorkingLink, generateLinkCode } from "@/lib/pledges";
 import { prisma } from "@/lib/prisma";
 
-const requireCollector = (slug: string) => requirePermission(slug, "collect_contributions", "collect contributions");
+const requireCollector = (slug: string) => requirePermission(slug, "share_pledge_link", "share a pledge link");
 
 const isDuplicate = (error: unknown) =>
   error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
