@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { getSession } from "@/lib/auth/session";
 import { getEventForMember } from "@/lib/events";
-import { visibleContributors } from "@/lib/contributor-access";
+import { coversNobody, visiblePayments, visiblePeople, type PeopleList } from "@/lib/contributor-access";
 import { can } from "@/lib/permissions";
 
 /**
@@ -22,14 +22,37 @@ export const getEventContext = cache(async (slug: string) => {
 });
 
 /**
- * Like getEventContext, with the contributors this member may see. 404s for
- * members who may see none, so the page doesn't reveal that there is something.
+ * Like getEventContext, with the people on one list this member may see. 404s
+ * for members who may see none, so the page doesn't reveal that there is something.
  */
-export async function requireContributorView(slug: string) {
+export async function requirePeopleView(slug: string, list: PeopleList) {
   const context = await getEventContext(slug);
-  const scope = visibleContributors(context.me);
+  const scope = visiblePeople(context.me)[list];
   if (!scope) notFound();
   return { ...context, scope };
+}
+
+/** The same for one person's own page, who can be on either list. */
+export async function requirePersonView(slug: string) {
+  const context = await getEventContext(slug);
+  if (coversNobody(visiblePeople(context.me))) notFound();
+  return context;
+}
+
+/** The same for payments. */
+export async function requirePaymentView(slug: string) {
+  const context = await getEventContext(slug);
+  const scope = visiblePayments(context.me);
+  if (!scope) notFound();
+  return { ...context, scope };
+}
+
+/** The same for imports. `importedById` is the only member whose imports they may see, or undefined for everyone's. */
+export async function requireImportView(slug: string) {
+  const context = await getEventContext(slug);
+  const all = can(context.me, "see_all_imports");
+  if (!all && !can(context.me, "import_people")) notFound();
+  return { ...context, importedById: all ? undefined : context.me.userId };
 }
 
 /** Like getEventContext, but 404s for members who may not see roles. */
