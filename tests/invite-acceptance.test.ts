@@ -32,7 +32,7 @@ const findInvite = (token: string) =>
 const membershipsOf = (event: Event, user: User) =>
   prisma.membership.findMany({
     where: { eventId: event.id, userId: user.id },
-    include: { role: true },
+    include: { roles: { select: { role: { select: { name: true } } } } },
   });
 
 async function countWaitingForLock() {
@@ -63,7 +63,7 @@ describe("accepting an invite", () => {
 
     expect(await redirectOf(acceptInvitation(token))).toBe(`/e/${event.slug}`);
     expect(await membershipsOf(event, invitee)).toMatchObject([
-      { status: "ACTIVE", role: { name: "Treasurer" }, invitedById: owner.id },
+      { status: "ACTIVE", roles: [{ role: { name: "Treasurer" } }], invitedById: owner.id },
     ]);
     expect(await findInvite(token)).toMatchObject({ status: "ACCEPTED", acceptedById: invitee.id });
   });
@@ -82,7 +82,7 @@ describe("accepting an invite", () => {
     await signInAs(invitee);
 
     await redirectOf(acceptInvitation(token));
-    expect(await membershipsOf(event, invitee)).toMatchObject([{ role: { name: "Member" } }]);
+    expect(await membershipsOf(event, invitee)).toMatchObject([{ roles: [{ role: { name: "Member" } }] }]);
   });
 
   test("a new invite lets someone who left rejoin, with the new role", async () => {
@@ -95,7 +95,7 @@ describe("accepting an invite", () => {
     await signInAs(invitee);
     await redirectOf(acceptInvitation(second));
     expect(await membershipsOf(event, invitee)).toMatchObject([
-      { status: "ACTIVE", role: { name: "Secretary" } },
+      { status: "ACTIVE", roles: [{ role: { name: "Secretary" } }] },
     ]);
   });
 });
