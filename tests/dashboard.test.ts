@@ -27,7 +27,18 @@ describe("dashboard figures", () => {
     expect(await figuresFor(owner, event.slug)).toEqual({
       memberCount: 1,
       roleCount: 5,
-      contributions: { onlyOwn: false, count: 3, totalPledged: 75_000, totalReceived: 0, totalOwed: 75_000, byMember: expect.any(Array) },
+      contributions: {
+        onlyOwn: false,
+        count: 3,
+        totalPledged: 75_000,
+        totalReceived: 0,
+        totalOwed: 75_000,
+        receivedThisWeek: 0,
+        // The third person is on the list without a pledge.
+        pledgedBy: 2,
+        owedBy: 2,
+        byMember: expect.any(Array),
+      },
     });
   });
 
@@ -39,6 +50,9 @@ describe("dashboard figures", () => {
       totalPledged: 0,
       totalReceived: 0,
       totalOwed: 0,
+      receivedThisWeek: 0,
+      pledgedBy: 0,
+      owedBy: 0,
       byMember: expect.any(Array),
     });
   });
