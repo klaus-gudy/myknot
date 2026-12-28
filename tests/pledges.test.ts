@@ -115,7 +115,7 @@ describe("a pledge link", () => {
     }
     await prisma.membership.updateMany({
       where: { userId: secretary.id },
-      data: { extraPermissions: ["contributions.collect"] satisfies Permission[] },
+      data: { extraPermissions: ["collect_contributions"] satisfies Permission[] },
     });
     expect(await linkOf(secretary)).toHaveLength(16);
   });
