@@ -151,7 +151,7 @@ describe("who can change a member's roles", () => {
     await prisma.membership.updateMany({ where: { userId: manager.id }, data: { extraPermissions: ["manage_member_roles"] } });
     await signInAs(manager);
     expect(await setRoles(event, member, "Committee")).toEqual({
-      error: "You can't give or remove Committee. It allows more than you may do: manage_tasks, collect_contributions.",
+      error: "You can't give or remove Committee. It allows more than you may do: Manage tasks, Collect from their own people.",
     });
   });
 
@@ -242,7 +242,7 @@ describe("at the same moment", () => {
       giving = setRoles(event, member, "Member", "Secretary");
       await expect.poll(waitingForLock, { timeout: 4000 }).toBe(1);
     });
-    expect(await giving).toEqual({ error: expect.stringContaining("handle_contribution") });
+    expect(await giving).toEqual({ error: expect.stringContaining("Handle contributions and money") });
     expect(await rolesOf(event, member)).toEqual(["Member"]);
   });
 
