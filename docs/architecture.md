@@ -14,7 +14,7 @@ An `Event` is the tenant. A `User` is one global identity, found by phone, who j
 | Page | `lib/event-context.ts` | `getEventContext(slug)`: valid session and active membership, or login / 404. Cached per request |
 | Action | `app/actions/*.ts` | Each action checks session, membership and permission itself. `lib/action-context.ts` holds the check shared by contributors and payments |
 
-Each permission is one tag, such as `invite_members`: the same word in `lib/permissions.ts`, on screen and in the database. Renaming one needs a data migration that goes out together with the code. Roles store a list of them per event, copied from `DEFAULT_ROLES` when the event is created. So **changing `DEFAULT_ROLES` does not change existing events**; that needs a data migration.
+Each permission is one tag, such as `invite_members`: the same word in `lib/permissions.ts` and in the database. Renaming one needs a data migration that goes out together with the code. People never see the tag, only its name in `PERMISSION_LABELS`, which can change freely. Roles store a list of them per event, copied from `DEFAULT_ROLES` when the event is created. So **changing `DEFAULT_ROLES` does not change existing events**; that needs a data migration.
 
 A member has one or more roles (`MembershipRole`; the database refuses a role of another event). What they may do is everything any of those roles allows, plus `Membership.extraPermissions`, given to that person only. `lib/member-roles.ts` combines them: load memberships with `WITH_ROLES` and use `memberPermissions`. `getEventForMember` puts the result in `me`; check access with `can(me, …)`, never with one role's own list.
 
