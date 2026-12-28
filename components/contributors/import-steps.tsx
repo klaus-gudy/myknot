@@ -13,6 +13,7 @@ import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/co
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
+import { contactsToList, isContactsFile, readContactsFile } from "@/lib/contacts"
 
 type Preview = Exclude<ImportPreview, { error: string }>
 type Result = Exclude<ImportResult, { error: string }>
@@ -21,6 +22,8 @@ export type StartingList = { text: string; preview: ImportPreview }
 
 /** More than the server reads, but little enough to send so that it can say so. */
 const MAX_SENT = 500_000
+/** Contacts files can hold photos. They are read here, and only names and numbers are sent. */
+const MAX_CONTACTS_FILE = 50_000_000
 
 const people = (count: number) => `${count} ${count === 1 ? "person" : "people"}`
 const rowsText = (count: number) => `${count} ${count === 1 ? "row" : "rows"}`
@@ -53,8 +56,16 @@ export function ImportSteps({ slug, start, onDone }: { slug: string; start?: Sta
     if (/\.(xlsx?|ods|numbers)$/i.test(chosen.name)) {
       return setError("This file can't be read. Open it, copy the rows and paste them here, or save it as CSV.")
     }
-    if (chosen.size > MAX_SENT) return setError("This file is too big. Import it in smaller parts.")
-    const list = await chosen.text()
+    const isContacts = /\.vcf$/i.test(chosen.name)
+    if (chosen.size > (isContacts ? MAX_CONTACTS_FILE : MAX_SENT)) {
+      return setError("This file is too big. Import it in smaller parts.")
+    }
+    let list = await chosen.text()
+    if (isContacts || isContactsFile(list)) {
+      const contacts = readContactsFile(list)
+      if (contacts.length === 0) return setError("There are no contacts in this file.")
+      list = contactsToList(contacts)
+    }
     setText(list)
     check(list)
   }
@@ -110,8 +121,8 @@ export function ImportSteps({ slug, start, onDone }: { slug: string; start?: Sta
       <DialogHeader>
         <DialogTitle>Import your list</DialogTitle>
         <DialogDescription>
-          Copy the rows from Excel or Google Sheets and paste them here, or choose a CSV file. You&apos;ll see what will
-          be added before anything is saved.
+          Copy the rows from Excel or Google Sheets and paste them here, or choose a CSV or contacts file.
+          You&apos;ll see what will be added before anything is saved.
         </DialogDescription>
       </DialogHeader>
       <Field className="my-6" data-invalid={error ? true : undefined}>
@@ -133,13 +144,20 @@ export function ImportSteps({ slug, start, onDone }: { slug: string; start?: Sta
           500 people at a time.
         </FieldDescription>
         {error && <FieldError>{error}</FieldError>}
+        <details className="text-sm text-muted-foreground">
+          <summary className="w-fit cursor-pointer underline-offset-4 hover:underline">From your iPhone&apos;s contacts</summary>
+          <p className="mt-1">
+            In the Contacts app, open Lists, hold the list you want and choose Export. Save it to Files, then choose that
+            file here. To bring in only some people, put them in a list of their own first.
+          </p>
+        </details>
       </Field>
       <DialogFooter>
         <input
           ref={file}
           type="file"
-          accept=".csv,.tsv,.txt,text/csv"
-          aria-label="CSV file"
+          accept=".csv,.tsv,.txt,.vcf,text/csv,text/vcard,text/x-vcard"
+          aria-label="CSV or contacts file"
           className="hidden"
           onChange={(event) => {
             void readFile(event.target.files?.[0])
