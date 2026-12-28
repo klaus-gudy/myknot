@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { acceptInvitation, createInvitation } from "@/app/actions/invitations";
 import { setMemberRoles } from "@/app/actions/members";
-import { addRolePermission, createRole, deleteRole, renameRole } from "@/app/actions/roles";
+import { changeRolePermissions, createRole, deleteRole, renameRole } from "@/app/actions/roles";
 import { hashToken } from "@/lib/auth/tokens";
 import { getEventForMember } from "@/lib/events";
 import type { Permission } from "@/lib/permissions";
@@ -61,7 +61,7 @@ describe("creating a role", () => {
     // Seeing the event is what every member can do.
     expect(role).toMatchObject({ permissions: ["view_event"], isDefault: false });
 
-    await addRolePermission(event.slug, role.id, "handle_contribution");
+    await changeRolePermissions(event.slug, role.id, { added: ["handle_contribution"], removed: [] });
     const membership = await prisma.membership.findFirstOrThrow({ where: { userId: member.id } });
     expect(await setMemberRoles(event.slug, membership.id, [role.id])).toBeUndefined();
     expect(await getEventForMember(event.slug, member.id)).toMatchObject({
@@ -165,7 +165,7 @@ describe("deleting a role", () => {
 
   test("can't turn an open invite into more than the person deleting may do", async () => {
     const { event } = await setup();
-    await addRolePermission(event.slug, (await roleNamed(event, "Member")).id, "see_all_contributions");
+    await changeRolePermissions(event.slug, (await roleNamed(event, "Member")).id, { added: ["see_all_contributions"], removed: [] });
     await create(event, "Helper");
     const { token } = await invite(event, "Helper");
     const manager = await addMember(event, "Secretary");
