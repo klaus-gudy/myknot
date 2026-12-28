@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils"
 type Payment = {
   id: string
   amount: number
+  completesPledge: boolean
   createdAt: Date
   recordedBy: { name: string | null } | null
   voidedAt: Date | null
@@ -17,11 +18,11 @@ type Payment = {
 }
 
 /** Who recorded it and when, with the badge beside the name if it was voided. */
-export function RecordedBy({ payment, badge = true }: { payment: Payment; badge?: boolean }) {
+export function RecordedBy({ payment }: { payment: Payment }) {
   return (
     <>
       <span className="block">
-        {payment.recordedBy?.name ?? "—"} {badge && <VoidedMark payment={payment} />}
+        {payment.recordedBy?.name ?? "—"} <VoidedMark payment={payment} />
       </span>
       <span className="block whitespace-nowrap text-muted-foreground">{formatTime(payment.createdAt)}</span>
     </>
@@ -29,7 +30,7 @@ export function RecordedBy({ payment, badge = true }: { payment: Payment; badge?
 }
 
 /** The badge of a voided payment, which opens who voided it and why. Nothing for the others. */
-export function VoidedMark({ payment }: { payment: Payment }) {
+function VoidedMark({ payment }: { payment: Payment }) {
   if (!payment.voidedAt) return null
   return (
     <VoidedBadge
@@ -41,11 +42,19 @@ export function VoidedMark({ payment }: { payment: Payment }) {
   )
 }
 
-/** The amount, crossed out if it was voided. */
+/** The amount: crossed out if it was voided, and green if it completed the pledge. */
 export function PaymentAmount({ payment }: { payment: Payment }) {
   return (
-    <span className={cn("tabular-nums", payment.voidedAt && "text-muted-foreground line-through")}>
+    <span
+      className={cn(
+        "tabular-nums",
+        payment.voidedAt && "text-muted-foreground line-through",
+        payment.completesPledge && "text-success"
+      )}
+    >
       {formatAmount(payment.amount)}
+      {payment.voidedAt && <span className="sr-only">, voided</span>}
+      {payment.completesPledge && <span className="sr-only">, completed the pledge</span>}
     </span>
   )
 }
