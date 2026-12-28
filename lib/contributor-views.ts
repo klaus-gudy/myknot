@@ -1,37 +1,14 @@
-import { can } from "@/lib/permissions";
-
-// The tabs of the contributors page, for members who see everyone. Kept in the
-// address, like the list's other settings.
-
-type Member = Parameters<typeof can>[0];
-export type ContributorTab = "mine" | "everyone";
-/** `member` narrows the "everyone" tab to one member's people, or to NOT_ASSIGNED. */
-export type ContributorView = { tab: ContributorTab; member?: string };
+// Whose people the contributors page shows, for members who see everyone. Kept
+// in the address, like the list's other settings.
 
 export const NOT_ASSIGNED = "none";
 
-const TITLES: Record<ContributorTab, string> = { mine: "My people", everyone: "Everyone" };
-
-/** The tabs this member has. The first is the one the page opens on. */
-function tabsFor(me: Member): ContributorTab[] {
-  return can(me, "collect_contributions") ? ["mine", "everyone"] : ["everyone"];
+/** The member whose people were asked for, or NOT_ASSIGNED. Undefined for everyone. */
+export function readCollector({ member }: Record<string, string | string[] | undefined>): string | undefined {
+  return typeof member === "string" && member ? member : undefined;
 }
 
-export function readContributorView(
-  params: Record<string, string | string[] | undefined>,
-  me: Member,
-): ContributorView {
-  const tabs = tabsFor(me);
-  const tab = tabs.find((name) => name === params.view) ?? tabs[0];
-  const { member } = params;
-  return tab === "everyone" && typeof member === "string" && member ? { tab, member } : { tab };
-}
-
-/** The address of a tab. Always names the tab, because which one opens first differs per member. */
-export function contributorViewHref(path: string, { tab, member }: ContributorView): string {
-  return `${path}?${new URLSearchParams({ view: tab, ...(member && { member }) })}`;
-}
-
-export function contributorTabs(path: string, me: Member) {
-  return tabsFor(me).map((tab) => ({ value: tab, title: TITLES[tab], href: contributorViewHref(path, { tab }) }));
+/** The address of one member's people, or without a member of everyone. */
+export function contributorsHref(path: string, member?: string): string {
+  return member ? `${path}?${new URLSearchParams({ member })}` : path;
 }
