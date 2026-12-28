@@ -16,6 +16,8 @@ import { Textarea } from "@/components/ui/textarea"
 
 type Preview = Exclude<ImportPreview, { error: string }>
 type Result = Exclude<ImportResult, { error: string }>
+/** A list that is already there when the window opens, and what the server said about it. */
+export type StartingList = { text: string; preview: ImportPreview }
 
 /** More than the server reads, but little enough to send so that it can say so. */
 const MAX_SENT = 500_000
@@ -24,11 +26,13 @@ const people = (count: number) => `${count} ${count === 1 ? "person" : "people"}
 const rowsText = (count: number) => `${count} ${count === 1 ? "row" : "rows"}`
 
 /** Brings in a list: paste it or choose a file, look at the preview, then add. Goes inside a dialog. */
-export function ImportSteps({ slug, onDone }: { slug: string; onDone: () => void }) {
-  const [text, setText] = useState("")
-  const [preview, setPreview] = useState<Preview>()
+export function ImportSteps({ slug, start, onDone }: { slug: string; start?: StartingList; onDone: () => void }) {
+  const [text, setText] = useState(start?.text ?? "")
+  const [preview, setPreview] = useState<Preview | undefined>(start && "rows" in start.preview ? start.preview : undefined)
   const [result, setResult] = useState<Result>()
-  const [error, setError] = useState<string>()
+  const [error, setError] = useState<string | undefined>(
+    start && "error" in start.preview ? start.preview.error : undefined
+  )
   const [pending, startTransition] = useTransition()
   const file = useRef<HTMLInputElement>(null)
 
