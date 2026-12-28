@@ -4,6 +4,14 @@ Newest first. Add an entry when a choice would be expensive to reverse, or when 
 
 Entries dated before 2026-12-26 were reconstructed from code comments and commits.
 
+## 2026-12-28: Permissions are shown in plain words
+
+After the owner used the tags on screen. This replaces the parts of the entry below about what is shown:
+
+- The code and the database keep the tags, such as `handle_contribution`. The screen shows a name, such as "Handle contributions and money".
+- A name has to be clear by itself. The explanations and "What do these mean?" are gone. The search also finds other words, such as "payments".
+- On Committee, someone's extras are one badge, such as "+3 more". "Access" shows which they are.
+
 ## 2026-12-28: Permissions are tags
 
 From ticket [008](tickets/008-permission-tags.md), after the owner tried the Roles page:
