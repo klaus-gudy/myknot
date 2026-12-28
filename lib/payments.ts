@@ -25,12 +25,12 @@ export function shareReceived(pledged: number, owed: number) {
   return pledged === 0 ? null : Math.floor(((pledged - owed) / pledged) * 100);
 }
 
-export type PledgeStatus = "Owed" | "Fully paid" | "No pledge";
+export type PledgeStatus = "Not paid" | "Partial" | "Paid" | "No pledge";
 
-/** Where someone stands, in a word. Paid without a pledge, or more than it, is fully paid. */
+/** Where someone stands, in a word. Paid without a pledge, or more than it, is paid. */
 export function pledgeStatus(pledged: number, paid: number): PledgeStatus {
-  if (paid < pledged) return "Owed";
-  return paid > 0 ? "Fully paid" : "No pledge";
+  if (paid < pledged) return paid > 0 ? "Partial" : "Not paid";
+  return paid > 0 ? "Paid" : "No pledge";
 }
 
 /**
