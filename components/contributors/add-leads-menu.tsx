@@ -17,7 +17,7 @@ import {
 import { canPickContacts, contactsToList, pickContacts, type PickedContact } from "@/lib/contacts"
 
 /** One button for every way of adding people who haven't pledged yet: one by one, from the phone's contacts, or a whole list. */
-export function AddLeadsMenu({ slug }: { slug: string }) {
+export function AddLeadsMenu({ slug, canAdd, canImport }: { slug: string; canAdd: boolean; canImport: boolean }) {
   const [adding, setAdding] = useState(false)
   const [importing, setImporting] = useState(false)
   // A fresh form (and action state) every time a dialog opens.
@@ -57,25 +57,29 @@ export function AddLeadsMenu({ slug }: { slug: string }) {
           </span>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-auto">
-          <DropdownMenuItem
-            onClick={() => {
-              setFormKey((k) => k + 1)
-              setAdding(true)
-            }}
-          >
-            <UserPlus />
-            Add one person
-          </DropdownMenuItem>
-          {canPickContacts() && (
+          {canAdd && (
+            <DropdownMenuItem
+              onClick={() => {
+                setFormKey((k) => k + 1)
+                setAdding(true)
+              }}
+            >
+              <UserPlus />
+              Add one person
+            </DropdownMenuItem>
+          )}
+          {canImport && canPickContacts() && (
             <DropdownMenuItem onClick={chooseContacts}>
               <BookUser />
               Choose from contacts
             </DropdownMenuItem>
           )}
-          <DropdownMenuItem onClick={() => openImport()}>
-            <Upload />
-            Import a list
-          </DropdownMenuItem>
+          {canImport && (
+            <DropdownMenuItem onClick={() => openImport()}>
+              <Upload />
+              Import a list
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 
