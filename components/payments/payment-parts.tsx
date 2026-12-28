@@ -1,5 +1,5 @@
-import { VoidPaymentDialog } from "@/components/payments/void-payment-dialog"
-import { Badge } from "@/components/ui/badge"
+import { VoidPaymentMenu } from "@/components/payments/void-payment-dialog"
+import { VoidedBadge } from "@/components/payments/voided-badge"
 import { formatTime } from "@/lib/dates"
 import { formatAmount } from "@/lib/money"
 import { cn } from "@/lib/utils"
@@ -16,19 +16,28 @@ type Payment = {
   voidedBy: { name: string | null } | null
 }
 
-/** Who recorded it and when, and the same for voiding it if someone did. */
-export function RecordedBy({ payment }: { payment: Payment }) {
+/** Who recorded it and when, with the badge beside the name if it was voided. */
+export function RecordedBy({ payment, badge = true }: { payment: Payment; badge?: boolean }) {
   return (
     <>
-      <span className="block">{payment.recordedBy?.name ?? "—"}</span>
+      <span className="block">
+        {payment.recordedBy?.name ?? "—"} {badge && <VoidedMark payment={payment} />}
+      </span>
       <span className="block whitespace-nowrap text-muted-foreground">{formatTime(payment.createdAt)}</span>
-      {payment.voidedAt && (
-        <span className="mt-1 block text-muted-foreground">
-          <Badge variant="secondary">Voided</Badge> by {payment.voidedBy?.name ?? "—"}, {formatTime(payment.voidedAt)}:{" "}
-          {payment.voidReason}
-        </span>
-      )}
     </>
+  )
+}
+
+/** The badge of a voided payment, which opens who voided it and why. Nothing for the others. */
+export function VoidedMark({ payment }: { payment: Payment }) {
+  if (!payment.voidedAt) return null
+  return (
+    <VoidedBadge
+      amount={formatAmount(payment.amount)}
+      by={payment.voidedBy?.name ?? "—"}
+      time={formatTime(payment.voidedAt)}
+      reason={payment.voidReason ?? "—"}
+    />
   )
 }
 
@@ -41,10 +50,10 @@ export function PaymentAmount({ payment }: { payment: Payment }) {
   )
 }
 
-/** The Void button, for those who may. `from` is the contributor's name. */
-export function VoidButton({ slug, payment, from }: { slug: string; payment: Payment; from: string }) {
+/** The three-dot menu with Void in it, for those who may. `from` is the contributor's name. */
+export function PaymentActions({ slug, payment, from }: { slug: string; payment: Payment; from: string }) {
   return (
-    <VoidPaymentDialog
+    <VoidPaymentMenu
       slug={slug}
       payment={{
         id: payment.id,
