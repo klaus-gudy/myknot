@@ -120,11 +120,13 @@ describe("several roles", () => {
 });
 
 describe("who can change a member's roles", () => {
-  test("a Chairperson can give any role", async () => {
+  test("a Chairperson can give any role but Treasurer, which sees everyone's people", async () => {
     const { event, member } = await setup();
     await signInAs(await addMember(event, "Chairperson"));
-    expect(await setRoles(event, member, "Chairperson", "Treasurer")).toBeUndefined();
-    expect(await rolesOf(event, member)).toEqual(["Chairperson", "Treasurer"]);
+    expect(await setRoles(event, member, "Chairperson", "Committee")).toBeUndefined();
+    expect(await rolesOf(event, member)).toEqual(["Chairperson", "Committee"]);
+    expect(await setRoles(event, member, "Treasurer")).toEqual({ error: expect.stringContaining("more than you may do") });
+    expect(await rolesOf(event, member)).toEqual(["Chairperson", "Committee"]);
   });
 
   test("a Secretary only Secretary and Member, for giving and for removing", async () => {
