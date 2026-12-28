@@ -1,7 +1,7 @@
 import { updateTag } from "next/cache";
 import { expect, test, vi } from "vitest";
 import { importContributors } from "@/app/actions/contributor-import";
-import { createContributor, deleteContributor, moveContributor, updateContributor } from "@/app/actions/contributors";
+import { createContributor, createLead, deleteContributor, moveContributor, updateContributor } from "@/app/actions/contributors";
 import { recordPayment, voidPayment } from "@/app/actions/payments";
 import { submitPledge } from "@/app/actions/pledges";
 import { generateLinkCode } from "@/lib/pledges";
@@ -29,10 +29,11 @@ test("every change to contributions clears what is kept about that event, and on
   const person = { name: "Baraka", phone: "0712 000 001", pledge: "1,000" };
   const changes: Record<string, () => Promise<unknown>> = {
     adding: () => createContributor(event.slug, undefined, form(person)),
+    addingLead: () => createLead(event.slug, undefined, form({ name: "Juma", phone: "0712 000 004" })),
     editing: () => updateContributor(event.slug, asha.id, undefined, form({ ...person, phone: "" })),
     moving: () => moveContributor(event.slug, asha.id, owner.id),
     deleting: () => deleteContributor(event.slug, spare.id),
-    importing: () => importContributors(event.slug, "Name\nZawadi"),
+    importing: () => importContributors(event.slug, "Name,Phone\nZawadi,0712000003"),
     recording: () => recordPayment(event.slug, asha.id, "new", undefined, form({ amount: "1,000" })),
     voiding: () => voidPayment(event.slug, paymentId, undefined, form({ reason: "Wrong person" })),
     pledging: () => submitPledge(code, undefined, form({ name: "Neema", phone: "0712 000 002", amount: "1,000" })),
