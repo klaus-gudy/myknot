@@ -107,9 +107,10 @@ describe("importing", () => {
     "Somebody\t+255712000002\t99000",
     "New Again\t+255 712 000 003\t7000",
     "no phone\t\t99000",
-    "Twice\t\t",
-    "TWICE\t\t",
+    "Twice\t\t4000",
+    "TWICE\t\t4000",
     "Bad\t123\t",
+    "Unreachable\t\t",
   ].join("\n");
 
   test("previews every row and saves nothing", async () => {
@@ -124,6 +125,7 @@ describe("importing", () => {
       [6, "add", null],
       [7, "skip", expect.stringContaining("Same name as row 6")],
       [8, "fix", expect.stringContaining("Enter a number")],
+      [9, "fix", "Enter a phone number, or what they pledged."],
     ]);
     // Shown as understood, so mistakes in reading are easy to spot. Bad rows stay as typed.
     expect(result.rows[0].values).toEqual({ name: "New One", phone: "0712 000 003", pledge: "TZS 5,000" });
@@ -134,7 +136,7 @@ describe("importing", () => {
   });
 
   test("adds what the preview said, as the member's own people, and changes nobody", async () => {
-    expect(await run(LIST)).toEqual({ added: 2, left: 6 });
+    expect(await run(LIST)).toEqual({ added: 2, filled: 0, left: 7 });
     const added = await prisma.contributor.findMany({
       where: { id: { notIn: world.before.map((c) => c.id) } },
       orderBy: { name: "asc" },
@@ -142,7 +144,7 @@ describe("importing", () => {
     const own = { eventId: world.event.id, collectorId: world.neema.id, createdById: world.neema.id };
     expect(added).toMatchObject([
       { name: "New One", phone: "+255712000003", pledgeAmount: 5_000, ...own },
-      { name: "Twice", phone: null, pledgeAmount: 0, ...own },
+      { name: "Twice", phone: null, pledgeAmount: 4_000, ...own },
     ]);
     for (const person of world.before) {
       expect(await prisma.contributor.findUnique({ where: { id: person.id } })).toEqual(person);
@@ -150,10 +152,10 @@ describe("importing", () => {
   });
 
   test("the same list twice adds nobody again, even at the same moment", async () => {
-    const list = "New One\t0712000003\nNo Number\t";
+    const list = "New One\t0712000003\nNo Number\t\t1000";
     const results = await Promise.all([run(list), run(list)]);
     expect(results.map((r) => "added" in r && r.added).sort()).toEqual([0, 2]);
-    expect(await run(list)).toEqual({ added: 0, left: 2 });
+    expect(await run(list)).toEqual({ added: 0, filled: 0, left: 2 });
     expect(await count()).toBe(5);
   });
 
@@ -165,20 +167,20 @@ describe("importing", () => {
       await tx.contributor.create({
         data: { eventId: world.event.id, name: "No Number", collectorId: world.neema.id },
       });
-      second = run("No Number\t");
+      second = run("No Number\t\t1000");
       await new Promise((resolve) => setTimeout(resolve, 500));
     });
-    expect(await second).toEqual({ added: 0, left: 1 });
+    expect(await second).toEqual({ added: 0, filled: 0, left: 1 });
   });
 
   test("a name that only another member has is not given away", async () => {
-    expect(await preview("Hidden Person\t")).toMatchObject({ rows: [{ result: "add", reason: null }] });
+    expect(await preview("Hidden Person\t\t1000")).toMatchObject({ rows: [{ result: "add", reason: null }] });
   });
 
   test("the same phone in another event doesn't matter", async () => {
     const other = await createEvent("Other");
     await signInAs(other.owner);
-    expect(await importContributors(other.event.slug, "Mine Already\t0712000001")).toEqual({ added: 1, left: 0 });
+    expect(await importContributors(other.event.slug, "Mine Already\t0712000001")).toEqual({ added: 1, filled: 0, left: 0 });
     expect(await prisma.contributor.count({ where: { eventId: world.event.id } })).toBe(3);
   });
 
@@ -195,7 +197,7 @@ describe("importing", () => {
 
   test("a full list of 500 works", async () => {
     const list = Array.from({ length: MAX_ROWS }, (_, i) => `Person ${i}\t0713${String(i).padStart(6, "0")}\t1000`);
-    expect(await run(list.join("\n"))).toEqual({ added: MAX_ROWS, left: 0 });
+    expect(await run(list.join("\n"))).toEqual({ added: MAX_ROWS, filled: 0, left: 0 });
   });
 
   test("is refused without the permission, to outsiders and to anything but text", async () => {
