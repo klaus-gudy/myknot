@@ -1,13 +1,13 @@
 import { EventLink } from "@/components/event/page-area";
 import { PageHeading } from "@/components/event/page-heading";
-import { CreateRoleDialog } from "@/components/permissions/role-dialogs";
+import { CreateRoleDialog, RoleActions } from "@/components/permissions/role-dialogs";
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRoleView } from "@/lib/event-context";
 import { PERMISSION_LABELS, can, offeredPermissions } from "@/lib/permissions";
-import { listRoles } from "@/lib/roles";
+import { prisma } from "@/lib/prisma";
+import { checkDelete, listRoles } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
 // The page before stays until this one is ready: see components/event/page-area.tsx.
@@ -19,14 +19,19 @@ const SHOWN = 3;
 export default async function RolesPage({ params }: PageProps<"/e/[slug]/roles">) {
   const { slug } = await params;
   const { event, me } = await requireRoleView(slug);
-  const roles = await listRoles(event.id);
-  const open = can(me, "manage_permission") ? "Permissions" : "View";
+  const canManage = can(me, "manage_permission");
+  const roles = await Promise.all(
+    (await listRoles(event.id)).map(async (role) => ({
+      ...role,
+      deletion: canManage ? await checkDelete(prisma, me, event.id, role.id) : null,
+    })),
+  );
 
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <PageHeading title="Roles" description="What each role allows. Members can have more than one." />
-        {can(me, "manage_permission") && <CreateRoleDialog slug={event.slug} />}
+        {canManage && <CreateRoleDialog slug={event.slug} />}
       </div>
       <Card>
         <CardContent>
@@ -36,7 +41,7 @@ export default async function RolesPage({ params }: PageProps<"/e/[slug]/roles">
                 <TableHead>Role</TableHead>
                 <TableHead className="hidden lg:table-cell">Permissions</TableHead>
                 <TableHead className="hidden text-right lg:table-cell">Members</TableHead>
-                <TableHead className="w-0"><span className="sr-only">Open</span></TableHead>
+                <TableHead className="w-0"><span className="sr-only">Actions</span></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -63,13 +68,7 @@ export default async function RolesPage({ params }: PageProps<"/e/[slug]/roles">
                   </TableCell>
                   <TableCell className="hidden text-right text-muted-foreground tabular-nums lg:table-cell">{role.memberCount}</TableCell>
                   <TableCell className="text-right">
-                    <EventLink
-                      href={`/e/${event.slug}/roles/${role.id}`}
-                      aria-label={`${open} of ${role.name}`}
-                      className={buttonVariants({ variant: "outline", size: "sm" })}
-                    >
-                      {open}
-                    </EventLink>
+                    <RoleActions slug={event.slug} role={{ id: role.id, name: role.name }} deletion={role.deletion} />
                   </TableCell>
                 </TableRow>
               ))}
