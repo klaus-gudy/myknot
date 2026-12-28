@@ -3,7 +3,7 @@ import { deleteContributor } from "@/app/actions/contributors";
 import { recordPayment, voidPayment } from "@/app/actions/payments";
 import { balanceOf, getContributorWithPayments, pledgeStatus } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
-import { addMember, createEvent, redirectOf, signInAs, signOut } from "./helpers";
+import { addOverseer, addMember, createEvent, redirectOf, signInAs, signOut } from "./helpers";
 
 type Values = { amount?: string };
 type Target = { event: { slug: string }; asha: { id: string } };
@@ -52,7 +52,7 @@ const NOT_FOUND = expect.stringContaining("no longer on the list");
 describe("recording a payment", () => {
   test("a Treasurer can, and the paid amount and balance follow", async () => {
     const world = await eventWithAsha();
-    const treasurer = await addMember(world.event, "Treasurer");
+    const treasurer = await addOverseer(world.event);
     await signInAs(treasurer);
 
     expect(await pay(world)).toEqual({ status: "saved" });
@@ -249,7 +249,7 @@ test("a voided payment is left out of the paid amount", async () => {
 describe("voiding a payment", () => {
   test("a Treasurer can, and it stays listed with who and why while the balance goes back up", async () => {
     const { event, asha, payment } = await eventWithPayment();
-    const treasurer = await addMember(event, "Treasurer");
+    const treasurer = await addOverseer(event);
     await signInAs(treasurer);
 
     expect(await voidIt(event, payment.id, "  Typed twice ")).toEqual({ status: "saved" });
@@ -288,7 +288,7 @@ describe("voiding a payment", () => {
     await voidIt(event, payment.id, "First reason");
     const first = await prisma.payment.findUnique({ where: { id: payment.id } });
 
-    await signInAs(await addMember(event, "Treasurer"));
+    await signInAs(await addOverseer(event));
     expect(await voidIt(event, payment.id, "Second reason")).toMatchObject({
       status: "error",
       reason: "Second reason",
