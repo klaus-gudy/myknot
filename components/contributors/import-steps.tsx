@@ -26,6 +26,7 @@ const MAX_SENT = 500_000
 const MAX_CONTACTS_FILE = 50_000_000
 
 const people = (count: number) => `${count} ${count === 1 ? "person" : "people"}`
+const pledges = (count: number) => `${count} ${count === 1 ? "pledge" : "pledges"}`
 const rowsText = (count: number) => `${count} ${count === 1 ? "row" : "rows"}`
 
 /** Brings in a list: paste it or choose a file, look at the preview, then add. Goes inside a dialog. */
@@ -79,10 +80,14 @@ export function ImportSteps({ slug, start, onDone }: { slug: string; start?: Sta
   }
 
   if (result) {
+    const done = [
+      result.added > 0 && `Added ${people(result.added)}`,
+      result.filled > 0 && `${result.added > 0 ? "filled" : "Filled"} in ${pledges(result.filled)}`,
+    ].filter(Boolean)
     return (
       <>
         <DialogHeader>
-          <DialogTitle>{result.added > 0 ? `Added ${people(result.added)}` : "Nobody was added"}</DialogTitle>
+          <DialogTitle>{done.join(" and ") || "Nobody was added"}</DialogTitle>
           <DialogDescription>
             {result.left > 0
               ? `${rowsText(result.left)} left out. You can fix those in your list and import it again: people already added are skipped.`
@@ -140,8 +145,8 @@ export function ImportSteps({ slug, start, onDone }: { slug: string; start?: Sta
           }}
         />
         <FieldDescription>
-          In that order, or with the titles Name, Phone and Pledge above them. Phone and pledge can be empty. At most
-          500 people at a time.
+          In that order, or with the titles Name, Phone and Pledge above them. Someone without a pledge needs a phone
+          number. At most 500 people at a time.
         </FieldDescription>
         {error && <FieldError>{error}</FieldError>}
         <details className="text-sm text-muted-foreground">
@@ -180,7 +185,8 @@ export function ImportSteps({ slug, start, onDone }: { slug: string; start?: Sta
 const RESULTS = {
   fix: { title: "Needs fixing", order: 0 },
   skip: { title: "Skipped", order: 1 },
-  add: { title: "Will be added", order: 2 },
+  fill: { title: "Gets this pledge", order: 2 },
+  add: { title: "Will be added", order: 3 },
 }
 
 function PreviewStep({
@@ -198,17 +204,29 @@ function PreviewStep({
 }) {
   const count = (result: keyof typeof RESULTS) => preview.rows.filter((r) => r.result === result).length
   const adding = count("add")
+  const filling = count("fill")
+  const saving = adding + filling
+  const pledged = preview.rows.filter((r) => r.list === "contributors").length
   // Rows that need attention first.
   const rows = preview.rows.toSorted((a, b) => RESULTS[a.result].order - RESULTS[b.result].order || a.row - b.row)
 
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{adding > 0 ? `${people(adding)} will be added` : "Nobody can be added"}</DialogTitle>
+        <DialogTitle>
+          {adding > 0
+            ? `${people(adding)} will be added`
+            : filling > 0
+              ? `${pledges(filling)} will be filled in`
+              : "Nobody can be added"}
+        </DialogTitle>
         <DialogDescription>
+          {adding > pledged && `${adding - pledged} without a pledge to Leads. `}
+          {pledged > 0 && `${pledged} with a pledge to Contributors. `}
+          {filling > 0 && `${people(filling)} already on Leads or Contributors will get the pledge in your list. `}
           {count("fix") > 0 && `${rowsText(count("fix"))} to fix. `}
           {count("skip") > 0 && `${rowsText(count("skip"))} skipped. `}
-          {count("fix") + count("skip") > 0 && adding > 0 && "Those are left out. "}
+          {count("fix") + count("skip") > 0 && saving > 0 && "Those are left out. "}
           Nothing is saved yet.
           {preview.ignored.length > 0 && ` Columns not used: ${preview.ignored.join(", ")}.`}
         </DialogDescription>
@@ -248,9 +266,9 @@ function PreviewStep({
         <Button variant="outline" disabled={pending} onClick={onBack}>
           Change the list
         </Button>
-        {adding > 0 && (
+        {saving > 0 && (
           <Button disabled={pending} onClick={onSave}>
-            {pending ? "Adding…" : `Add ${people(adding)}`}
+            {pending ? "Saving…" : adding > 0 ? `Add ${people(adding)}` : `Add ${pledges(filling)}`}
           </Button>
         )}
       </DialogFooter>
