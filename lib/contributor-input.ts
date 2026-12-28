@@ -3,6 +3,9 @@ import { PHONE_ERROR, normalizePhone } from "@/lib/phone";
 
 export type ContributorValues = { name: string; phone: string; pledge: string };
 
+/** Why someone needs one of the two: nothing else could connect them to a pledge later. */
+export const UNREACHABLE_ERROR = "Enter a phone number, or what they pledged.";
+
 /**
  * Checks a contributor as typed, in the form or in an imported list. A blank
  * phone or pledge is allowed. `data` is null if anything is wrong.
