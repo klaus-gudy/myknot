@@ -2,7 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import { notFound } from "next/navigation";
 import { EventLink } from "@/components/event/page-area";
 import { PageHeading } from "@/components/event/page-heading";
-import { PermissionMeanings, PermissionTags } from "@/components/permissions/permission-editor";
+import { PermissionBadges } from "@/components/permissions/permission-editor";
 import { DeleteRoleDialog, RenameRoleDialog } from "@/components/permissions/role-dialogs";
 import { RolePermissions } from "@/components/permissions/role-permissions";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -73,10 +73,7 @@ export default async function RolePage({ params }: PageProps<"/e/[slug]/roles/[r
                 empty={EMPTY}
               />
             ) : (
-              <div className="grid gap-3">
-                <PermissionTags held={held} empty={EMPTY} />
-                <PermissionMeanings />
-              </div>
+              <PermissionBadges held={held} empty={EMPTY} />
             )}
           </CardContent>
         </Card>
