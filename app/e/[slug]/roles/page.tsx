@@ -6,14 +6,14 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRoleView } from "@/lib/event-context";
-import { can, offeredPermissions } from "@/lib/permissions";
+import { PERMISSION_LABELS, can, offeredPermissions } from "@/lib/permissions";
 import { listRoles } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
 // The page before stays until this one is ready: see components/event/page-area.tsx.
 export const instant = false;
 
-/** How many tags show before the rest becomes a number. */
+/** How many permissions show before the rest becomes a number. */
 const SHOWN = 3;
 
 export default async function RolesPage({ params }: PageProps<"/e/[slug]/roles">) {
@@ -56,10 +56,10 @@ export default async function RolesPage({ params }: PageProps<"/e/[slug]/roles">
                     <span className="block font-normal text-muted-foreground lg:hidden">
                       {role.memberCount} {role.memberCount === 1 ? "member" : "members"}
                     </span>
-                    <Tags permissions={role.permissions} className="mt-2 lg:hidden" />
+                    <PermissionSummary permissions={role.permissions} className="mt-2 lg:hidden" />
                   </TableCell>
                   <TableCell className="hidden whitespace-normal lg:table-cell">
-                    <Tags permissions={role.permissions} />
+                    <PermissionSummary permissions={role.permissions} />
                   </TableCell>
                   <TableCell className="hidden text-right text-muted-foreground tabular-nums lg:table-cell">{role.memberCount}</TableCell>
                   <TableCell className="text-right">
@@ -81,14 +81,16 @@ export default async function RolesPage({ params }: PageProps<"/e/[slug]/roles">
   );
 }
 
-/** The first few tags of a role. Its own page has them all. */
-function Tags({ permissions, className }: { permissions: string[]; className?: string }) {
+/** The first few permissions of a role. Its own page has them all. */
+function PermissionSummary({ permissions, className }: { permissions: string[]; className?: string }) {
   const held = offeredPermissions(permissions);
   if (held.length === 0) return null;
   return (
     <span className={cn("flex flex-wrap gap-1", className)}>
       {held.slice(0, SHOWN).map((permission) => (
-        <Badge key={permission} variant="secondary">{permission}</Badge>
+        <Badge key={permission} variant="secondary" className="max-lg:px-1.5 max-lg:text-[11px]">
+          {PERMISSION_LABELS[permission]}
+        </Badge>
       ))}
       {held.length > SHOWN && (
         <Badge variant="outline">
