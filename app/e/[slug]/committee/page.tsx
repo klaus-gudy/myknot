@@ -22,7 +22,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatTime } from "@/lib/dates";
 import { getEventContext } from "@/lib/event-context";
 import { listPendingInvitations } from "@/lib/invitations";
-import { WITH_ROLES, roleNames, rolePermissions, rolesOf } from "@/lib/member-roles";
+import { WITH_ROLES, roleNames, rolesOf, visibleExtras } from "@/lib/member-roles";
 import { formatPhone } from "@/lib/phone";
 import {
   PERMISSIONS,
@@ -30,7 +30,6 @@ import {
   canAssignRole,
   compareRoles,
   lackedPermissions,
-  personalPermissions,
 } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 
@@ -146,7 +145,7 @@ export default async function CommitteePage({ params }: PageProps<"/e/[slug]/com
                       <TableCell className="whitespace-normal">
                         {roleNames(rolesOf(m))}
                         <span className="my-1 flex flex-wrap gap-1 empty:hidden">
-                          {personalPermissions(rolePermissions(m), m.extraPermissions).map((permission) => (
+                          {visibleExtras(me, m).map((permission) => (
                             <Badge key={permission} variant="secondary" className="max-lg:px-1.5 max-lg:text-[11px]">
                               {permission}
                             </Badge>
