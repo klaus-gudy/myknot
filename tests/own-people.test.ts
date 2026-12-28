@@ -166,7 +166,7 @@ describe("a collector", () => {
 describe("who sees everyone", () => {
   const EVERYONE = ["Asha Juma", "Baraka Juma", "Zawadi Juma"];
 
-  test.each(["Chairperson", "Treasurer"])("a %s doesn't until it is given to them", async (roleName) => {
+  test.each(["Chairperson", "Committee"])("a %s doesn't until it is given to them", async (roleName) => {
     const user = await addMember(world.event, roleName);
     expect((await listFor(user)).names).toEqual([]);
     expect(await dashboardFor(user)).toMatchObject({ onlyOwn: true, count: 0, totalPledged: 0 });
