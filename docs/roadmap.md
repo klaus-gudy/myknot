@@ -1,6 +1,6 @@
 # Roadmap
 
-**Now:** Phases 0 to 4e are done. Next is phase 5, Budget, which starts with `/analyze-ticket`.
+**Now:** Phases 0 to 4e are done. Phase 4f, choosing contributors from the phone's contacts, waits for the owner's answers in [009](tickets/009-import-from-contacts.md). After it comes phase 5, Budget, which starts with `/analyze-ticket`.
 
 Status words: `planned`, `in progress`, `done`. A phase is done only when every line under "Done when" has been checked in the running app or by a test. The order after phase 2 is a proposal.
 
@@ -63,6 +63,12 @@ Ticket: [007-roles-and-permissions](tickets/007-roles-and-permissions.md). Its a
 Outcome: each permission is one short tag, the same on screen and in the code, and quick to find and give.
 
 Ticket: [008-permission-tags](tickets/008-permission-tags.md). Its acceptance checks are the finish line. Comes from the owner trying the Roles page.
+
+## Phase 4f: Import from contacts (planned)
+
+Outcome: on a phone, people are chosen from its contacts instead of typed again.
+
+Ticket: [009-import-from-contacts](tickets/009-import-from-contacts.md). Its acceptance checks are the finish line. Real users can only choose from contacts after phase 7 puts myknot online.
 
 ## Phase 5: Budget (planned)
 
