@@ -25,7 +25,7 @@ export async function findWorkingLink(code: unknown) {
   });
   if (!link) return null;
   const access = await getEventForMember(link.event.slug, link.userId);
-  if (!access || !can(access.me, "collect_contributions")) return null;
+  if (!access || !can(access.me, "share_pledge_link")) return null;
   return {
     id: link.id,
     userId: link.userId,
