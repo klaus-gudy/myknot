@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { AppSidebar, AppSidebarSkeleton } from "@/components/event/app-sidebar";
 import { EventHeader } from "@/components/event/event-header";
 import { PageArea, PageOpening } from "@/components/event/page-area";
+import { MovedMessages } from "@/components/moved-messages";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { setActiveEvent } from "@/lib/auth/session";
 import { getEventContext } from "@/lib/event-context";
@@ -22,6 +23,7 @@ export default function EventLayout({ children, params }: LayoutProps<"/e/[slug]
           </div>
         </SidebarInset>
       </PageOpening>
+      <MovedMessages />
     </SidebarProvider>
   );
 }
