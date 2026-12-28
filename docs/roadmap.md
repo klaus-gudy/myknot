@@ -1,6 +1,6 @@
 # Roadmap
 
-**Now:** Phases 0 to 4c are done. Next is ticket [007](tickets/007-roles-and-permissions.md) for phase 4d: slice 1 of 3 is done, a member can have several roles. Slice 2, the Roles page, is next. Budget comes after them.
+**Now:** Phases 0 to 4c are done. Next is ticket [007](tickets/007-roles-and-permissions.md) for phase 4d: slices 1 and 2 of 3 are done: a member can have several roles, and roles have their own page. Slice 3, creating roles, is next. Budget comes after them.
 
 Status words: `planned`, `in progress`, `done`. A phase is done only when every line under "Done when" has been checked in the running app or by a test. The order after phase 2 is a proposal.
 
