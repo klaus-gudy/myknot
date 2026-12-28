@@ -59,8 +59,18 @@ type Role = { id: string; name: string }
 /** What deleting the role would do, from `checkDelete`. */
 type Deletion = { invites: number; invitesWillGive: string; refused?: string }
 
-/** The menu at the end of a role's row. Without `deletion`, for those who may only look, it only opens the role. */
-export function RoleActions({ slug, role, deletion }: { slug: string; role: Role; deletion?: Deletion | null }) {
+/** The menu at the end of a role's row. `deletion` is null for those who may not delete roles. */
+export function RoleActions({
+  slug,
+  role,
+  canRename,
+  deletion,
+}: {
+  slug: string
+  role: Role
+  canRename: boolean
+  deletion: Deletion | null
+}) {
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState(false)
   // A fresh form or message every time a dialog opens.
@@ -77,54 +87,54 @@ export function RoleActions({ slug, role, deletion }: { slug: string; role: Role
             <ShieldCheck />
             View permissions
           </DropdownMenuItem>
+          {canRename && (
+            <DropdownMenuItem
+              onClick={() => {
+                setFormKey((k) => k + 1)
+                setRenaming(true)
+              }}
+            >
+              <Pencil />
+              Rename
+            </DropdownMenuItem>
+          )}
           {deletion && (
-            <>
-              <DropdownMenuItem
-                onClick={() => {
-                  setFormKey((k) => k + 1)
-                  setRenaming(true)
-                }}
-              >
-                <Pencil />
-                Rename
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={() => {
-                  setFormKey((k) => k + 1)
-                  setDeleting(true)
-                }}
-              >
-                <Trash2 />
-                Delete
-              </DropdownMenuItem>
-            </>
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={() => {
+                setFormKey((k) => k + 1)
+                setDeleting(true)
+              }}
+            >
+              <Trash2 />
+              Delete
+            </DropdownMenuItem>
           )}
         </DropdownMenuContent>
       </DropdownMenu>
 
+      {canRename && (
+        <Dialog open={renaming} onOpenChange={setRenaming}>
+          <DialogContent className="sm:max-w-md">
+            <NameForm
+              key={formKey}
+              title={`Rename ${role.name}`}
+              description="Everyone with this role keeps it, under the new name."
+              submitText="Save"
+              pendingText="Saving…"
+              name={role.name}
+              save={renameRole.bind(null, slug, role.id)}
+              onSaved={() => setRenaming(false)}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
       {deletion && (
-        <>
-          <Dialog open={renaming} onOpenChange={setRenaming}>
-            <DialogContent className="sm:max-w-md">
-              <NameForm
-                key={formKey}
-                title={`Rename ${role.name}`}
-                description="Everyone with this role keeps it, under the new name."
-                submitText="Save"
-                pendingText="Saving…"
-                name={role.name}
-                save={renameRole.bind(null, slug, role.id)}
-                onSaved={() => setRenaming(false)}
-              />
-            </DialogContent>
-          </Dialog>
-          <Dialog open={deleting} onOpenChange={setDeleting}>
-            <DialogContent className="sm:max-w-md">
-              <DeleteRole key={formKey} slug={slug} role={role} {...deletion} onClose={() => setDeleting(false)} />
-            </DialogContent>
-          </Dialog>
-        </>
+        <Dialog open={deleting} onOpenChange={setDeleting}>
+          <DialogContent className="sm:max-w-md">
+            <DeleteRole key={formKey} slug={slug} role={role} {...deletion} onClose={() => setDeleting(false)} />
+          </DialogContent>
+        </Dialog>
       )}
     </>
   )
