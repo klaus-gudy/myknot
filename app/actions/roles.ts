@@ -52,6 +52,7 @@ export async function renameRole(
   });
   if (refused) return refused;
 
+  revalidatePath(`/e/${slug}/roles`);
   revalidatePath(`/e/${slug}/roles/${id}`);
   return { status: "saved" };
 }
