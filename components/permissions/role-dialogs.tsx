@@ -126,13 +126,15 @@ function NameForm({ title, description, submitText, pendingText, name, save, onS
 export function DeleteRoleDialog({
   slug,
   role,
-  invitesWaiting,
+  invites,
+  invitesWillGive,
   refused,
 }: {
   slug: string
   role: { id: string; name: string }
-  /** How many open invites give this role. */
-  invitesWaiting: number
+  /** How many open invites give this role, and the role they would give instead. */
+  invites: number
+  invitesWillGive: string
   refused?: string
 }) {
   const [open, setOpen] = useState(false)
@@ -160,8 +162,8 @@ export function DeleteRoleDialog({
           <DialogDescription>
             {why ??
               `${
-                invitesWaiting > 0
-                  ? `${invitesWaiting === 1 ? "1 invite is" : `${invitesWaiting} invites are`} waiting with this role, and will give the default role instead. `
+                invites > 0
+                  ? `${invites === 1 ? "1 invite is" : `${invites} invites are`} waiting with this role, and will give ${invitesWillGive} instead. `
                   : ""
               }This can't be undone.`}
           </DialogDescription>
