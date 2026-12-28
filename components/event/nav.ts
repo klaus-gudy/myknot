@@ -12,10 +12,10 @@ export type EventNavItem = {
 // `segment` is the path after /e/[slug]; "" is the dashboard.
 export const EVENT_NAV: EventNavItem[] = [
   { title: "Dashboard", segment: "", icon: LayoutDashboard },
-  { title: "Contributors", segment: "contributors", icon: HandCoins, anyOf: ["contributions.view", "contributions.collect"] },
-  { title: "Payments", segment: "payments", icon: Receipt, anyOf: ["contributions.view", "contributions.collect"] },
+  { title: "Contributors", segment: "contributors", icon: HandCoins, anyOf: ["see_all_contributions", "collect_contributions"] },
+  { title: "Payments", segment: "payments", icon: Receipt, anyOf: ["see_all_contributions", "collect_contributions"] },
   { title: "Committee", segment: "committee", icon: UsersRound },
-  { title: "Roles", segment: "roles", icon: ShieldCheck, anyOf: ["roles.view"] },
+  { title: "Roles", segment: "roles", icon: ShieldCheck, anyOf: ["view_roles"] },
 ]
 
 export function visibleNav(member: Parameters<typeof can>[0]) {
