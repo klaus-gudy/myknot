@@ -1,7 +1,8 @@
 "use client"
 
 import { useRef } from "react"
-import { Plus, X } from "lucide-react"
+import { Check, Plus, X } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Combobox,
@@ -9,136 +10,192 @@ import {
   ComboboxEmpty,
   ComboboxInput,
   ComboboxItem,
+  ComboboxItemIndicator,
   ComboboxList,
   ComboboxTrigger,
 } from "@/components/ui/combobox"
-import { PERMISSION_CHOICES, broughtBy, searchPermission, type Permission } from "@/lib/permissions"
+import { PERMISSION_CHOICES, broughtBy, offeredPermissions, searchPermission, type Permission } from "@/lib/permissions"
 
 type Choice = (typeof PERMISSION_CHOICES)[number]
 
-/** Permissions, with a search to add more and a button to remove each. */
+/** Why a permission can't be changed: a few words for the list, and a line for under the tags. */
+type Fixed = { short: string; line: string }
+
+/** Tags for what is chosen, and a list to search and pick more. Saves nothing itself. */
 export function PermissionEditor({
-  held,
+  saved,
+  picked,
   mine,
   empty,
   locked,
   covered,
   disabled = false,
-  onAdd,
-  onRemove,
+  onChange,
 }: {
-  held: string[]
+  /** What is stored now. Tags that aren't in it look new. */
+  saved: string[]
+  /** What was chosen. Those that come with one of them are shown too. */
+  picked: string[]
   /** What the person using this may do, and so may change. */
   mine: string[]
-  /** Shown when nothing is held. */
+  /** Shown when nothing is chosen. */
   empty: string
-  /** Another reason why one can't be removed, if there is one. */
+  /** Why one has to stay, if it does. */
   locked?: (permission: Permission) => string | undefined
-  /** What else already gives a permission, so that adding it changes nothing. */
-  covered?: (permission: string) => string | undefined
+  /** The roles that already give a permission, so that choosing it changes nothing. */
+  covered?: (permission: Permission) => string | undefined
   disabled?: boolean
-  onAdd: (permission: string) => void
-  onRemove: (permission: string) => void
+  onChange: (picked: string[]) => void
 }) {
   const addButton = useRef<HTMLButtonElement>(null)
-  const missing = PERMISSION_CHOICES.filter((choice) => !held.includes(choice.permission))
-  const notMine = (permission: string) =>
-    mine.includes(permission) ? undefined : "You can't change this, because you don't have it yourself."
+  const held = offeredPermissions(picked)
+  const chosen = PERMISSION_CHOICES.filter((choice) => held.includes(choice.permission))
 
-  function whyKept(permission: Permission) {
+  function whyFixed(permission: Permission): Fixed | undefined {
+    const roles = covered?.(permission)
+    if (roles) return { short: `from ${roles}`, line: `${permission} comes with ${roles}.` }
     const parent = broughtBy(held, permission)
-    return covered?.(permission) ?? (parent && `Comes with ${parent}.`) ?? notMine(permission) ?? locked?.(permission)
+    if (parent) return { short: `with ${parent}`, line: `${permission} comes with ${parent}.` }
+    if (!mine.includes(permission)) {
+      return { short: "you don't have it", line: `${permission} can't be changed, because you don't have it yourself.` }
+    }
+    const lock = held.includes(permission) ? locked?.(permission) : undefined
+    return lock ? { short: "has to stay", line: `${permission} has to stay. ${lock}` } : undefined
   }
 
+  function toggle(permission: Permission) {
+    if (whyFixed(permission)) return
+    onChange(held.includes(permission) ? picked.filter((p) => p !== permission) : [...picked, permission])
+  }
+
+  const reasons = chosen.flatMap(({ permission }) => whyFixed(permission)?.line ?? [])
+
   return (
-    <div className="grid gap-4">
-      <PermissionList
+    <div className="grid gap-3">
+      <PermissionTags
         held={held}
         empty={empty}
-        note={whyKept}
-        action={(choice) =>
-          whyKept(choice.permission) === undefined && (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`Remove ${choice.permission}`}
+        isNew={(permission) => !saved.includes(permission)}
+        action={(permission) =>
+          whyFixed(permission) === undefined && (
+            <button
+              type="button"
+              aria-label={`Remove ${permission}`}
               disabled={disabled}
+              className="-mr-2 flex size-7 items-center justify-center rounded-full outline-none hover:opacity-70 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
               onClick={() => {
                 // This button is about to go. Without this, keyboard users would start over.
                 addButton.current?.focus()
-                onRemove(choice.permission)
+                toggle(permission)
               }}
             >
-              <X />
-            </Button>
+              <X className="size-3.5" />
+            </button>
           )
         }
       />
-      {missing.length > 0 && (
-        <Combobox<Choice>
-          items={missing}
-          value={null}
-          onValueChange={(choice) => choice && onAdd(choice.permission)}
-          itemToStringLabel={(choice) => choice.permission}
-          filter={(choice, query) => searchPermission(choice, query)}
-          autoHighlight
-        >
-          <ComboboxTrigger
-            ref={addButton}
-            disabled={disabled}
-            render={<Button variant="outline" size="sm" className="w-fit" />}
-          >
-            <Plus />
-            Add permission
-          </ComboboxTrigger>
-          <ComboboxContent aria-label="Add permission">
-            <ComboboxInput placeholder="Search permissions" aria-label="Search permissions" />
-            <ComboboxEmpty>No permission matches.</ComboboxEmpty>
-            <ComboboxList>
-              {(choice: Choice) => {
-                const why = covered?.(choice.permission) ?? notMine(choice.permission)
-                return (
-                  <ComboboxItem key={choice.permission} value={choice} disabled={why !== undefined}>
-                    <span className="block font-medium">{choice.permission}</span>
-                    <span className="block text-muted-foreground">{choice.description}</span>
-                    {why && <span className="block">{why}</span>}
-                  </ComboboxItem>
-                )
-              }}
-            </ComboboxList>
-          </ComboboxContent>
-        </Combobox>
+      {reasons.length > 0 && (
+        <ul className="text-sm wrap-anywhere text-muted-foreground">
+          {reasons.map((reason) => (
+            <li key={reason}>{reason}</li>
+          ))}
+        </ul>
       )}
+      <Combobox<Choice, true>
+        multiple
+        items={PERMISSION_CHOICES}
+        value={chosen}
+        onValueChange={(next) => {
+          const changed = PERMISSION_CHOICES.find((choice) => next.includes(choice) !== chosen.includes(choice))
+          if (changed) toggle(changed.permission)
+        }}
+        itemToStringLabel={(choice) => choice.permission}
+        filter={(choice, query) => searchPermission(choice, query)}
+        autoHighlight
+      >
+        <ComboboxTrigger
+          ref={addButton}
+          disabled={disabled}
+          render={<Button type="button" variant="outline" size="sm" className="w-fit" />}
+        >
+          <Plus />
+          Add permission
+        </ComboboxTrigger>
+        <ComboboxContent aria-label="Permissions" className="w-88">
+          <ComboboxInput placeholder="Search permissions" aria-label="Search permissions" />
+          <ComboboxEmpty>No permission matches.</ComboboxEmpty>
+          <ComboboxList>
+            {(choice: Choice) => {
+              const why = whyFixed(choice.permission)
+              return (
+                <ComboboxItem
+                  key={choice.permission}
+                  value={choice}
+                  disabled={why !== undefined}
+                  className="flex items-center gap-2"
+                >
+                  <span className="flex size-4 shrink-0 items-center">
+                    <ComboboxItemIndicator>
+                      <Check className="size-4" />
+                    </ComboboxItemIndicator>
+                  </span>
+                  <span className="shrink-0">{choice.permission}</span>
+                  {why && <span className="ml-auto truncate text-xs text-muted-foreground">{why.short}</span>}
+                </ComboboxItem>
+              )
+            }}
+          </ComboboxList>
+        </ComboboxContent>
+      </Combobox>
+      <PermissionMeanings />
     </div>
   )
 }
 
-/** What a role or a member may do, with what each permission means. */
-export function PermissionList({
+/** Permissions as tags. */
+export function PermissionTags({
   held,
   empty,
-  note,
+  isNew,
   action,
 }: {
   held: string[]
   empty: string
-  note?: (permission: Permission) => string | undefined
-  action?: (choice: Choice) => React.ReactNode
+  isNew?: (permission: Permission) => boolean
+  action?: (permission: Permission) => React.ReactNode
 }) {
   const choices = PERMISSION_CHOICES.filter((choice) => held.includes(choice.permission))
   if (choices.length === 0) return <p className="text-sm text-muted-foreground">{empty}</p>
   return (
-    <ul className="divide-y text-sm">
-      {choices.map((choice) => (
-        <li key={choice.permission} className="flex items-start justify-between gap-3 py-3 first:pt-0">
-          <div>
-            <p className="font-medium">{choice.permission}</p>
-            <p className="text-muted-foreground">{choice.description}</p>
-            {note?.(choice.permission) && <p>{note(choice.permission)}</p>}
-          </div>
-          {action?.(choice)}
+    <ul className="flex flex-wrap gap-2" aria-label="Permissions">
+      {choices.map(({ permission }) => (
+        <li key={permission}>
+          <Badge variant={isNew?.(permission) ? "default" : "secondary"} className="h-7 px-2.5">
+            {permission}
+            {isNew?.(permission) && <span className="sr-only">, not saved yet</span>}
+            {action?.(permission)}
+          </Badge>
         </li>
       ))}
     </ul>
+  )
+}
+
+/** What every tag allows, for those who want to know. */
+export function PermissionMeanings() {
+  return (
+    <details className="text-sm">
+      <summary className="w-fit cursor-pointer text-muted-foreground underline-offset-4 hover:underline">
+        What do these mean?
+      </summary>
+      <dl className="mt-3 grid gap-3">
+        {PERMISSION_CHOICES.map(({ permission, description }) => (
+          <div key={permission}>
+            <dt className="font-medium">{permission}</dt>
+            <dd className="text-muted-foreground">{description}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
   )
 }
