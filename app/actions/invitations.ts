@@ -16,12 +16,26 @@ type InviteFormErrors = {
   phone: string;
   roleId: string;
 };
-/** `phone` is the stored form, for links. `phoneText` is for showing. */
-type InviteCreated = { status: "created"; token: string; phone: string; phoneText: string; roleName: string };
+/**
+ * `phone` is the stored form, for links. `phoneText` is for showing. `replaced`
+ * says who sent the invite whose link this one ended, if that was someone else.
+ */
+type InviteCreated = {
+  status: "created";
+  token: string;
+  phone: string;
+  phoneText: string;
+  roleName: string;
+  replaced?: string;
+};
 export type CreateInviteState = InviteFormErrors | InviteCreated | undefined;
 
 const requireInviter = (slug: string) => requirePermission(slug, "invite_members", "invite members");
 
+/**
+ * Makes an invite link for a phone number. It replaces an open invite for the
+ * same number, but someone else's only for those who may cancel everyone's.
+ */
 export async function createInvitation(
   slug: string,
   _state: CreateInviteState,
@@ -58,12 +72,18 @@ export async function createInvitation(
   // Links can't be shown again (only their hash is stored), so inviting the
   // same number again replaces the old link.
   const token = generateToken();
-  await prisma.$transaction([
-    prisma.invitation.updateMany({
-      where: { eventId: event.id, phone, status: "PENDING" },
-      data: { status: "REVOKED" },
-    }),
-    prisma.invitation.create({
+  const pending = { eventId: event.id, phone, status: "PENDING" } as const;
+  const { refused, replaced } = await prisma.$transaction(async (tx) => {
+    // One invite at a time per event, so two people inviting the same number at once can't miss each other's.
+    await tx.$queryRaw`SELECT 1 FROM "Event" WHERE "id" = ${event.id} FOR NO KEY UPDATE`;
+    const theirs = await tx.invitation.findFirst({
+      where: { ...pending, invitedById: { not: session.userId }, expiresAt: { gt: new Date() } },
+      select: { invitedBy: { select: { name: true } } },
+    });
+    if (theirs && !can(me, "cancel_all_invitations")) return { refused: true };
+
+    await tx.invitation.updateMany({ where: pending, data: { status: "REVOKED" } });
+    await tx.invitation.create({
       data: {
         eventId: event.id,
         phone,
@@ -72,11 +92,20 @@ export async function createInvitation(
         invitedById: session.userId,
         expiresAt: new Date(Date.now() + INVITE_TTL_MS),
       },
-    }),
-  ]);
+    });
+    return { replaced: theirs ? (theirs.invitedBy.name ?? "someone else") : undefined };
+  });
+  if (refused) {
+    return {
+      status: "error",
+      fieldErrors: { phone: "Someone else already invited this number. Ask them or the owner to cancel that invite first." },
+      phone: rawPhone,
+      roleId,
+    };
+  }
 
   revalidatePath(`/e/${slug}/committee`);
-  return { status: "created", token, phone, phoneText: formatPhone(phone), roleName: role.name };
+  return { status: "created", token, phone, phoneText: formatPhone(phone), roleName: role.name, replaced };
 }
 
 /** Cancels an open invite: one's own, or anyone's with the permission for that. */
