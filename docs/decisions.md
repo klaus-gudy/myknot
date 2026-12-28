@@ -27,7 +27,7 @@ From ticket [006](tickets/006-simpler-collecting.md), after the owner tried the 
 
 ## 2026-12-27: Payments have their own page, beside the pledges they go towards
 
-From ticket [005](tickets/005-payments-page.md). Built on 2026-12-28:
+From ticket [005](tickets/005-payments-page.md). Built on 2026-12-27:
 
 - Whoever sees a contributor sees their payments, on the Payments page too. Collectors see only those of their own people.
 - Beside each payment is where the pledge stands now, not what was left at the time. That stays right after a void or a changed pledge.
