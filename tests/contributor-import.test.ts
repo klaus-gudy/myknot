@@ -186,7 +186,7 @@ describe("importing", () => {
     const member = await addMember(world.event, "Member");
     await prisma.membership.updateMany({
       where: { userId: member.id },
-      data: { extraPermissions: ["contributions.record"] satisfies Permission[] },
+      data: { extraPermissions: ["handle_contribution"] satisfies Permission[] },
     });
     await signInAs(member);
     await run("New One\t0712000003");
