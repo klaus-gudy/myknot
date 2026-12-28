@@ -5,6 +5,7 @@ import { contributionsChanged, requirePermission } from "@/lib/action-context";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { AMOUNT_ERROR, parseAmount } from "@/lib/money";
 import { PHONE_ERROR, normalizePhone } from "@/lib/phone";
+import { markCompletingPayments } from "@/lib/pledge-completion";
 import { MAX_PER_HOUR, findWorkingLink, generateLinkCode } from "@/lib/pledges";
 import { prisma } from "@/lib/prisma";
 
@@ -113,6 +114,7 @@ export async function submitPledge(
       where: { eventId_phone: person },
       select: { id: true, pledgeRequests: { orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1 } },
     });
+    if (added.count === 0) await markCompletingPayments(tx, eventId, id);
     // The same form sent twice, by a double tap or a lost connection, is one pledge.
     const last = pledgeRequests[0];
     if (last?.linkId !== link.id || last.amount !== data.amount || last.name !== data.name) {
