@@ -1,8 +1,9 @@
 "use client"
 
 import { useActionState, useState, useTransition } from "react"
-import { Pencil, Plus, Trash2 } from "lucide-react"
+import { MoreHorizontal, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react"
 import { createRole, deleteRole, renameRole, type RoleNameState } from "@/app/actions/roles"
+import { EventLink } from "@/components/event/page-area"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -13,56 +14,17 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 
 /** Adds a role, then opens its page to choose what it allows. */
 export function CreateRoleDialog({ slug }: { slug: string }) {
-  return (
-    <NameDialog
-      trigger={<Button />}
-      icon={<Plus />}
-      button="New role"
-      title="New role"
-      description="It starts with no permissions. You choose them next."
-      submitText="Create role"
-      pendingText="Creating…"
-      save={createRole.bind(null, slug)}
-    />
-  )
-}
-
-export function RenameRoleDialog({ slug, role }: { slug: string; role: { id: string; name: string } }) {
-  return (
-    <NameDialog
-      trigger={<Button variant="outline" size="sm" />}
-      icon={<Pencil />}
-      button="Rename"
-      title={`Rename ${role.name}`}
-      description="Everyone with this role keeps it, under the new name."
-      submitText="Save"
-      pendingText="Saving…"
-      name={role.name}
-      save={renameRole.bind(null, slug, role.id)}
-    />
-  )
-}
-
-type NameFormProps = {
-  title: string
-  description: string
-  submitText: string
-  pendingText: string
-  name?: string
-  save: (state: RoleNameState, formData: FormData) => Promise<RoleNameState>
-}
-
-function NameDialog({
-  trigger,
-  icon,
-  button,
-  ...form
-}: NameFormProps & { trigger: React.ReactElement; icon: React.ReactNode; button: string }) {
   const [open, setOpen] = useState(false)
   // A fresh form (and action state) every time the dialog opens.
   const [formKey, setFormKey] = useState(0)
@@ -74,18 +36,111 @@ function NameDialog({
         if (next) setFormKey((k) => k + 1)
       }}
     >
-      <DialogTrigger render={trigger}>
-        {icon}
-        {button}
+      <DialogTrigger render={<Button />}>
+        <Plus />
+        New role
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
-        <NameForm key={formKey} {...form} onSaved={() => setOpen(false)} />
+        <NameForm
+          key={formKey}
+          title="New role"
+          description="It starts with no permissions. You choose them next."
+          submitText="Create role"
+          pendingText="Creating…"
+          save={createRole.bind(null, slug)}
+          onSaved={() => setOpen(false)}
+        />
       </DialogContent>
     </Dialog>
   )
 }
 
-function NameForm({ title, description, submitText, pendingText, name, save, onSaved }: NameFormProps & { onSaved: () => void }) {
+type Role = { id: string; name: string }
+/** What deleting the role would do, from `checkDelete`. */
+type Deletion = { invites: number; invitesWillGive: string; refused?: string }
+
+/** The menu at the end of a role's row. Without `deletion`, for those who may only look, it only opens the role. */
+export function RoleActions({ slug, role, deletion }: { slug: string; role: Role; deletion?: Deletion | null }) {
+  const [renaming, setRenaming] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  // A fresh form or message every time a dialog opens.
+  const [formKey, setFormKey] = useState(0)
+
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${role.name}`} />}>
+          <MoreHorizontal />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-auto">
+          <DropdownMenuItem render={<EventLink href={`/e/${slug}/roles/${role.id}`} />}>
+            <ShieldCheck />
+            View permissions
+          </DropdownMenuItem>
+          {deletion && (
+            <>
+              <DropdownMenuItem
+                onClick={() => {
+                  setFormKey((k) => k + 1)
+                  setRenaming(true)
+                }}
+              >
+                <Pencil />
+                Rename
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                variant="destructive"
+                onClick={() => {
+                  setFormKey((k) => k + 1)
+                  setDeleting(true)
+                }}
+              >
+                <Trash2 />
+                Delete
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      {deletion && (
+        <>
+          <Dialog open={renaming} onOpenChange={setRenaming}>
+            <DialogContent className="sm:max-w-md">
+              <NameForm
+                key={formKey}
+                title={`Rename ${role.name}`}
+                description="Everyone with this role keeps it, under the new name."
+                submitText="Save"
+                pendingText="Saving…"
+                name={role.name}
+                save={renameRole.bind(null, slug, role.id)}
+                onSaved={() => setRenaming(false)}
+              />
+            </DialogContent>
+          </Dialog>
+          <Dialog open={deleting} onOpenChange={setDeleting}>
+            <DialogContent className="sm:max-w-md">
+              <DeleteRole key={formKey} slug={slug} role={role} {...deletion} onClose={() => setDeleting(false)} />
+            </DialogContent>
+          </Dialog>
+        </>
+      )}
+    </>
+  )
+}
+
+type NameFormProps = {
+  title: string
+  description: string
+  submitText: string
+  pendingText: string
+  name?: string
+  save: (state: RoleNameState, formData: FormData) => Promise<RoleNameState>
+  onSaved: () => void
+}
+
+function NameForm({ title, description, submitText, pendingText, name, save, onSaved }: NameFormProps) {
   const [state, action, pending] = useActionState<RoleNameState, FormData>(async (previous, formData) => {
     const next = await save(previous, formData)
     if (next?.status === "saved") onSaved()
@@ -123,71 +178,52 @@ function NameForm({ title, description, submitText, pendingText, name, save, onS
 }
 
 /** Deletes a role after confirming, or says why it can't be deleted. */
-export function DeleteRoleDialog({
+function DeleteRole({
   slug,
   role,
   invites,
   invitesWillGive,
   refused,
-}: {
-  slug: string
-  role: { id: string; name: string }
-  /** How many open invites give this role, and the role they would give instead. */
-  invites: number
-  invitesWillGive: string
-  refused?: string
-}) {
-  const [open, setOpen] = useState(false)
+  onClose,
+}: Deletion & { slug: string; role: Role; onClose: () => void }) {
   const [error, setError] = useState<string>()
   const [pending, startTransition] = useTransition()
   const why = refused ?? error
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next)
-        if (next) setError(undefined)
-      }}
-    >
-      <DialogTrigger render={<Button variant="outline" size="sm" />}>
-        <Trash2 />
-        Delete
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="wrap-anywhere">
-            {why ? `${role.name} can't be deleted` : `Delete ${role.name}?`}
-          </DialogTitle>
-          <DialogDescription>
-            {why ??
-              `${
-                invites > 0
-                  ? `${invites === 1 ? "1 invite is" : `${invites} invites are`} waiting with this role, and will give ${invitesWillGive} instead. `
-                  : ""
-              }This can't be undone.`}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="outline" disabled={pending} onClick={() => setOpen(false)}>
-            {why ? "Close" : "Cancel"}
+    <>
+      <DialogHeader>
+        <DialogTitle className="wrap-anywhere">
+          {why ? `${role.name} can't be deleted` : `Delete ${role.name}?`}
+        </DialogTitle>
+        <DialogDescription>
+          {why ??
+            `${
+              invites > 0
+                ? `${invites === 1 ? "1 invite is" : `${invites} invites are`} waiting with this role, and will give ${invitesWillGive} instead. `
+                : ""
+            }This can't be undone.`}
+        </DialogDescription>
+      </DialogHeader>
+      <DialogFooter>
+        <Button variant="outline" disabled={pending} onClick={onClose}>
+          {why ? "Close" : "Cancel"}
+        </Button>
+        {!why && (
+          <Button
+            variant="destructive"
+            disabled={pending}
+            onClick={() =>
+              startTransition(async () => {
+                const result = await deleteRole(slug, role.id)
+                setError(result?.error)
+              })
+            }
+          >
+            {pending ? "Deleting…" : "Delete role"}
           </Button>
-          {!why && (
-            <Button
-              variant="destructive"
-              disabled={pending}
-              onClick={() =>
-                startTransition(async () => {
-                  const result = await deleteRole(slug, role.id)
-                  setError(result?.error)
-                })
-              }
-            >
-              {pending ? "Deleting…" : "Delete role"}
-            </Button>
-          )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        )}
+      </DialogFooter>
+    </>
   )
 }
