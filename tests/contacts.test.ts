@@ -151,7 +151,7 @@ describe("importing contacts", () => {
 
     expect(await previewImport(event.slug, list)).toMatchObject({ rows: [{ result: "skip" }, { result: "add", values: { phone: "0713 000 111" } }] });
     expect(await prisma.contributor.count()).toBe(1);
-    expect(await importContributors(event.slug, list)).toEqual({ added: 1, left: 1 });
+    expect(await importContributors(event.slug, list)).toEqual({ added: 1, filled: 0, left: 1 });
     expect(await prisma.contributor.findUnique({ where: { id: known.id } })).toEqual(known);
     expect(await prisma.contributor.findFirst({ where: { name: "Baraka" } })).toMatchObject({
       phone: "+255713000111",
