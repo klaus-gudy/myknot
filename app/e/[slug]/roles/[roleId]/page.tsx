@@ -9,7 +9,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { requireRoleView } from "@/lib/event-context";
 import { onlyWayToManage } from "@/lib/member-roles";
 import { PERMISSIONS, can, offeredPermissions } from "@/lib/permissions";
-import { getRole, whyNotDelete } from "@/lib/roles";
+import { prisma } from "@/lib/prisma";
+import { checkDelete, getRole } from "@/lib/roles";
 
 // The page before stays until this one is ready: see components/event/page-area.tsx.
 export const instant = false;
@@ -23,6 +24,7 @@ export default async function RolePage({ params }: PageProps<"/e/[slug]/roles/[r
   if (!role) notFound();
 
   const canManage = can(me, "roles.manage");
+  const deletion = canManage ? await checkDelete(prisma, me, event.id, role.id) : null;
   const held = offeredPermissions(role.permissions);
   const count = role.members.length;
   const affected =
@@ -52,12 +54,9 @@ export default async function RolePage({ params }: PageProps<"/e/[slug]/roles/[r
           {canManage && (
             <div className="flex gap-2">
               <RenameRoleDialog slug={event.slug} role={{ id: role.id, name: role.name }} />
-              <DeleteRoleDialog
-                slug={event.slug}
-                role={{ id: role.id, name: role.name }}
-                invitesWaiting={role.invitesWaiting}
-                refused={whyNotDelete(me, role)}
-              />
+              {deletion && (
+                <DeleteRoleDialog slug={event.slug} role={{ id: role.id, name: role.name }} {...deletion} />
+              )}
             </div>
           )}
         </div>
