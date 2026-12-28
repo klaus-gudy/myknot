@@ -73,10 +73,7 @@ Outcome: real events can use it safely. Includes phone verification by code (OTP
 ## Unscheduled
 
 - Upgrading to Prisma 8, which also clears the current `npm audit` warnings.
-- Members leaving or being removed. The data model supports this; there is no screen. When building it, also fix `app/page.tsx`: someone who loses access to their active event is sent to onboarding even if they belong to other events.
+- Members leaving or being removed. The data model supports this; there is no screen.
 - Transferring ownership of an event.
-- The dashboard step "Invite your committee" is shown and linked for members who cannot invite. Hide it for them.
 - Invite links carry the token in the address. Before launch, make sure the production server or proxy does not write those addresses to its access logs.
-- "Record payment" needs HTTPS or localhost, because it uses `crypto.randomUUID`. It won't open on a phone that visits a plain `http://` address.
-- A friendlier "not found" page with a way back. Today it is the plain Next.js one.
 - A history of who changed which permission. Worth a look before launch.
