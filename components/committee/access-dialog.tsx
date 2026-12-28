@@ -81,20 +81,21 @@ export function AccessDialog(props: Props) {
 function AccessForm({ slug, member, roles, extras, onDone }: Props & { onDone: () => void }) {
   const [roleIds, setRoleIds] = useState(member.roleIds)
   const given = offeredPermissions(extras?.given ?? [])
-  const [chosen, setChosen] = useState(given)
+  const [picked, setPicked] = useState<string[]>(given)
+  const chosen = offeredPermissions(picked)
   const [error, setError] = useState<string>()
   const [pending, startTransition] = useTransition()
 
   function change(permissions: string[]) {
     setError(undefined)
-    setChosen(offeredPermissions(permissions))
+    setPicked(permissions)
   }
 
   // Follows the ticks above, so an extra shows as covered as soon as a role covers it.
   const heldRoles = (extras?.allowedBy ?? []).filter((role) => roleIds.includes(role.id))
   const coveredBy = (permission: string) => {
     const names = heldRoles.filter((r) => combinePermissions(r.permissions).includes(permission)).map((r) => r.name)
-    return names.length > 0 ? `Comes with ${names.join(" and ")}.` : undefined
+    return names.length > 0 ? names.join(" and ") : undefined
   }
 
   function save() {
@@ -144,13 +145,13 @@ function AccessForm({ slug, member, roles, extras, onDone }: Props & { onDone: (
             <FieldLegend>Extra permissions</FieldLegend>
             <FieldDescription>Only for {member.name}. They stay when their roles change.</FieldDescription>
             <PermissionEditor
-              held={chosen}
+              saved={given}
+              picked={picked}
               mine={extras.mine}
               empty="None. They may do only what their roles allow."
               covered={coveredBy}
               disabled={pending}
-              onAdd={(permission) => change([...chosen, permission])}
-              onRemove={(permission) => change(chosen.filter((p) => p !== permission))}
+              onChange={change}
             />
           </FieldSet>
         )}
