@@ -2,7 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import { notFound } from "next/navigation";
 import { EventLink } from "@/components/event/page-area";
 import { PageHeading } from "@/components/event/page-heading";
-import { PermissionList } from "@/components/permissions/permission-editor";
+import { PermissionMeanings, PermissionTags } from "@/components/permissions/permission-editor";
 import { DeleteRoleDialog, RenameRoleDialog } from "@/components/permissions/role-dialogs";
 import { RolePermissions } from "@/components/permissions/role-permissions";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,7 +15,7 @@ import { checkDelete, getRole } from "@/lib/roles";
 // The page before stays until this one is ready: see components/event/page-area.tsx.
 export const instant = false;
 
-const EMPTY = "Members with only this role can see the event, and nothing more.";
+const EMPTY = "No permissions. Members with only this role can see the event, and nothing more.";
 
 export default async function RolePage({ params }: PageProps<"/e/[slug]/roles/[roleId]">) {
   const { slug, roleId } = await params;
@@ -27,12 +27,6 @@ export default async function RolePage({ params }: PageProps<"/e/[slug]/roles/[r
   const deletion = canManage ? await checkDelete(prisma, me, event.id, role.id) : null;
   const held = offeredPermissions(role.permissions);
   const count = role.members.length;
-  const affected =
-    count === 0
-      ? "Nobody has this role yet."
-      : count === 1
-        ? "A change applies at once to the 1 member with this role."
-        : `A change applies at once to the ${count} members with this role.`;
 
   return (
     <>
@@ -66,20 +60,23 @@ export default async function RolePage({ params }: PageProps<"/e/[slug]/roles/[r
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Permissions</CardTitle>
-            {canManage && <CardDescription>{affected}</CardDescription>}
           </CardHeader>
           <CardContent>
             {canManage ? (
               <RolePermissions
                 slug={event.slug}
                 roleId={role.id}
-                held={held}
+                saved={held}
                 mine={PERMISSIONS.filter((p) => can(me, p))}
                 isOnlyWay={!me.isOwner && onlyWayToManage(membership, role.id)}
+                memberCount={count}
                 empty={EMPTY}
               />
             ) : (
-              <PermissionList held={held} empty={EMPTY} />
+              <div className="grid gap-3">
+                <PermissionTags held={held} empty={EMPTY} />
+                <PermissionMeanings />
+              </div>
             )}
           </CardContent>
         </Card>
