@@ -1,7 +1,7 @@
 import { HandCoins } from "lucide-react";
 import { MyLinkDialog } from "@/components/pledges/my-link-dialog";
 import { buttonVariants } from "@/components/ui/button";
-import { AddContributorsMenu } from "@/components/contributors/add-contributors-menu";
+import { AddContributorButton } from "@/components/contributors/add-contributor-button";
 import { ContributorActions } from "@/components/contributors/contributor-actions";
 import { PledgeProgress } from "@/components/contributors/status-badge";
 import { EventLink } from "@/components/event/page-area";
@@ -19,18 +19,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { findCollector, listCollectors, memberName } from "@/lib/collectors";
 import { editableContributors } from "@/lib/contributor-access";
 import { CONTRIBUTOR_COLUMNS } from "@/lib/contributor-sort";
-import { NOT_ASSIGNED, contributorsHref, readCollector } from "@/lib/contributor-views";
-import { pageOfContributors } from "@/lib/contributors";
 import { requireContributorView } from "@/lib/event-context";
-import { listHref, readListParams } from "@/lib/list-params";
-import { readSort, sortedHref } from "@/lib/list-sort";
 import { formatPlainAmount } from "@/lib/money";
-import { pledgeStanding } from "@/lib/payment-list";
+import { readPeoplePage } from "@/lib/people-page";
 import { can } from "@/lib/permissions";
-import { formatPhone } from "@/lib/phone";
 import { findOwnLinkCode } from "@/lib/pledges";
 
 type Props = PageProps<"/e/[slug]/contributors">;
@@ -41,7 +35,6 @@ export const instant = false;
 export default async function ContributorsPage({ params, searchParams }: Props) {
   const { slug } = await params;
   const { event, me, scope: visible } = await requireContributorView(slug);
-  const query = await searchParams;
   const onlyOwn = visible !== "everyone";
   const editable = editableContributors(me);
   const path = `/e/${event.slug}/contributors`;
@@ -57,47 +50,22 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
         {collects && (
           <MyLinkDialog slug={event.slug} eventName={event.name} code={await findOwnLinkCode(event.id, me.userId)} />
         )}
-        {editable && <AddContributorsMenu slug={event.slug} />}
+        {editable && <AddContributorButton slug={event.slug} />}
       </div>
     </div>
   );
 
-  // Those who see everyone choose whose people to look at. Collectors have only their own.
-  const askedMember = onlyOwn ? undefined : readCollector(query);
-  const filter = askedMember ? await findCollector(event.id, askedMember) : null;
-  const member = filter ? askedMember : undefined;
-  const scope = filter?.scope ?? visible;
-  const showsCollector = !onlyOwn;
-  const unsortedPath = contributorsHref(path, member);
-  const sort = readSort(query, CONTRIBUTOR_COLUMNS);
-  const listPath = sortedHref(unsortedPath, sort);
-
-  const { search, page: asked, pageSize } = readListParams(query);
-  const canRecord = can(me, "handle_contribution");
-  const [found, collectors] = await Promise.all([
-    pageOfContributors(event.id, scope, { search, page: asked, pageSize }, sort),
-    canRecord || showsCollector ? listCollectors(event.id) : [],
-  ]);
-  const { total, matches, page, pageCount } = found;
-  const contributors = found.contributors.map(({ collector, ...c }) => ({
-    ...c,
-    phone: c.phone && formatPhone(c.phone),
-    standing: pledgeStanding(c.pledgeAmount, c.paid),
-    collectorName: collector ? memberName(collector) : "Not assigned",
-  }));
-  // Someone who may no longer collect can still have people, and be chosen from the dashboard.
-  const choosable =
-    filter && member && member !== NOT_ASSIGNED && !collectors.some((c) => c.userId === member)
-      ? [...collectors, { userId: member, name: filter.name }]
-      : collectors;
-  const choice = (value: string, label: string, to?: string) => ({
-    value,
-    label,
-    href: listHref(sortedHref(contributorsHref(path, to), sort), { search, page: 1, pageSize }),
+  const { people: contributors, total, matches, page, pageCount, ...view } = await readPeoplePage({
+    eventId: event.id,
+    me,
+    visible,
+    list: "contributors",
+    path,
+    columns: CONTRIBUTOR_COLUMNS,
+    query: await searchParams,
   });
-  const mine = choosable.some((c) => c.userId === me.userId) ? [choice(me.userId, "My people", me.userId)] : [];
-  const sorting = { path: unsortedPath, sort, search, pageSize };
-  const isMine = scope !== "everyone" && scope.collectorId === me.userId;
+  const { filter, isMine, search, pageSize, sort, sorting, listPath, collectedBy, moveTo, canRecord } = view;
+  const showsCollector = collectedBy !== null;
 
   return (
     <>
@@ -109,13 +77,13 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
             <div className="flex size-12 items-center justify-center rounded-full bg-muted">
               <HandCoins className="size-6 text-muted-foreground" />
             </div>
-            <h2 className="font-medium">{isMine ? "No people of your own yet" : "No contributors yet"}</h2>
+            <h2 className="font-medium">{isMine ? "None of your people have pledged yet" : "No contributors yet"}</h2>
             <p className="max-w-sm text-sm text-muted-foreground">
               {isMine
-                ? "Send your people your link to pledge themselves, import a list you have, or add them one by one."
+                ? "They show here once they pledge or pay. Send them your link, or add the people you want to ask on Leads."
                 : editable
-                  ? "Add the people supporting this event and what each of them has promised."
-                  : "Contributors will show here once members add them."}
+                  ? "People show here once they pledge or pay. Add those you still want to ask on Leads."
+                  : "People show here once they pledge or pay."}
             </p>
             {filter && (
               <EventLink
@@ -140,21 +108,8 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
               </CardDescription>
             </div>
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-              {showsCollector && (
-                <ListFilter
-                  label="Collected by"
-                  value={member ?? "anyone"}
-                  choices={[
-                    choice("anyone", "Collected by anyone"),
-                    ...mine,
-                    ...choosable
-                      .filter((c) => c.userId !== me.userId)
-                      .map(({ userId, name }) => choice(userId, name, userId)),
-                    choice(NOT_ASSIGNED, "Not assigned", NOT_ASSIGNED),
-                  ]}
-                />
-              )}
-              <ListSearch key={unsortedPath} path={listPath} search={search} pageSize={pageSize} label="Search name or phone" />
+              {collectedBy && <ListFilter label="Collected by" {...collectedBy} />}
+              <ListSearch key={view.unsortedPath} path={listPath} search={search} pageSize={pageSize} label="Search name or phone" />
             </div>
           </CardHeader>
           <CardContent>
@@ -255,7 +210,7 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
                     {editable && (
                       <TableCell>
                         {(editable === "everyone" || c.collectorId === editable.collectorId) && (
-                          <ContributorActions slug={event.slug} contributor={c} collectors={canRecord ? collectors : undefined} canRecord={canRecord} />
+                          <ContributorActions slug={event.slug} contributor={c} collectors={moveTo} canRecord={canRecord} />
                         )}
                       </TableCell>
                     )}
