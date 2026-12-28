@@ -1,6 +1,7 @@
 "use client"
 
 import { useActionState, useState } from "react"
+import { Ban, MoreHorizontal } from "lucide-react"
 import { voidPayment, type VoidFormState } from "@/app/actions/payments"
 import { Button } from "@/components/ui/button"
 import {
@@ -10,8 +11,13 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 
@@ -19,41 +25,56 @@ import { Input } from "@/components/ui/input"
 type Payment = { id: string; from: string; amount: string; time: string; voided: boolean }
 
 /**
- * The Void button and its dialog. Render it for voided payments too: it shows
- * no button, but if someone else voided the payment first, the dialog stays
- * open to say so when the list refreshes behind it.
+ * A red three-dot button, its menu, and the dialog that voids. Render it for
+ * voided payments too: it shows no button, but if someone else voided the
+ * payment first, the dialog stays open to say so when the list refreshes
+ * behind it.
  */
-export function VoidPaymentDialog({ slug, payment }: { slug: string; payment: Payment }) {
+export function VoidPaymentMenu({ slug, payment }: { slug: string; payment: Payment }) {
   const [open, setOpen] = useState(false)
   // A fresh form (and action state) every time the dialog opens.
   const [formKey, setFormKey] = useState(0)
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next)
-        if (next) setFormKey((k) => k + 1)
-      }}
-    >
+    <>
       {!payment.voided && (
-        <DialogTrigger
-          render={
-            <Button variant="ghost" size="sm" aria-label={`Void ${payment.amount} from ${payment.from}, ${payment.time}`} />
-          }
-        >
-          Void
-        </DialogTrigger>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant="destructive"
+                size="icon-sm"
+                aria-label={`Actions for ${payment.amount} from ${payment.from}, ${payment.time}`}
+              />
+            }
+          >
+            <MoreHorizontal />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-auto">
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={() => {
+                setFormKey((k) => k + 1)
+                setOpen(true)
+              }}
+            >
+              <Ban />
+              Void payment
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       )}
-      <DialogContent className="sm:max-w-md">
-        <VoidForm
-          key={formKey}
-          payment={payment}
-          save={voidPayment.bind(null, slug, payment.id)}
-          onSaved={() => setOpen(false)}
-        />
-      </DialogContent>
-    </Dialog>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-md">
+          <VoidForm
+            key={formKey}
+            payment={payment}
+            save={voidPayment.bind(null, slug, payment.id)}
+            onSaved={() => setOpen(false)}
+          />
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }
 
