@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useTransition } from "react"
-import { ArrowRightLeft, HandCoins, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
+import { ArrowRightLeft, HandCoins, HandHeart, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
 import { deleteContributor, updateContributor } from "@/app/actions/contributors"
 import { MoveContributorForm } from "@/components/contributors/move-contributor-form"
 import { ContributorForm } from "@/components/contributors/contributor-form"
@@ -22,6 +22,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { listOf } from "@/lib/contributor-access"
 import { amountInputValue, formatAmount } from "@/lib/money"
 
 type Contributor = {
@@ -31,10 +32,11 @@ type Contributor = {
   pledgeAmount: number
   collectorId: string | null
   standing: string
+  paid: number
   owed: number
 }
 
-/** The menu at the end of a contributor's row: record a payment, edit, move to another member, or delete after confirming. */
+/** The menu at the end of a contributor's or lead's row: add a lead's pledge, record a payment, edit, move to another member, or delete after confirming. */
 export function ContributorActions({
   slug,
   contributor,
@@ -47,6 +49,8 @@ export function ContributorActions({
   collectors?: { userId: string; name: string }[]
   canRecord: boolean
 }) {
+  const isLead = listOf(contributor) === "leads"
+  const [pledging, setPledging] = useState(false)
   const [recording, setRecording] = useState(false)
   const [moving, setMoving] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -65,6 +69,17 @@ export function ContributorActions({
           <MoreHorizontal />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-auto">
+          {isLead && (
+            <DropdownMenuItem
+              onClick={() => {
+                setFormKey((k) => k + 1)
+                setPledging(true)
+              }}
+            >
+              <HandHeart />
+              Add pledge
+            </DropdownMenuItem>
+          )}
           {canRecord && (
             <DropdownMenuItem
               onClick={() => {
@@ -106,6 +121,22 @@ export function ContributorActions({
         </DropdownMenuContent>
       </DropdownMenu>
 
+      <Dialog open={pledging} onOpenChange={setPledging}>
+        <DialogContent className="sm:max-w-md">
+          <ContributorForm
+            key={formKey}
+            fields="pledge"
+            title={`Add a pledge for ${contributor.name}`}
+            description="They move to Contributors."
+            submitText="Add pledge"
+            pendingText="Saving…"
+            save={updateContributor.bind(null, slug, contributor.id)}
+            initial={{ name: contributor.name, phone: contributor.phone ?? "", pledge: "" }}
+            onSaved={() => setPledging(false)}
+          />
+        </DialogContent>
+      </Dialog>
+
       {canRecord && (
         <Dialog open={recording} onOpenChange={setRecording}>
           <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
@@ -123,7 +154,15 @@ export function ContributorActions({
         <DialogContent className="sm:max-w-md">
           <ContributorForm
             key={formKey}
-            title="Edit contributor"
+            fields="all"
+            title={isLead ? "Edit lead" : "Edit contributor"}
+            pledgeNote={
+              isLead
+                ? "Leave empty if they haven't promised an amount yet."
+                : contributor.pledgeAmount > 0 && contributor.paid === 0
+                  ? "If you empty this, they go back to Leads."
+                  : undefined
+            }
             description="Changes show for everyone who can see contributions."
             submitText="Save changes"
             pendingText="Saving…"
