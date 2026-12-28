@@ -43,6 +43,12 @@ export function requireId(id: unknown, what: string): string {
   return id;
 }
 
+/** A list of ids, each once. */
+export function requireIds(ids: unknown, what: string): string[] {
+  if (!Array.isArray(ids)) throw new Error(`Invalid ${what} ids`);
+  return [...new Set(ids.map((id) => requireId(id, what)))];
+}
+
 /** Only permissions offered on screen can be chosen. */
 export function requireChoices(chosen: unknown): string[] {
   if (!Array.isArray(chosen) || !chosen.every((p) => PERMISSION_CHOICES.some((choice) => choice.permission === p))) {
