@@ -23,7 +23,7 @@ export default async function PaymentsPage({ params, searchParams }: Props) {
   const { slug } = await params;
   const { event, me, scope } = await requireContributorView(slug);
   const onlyOwn = scope !== "everyone";
-  const canRecord = can(me, "contributions.record");
+  const canRecord = can(me, "handle_contribution");
   const path = `/e/${event.slug}/payments`;
   const contributorsPath = `/e/${event.slug}/contributors`;
 
