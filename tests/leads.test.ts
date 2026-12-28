@@ -7,11 +7,11 @@ import type { PeopleList } from "@/lib/contributor-access";
 import { listOf } from "@/lib/contributor-access";
 import { listContributors, pageOfContributors } from "@/lib/contributors";
 import { getDashboardFigures } from "@/lib/dashboard";
-import { requireContributorView } from "@/lib/event-context";
+import { requirePeopleView } from "@/lib/event-context";
 import { readPeoplePage } from "@/lib/people-page";
 import { generateLinkCode } from "@/lib/pledges";
 import { prisma } from "@/lib/prisma";
-import { addMember, createEvent, signInAs, signOut } from "./helpers";
+import { SEES_EVERYONES, addOverseer, addMember, createEvent, signInAs, signOut } from "./helpers";
 
 type User = { id: string };
 
@@ -151,7 +151,7 @@ describe("adding", () => {
     await signInAs(await addMember(world.event, role));
     await expect(lead({ name: "Zawadi", phone: "0712 000 009" })).rejects.toThrow("Not allowed");
     await expect(importContributors(world.event.slug, "Zawadi\t0712000009")).rejects.toThrow("Not allowed");
-    await expect(requireContributorView(world.event.slug)).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
+    await expect(requirePeopleView(world.event.slug, "contributors")).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
     expect(await pages()).toEqual(START);
   });
 
@@ -203,7 +203,7 @@ describe("importing", () => {
     });
     await prisma.membership.updateMany({
       where: { userId: world.neema.id },
-      data: { extraPermissions: ["see_all_contributions"] },
+      data: { extraPermissions: SEES_EVERYONES },
     });
     expect(await importContributors(world.event.slug, list)).toEqual({ added: 0, filled: 1, left: 1 });
     expect(await prisma.contributor.findUnique({ where: { id: world.musa.id } })).toEqual(world.musa);
@@ -222,7 +222,7 @@ describe("importing", () => {
 describe("the leads page", () => {
   async function pageFor(user: User, query: Record<string, string> = {}, list: PeopleList = "leads") {
     await signInAs(user);
-    const { event, me, scope: visible } = await requireContributorView(world.event.slug);
+    const { event, me, scope: visible } = await requirePeopleView(world.event.slug, "contributors");
     const columns = ["name"] as const;
     return readPeoplePage({ eventId: event.id, me, visible, list, path: "/leads", columns, query });
   }
@@ -239,7 +239,7 @@ describe("the leads page", () => {
   });
 
   test("filters, sorts and searches for those who see everyone", async () => {
-    const treasurer = await addMember(world.event, "Treasurer");
+    const treasurer = await addOverseer(world.event);
     expect(names(await pageFor(treasurer, { sort: "-name" }))).toEqual(["Musa", "Lea"]);
     expect(names(await pageFor(treasurer, { member: world.juma.id }))).toEqual(["Musa"]);
     expect(names(await pageFor(treasurer, { q: "Asha" }))).toEqual([]);
