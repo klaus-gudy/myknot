@@ -34,7 +34,7 @@ export async function requireContributorEditor(slug: string) {
 }
 
 export function requireRecorder(slug: string) {
-  return requirePermission(slug, "contributions.record", "record contributions");
+  return requirePermission(slug, "handle_contribution", "record contributions");
 }
 
 /** Arguments come from the browser, where a query object could be sent instead of an id. */
@@ -50,7 +50,7 @@ export function requireIds(ids: unknown, what: string): string[] {
 }
 
 /** Only permissions offered on screen can be chosen. */
-export function requireChoices(chosen: unknown): string[] {
+export function requireChoices(chosen: unknown): Permission[] {
   if (!Array.isArray(chosen) || !chosen.every((p) => PERMISSION_CHOICES.some((choice) => choice.permission === p))) {
     throw new Error("Invalid permissions");
   }
