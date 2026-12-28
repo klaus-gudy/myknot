@@ -78,9 +78,15 @@ export const PERMISSION_CHOICES: { permission: Permission; label: string; descri
     comesWith: COMES_WITH["contributions.record"],
   },
   {
+    permission: "roles.view",
+    label: "See roles",
+    description: "Open the Roles page: what each role allows, and who has it.",
+  },
+  {
     permission: "roles.manage",
     label: "Manage permissions",
     description: "Change what a role allows, or what one member may do. Never more than their own.",
+    comesWith: COMES_WITH["roles.manage"],
   },
 ];
 
@@ -88,7 +94,6 @@ export const PERMISSION_CHOICES: { permission: Permission; label: string; descri
 const NOT_OFFERED: Partial<Record<Permission, string>> = {
   "event.view": "See the event",
   "event.settings": "Change the event's settings",
-  "roles.view": "See roles",
   "tasks.manage": "Manage tasks",
   "budget.manage": "Manage the budget",
 };
@@ -144,6 +149,23 @@ export function permissionLabels(permissions: string[]): string[] {
   const held = PERMISSION_CHOICES.filter((choice) => permissions.includes(choice.permission));
   // One that comes with another goes without saying.
   return held.filter((choice) => !held.some((h) => h.comesWith === choice.permission)).map((choice) => choice.label);
+}
+
+/** The permissions in a list that are offered on screen, with those that come with them. */
+export function offeredPermissions(permissions: string[]): string[] {
+  const all = combinePermissions(permissions);
+  return PERMISSION_CHOICES.map((choice) => choice.permission).filter((p) => all.includes(p));
+}
+
+/** The name of the permission in the list that this one comes with, if there is one. */
+export function broughtBy(held: string[], permission: string): string | undefined {
+  return PERMISSION_CHOICES.find((choice) => choice.comesWith === permission && held.includes(choice.permission))?.label;
+}
+
+/** Whether every word searched for is in the permission's name or description. */
+export function searchPermission(choice: { label: string; description: string }, query: string): boolean {
+  const text = `${choice.label} ${choice.description}`.toLowerCase();
+  return query.toLowerCase().split(/\s+/).every((word) => text.includes(word));
 }
 
 /** The permissions a member has only because they were given to them personally, in plain words. */
