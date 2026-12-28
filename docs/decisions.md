@@ -4,6 +4,13 @@ Newest first. Add an entry when a choice would be expensive to reverse, or when 
 
 Entries dated before 2026-12-26 were reconstructed from code comments and commits.
 
+## 2026-12-28: Contributors show how far each pledge is paid
+
+From a picture the owner sent. This replaces the part of the entry below about badges:
+
+- The status is "Not paid", "Partial", "Paid" or "No pledge", over a bar of how much of the pledge is paid. Extra money doesn't make the bar longer.
+- Amounts in the list have no "TZS". It is said once, above the list.
+
 ## 2026-12-28: Rows carry their own menu, and Contributors shows the balance only
 
 After the owner used both pages:
