@@ -19,7 +19,7 @@ import { pledgeStanding } from "@/lib/payment-list";
 import { formatPhone } from "@/lib/phone";
 
 /**
- * What the Contributors and Leads pages share: whose people are shown, the
+ * What the Contributors and Guests pages share: whose people are shown, the
  * search, order and page asked for in the address, the people found, and what the
  * member may do with each. Get `visible` from `requirePeopleView`.
  */
