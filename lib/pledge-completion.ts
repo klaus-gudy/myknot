@@ -43,7 +43,7 @@ export async function markCompletingPayments(tx: Prisma.TransactionClient, event
 /**
  * Runs a change to one contributor's pledge or payments with everything that
  * goes with it: others wait, and the completing payment is marked again.
- * `movedTo` is the page they are on now, if the change made a lead a contributor
+ * `movedTo` is the page they are on now, if the change made a guest a contributor
  * or the other way round. Null, without changing anything, if the event has no
  * such contributor or `scope`, whom the member may do this for, leaves them out.
  */
@@ -64,5 +64,5 @@ export async function changeContributions<T>(
   const changed = await change();
   await markCompletingPayments(tx, eventId, [contributorId]);
   const after = await isContributor();
-  return { changed, ...(before !== after && { movedTo: after ? "contributors" : "leads" }) };
+  return { changed, ...(before !== after && { movedTo: after ? "contributors" : "guests" }) };
 }
