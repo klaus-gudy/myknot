@@ -28,7 +28,7 @@ export async function createPledgeLink(slug: string) {
     if (!isDuplicate(error)) throw error;
   }
   revalidatePath(`/e/${slug}/contributors`);
-  revalidatePath(`/e/${slug}/leads`);
+  revalidatePath(`/e/${slug}/guests`);
 }
 
 /** Turns off the signed-in member's own link. Pledges already sent stay. */
@@ -39,7 +39,7 @@ export async function turnOffPledgeLink(slug: string) {
     data: { offAt: new Date() },
   });
   revalidatePath(`/e/${slug}/contributors`);
-  revalidatePath(`/e/${slug}/leads`);
+  revalidatePath(`/e/${slug}/guests`);
 }
 
 type PledgeValues = { name: string; phone: string; amount: string };
