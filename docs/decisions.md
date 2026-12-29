@@ -4,6 +4,10 @@ Newest first. Add an entry when a choice would be expensive to reverse, or when 
 
 Entries dated before 2026-12-26 were reconstructed from code comments and commits.
 
+## 2026-12-29: People who haven't pledged are called guests
+
+Asked for by the owner. "Leads" becomes "Guests" on screen, in the address, in the code and in the permission names (`see_own_leads` is now `see_own_guests`), so there is one word for one thing. A migration renames the stored permissions; nobody's access changes. Older entries, tickets and migrations keep the old word.
+
 ## 2026-12-29: The Treasurer sees everyone's people and payments
 
 Asked for by the owner. Replaces "also Treasurer" in the entry below; every other role still starts with its own data:
