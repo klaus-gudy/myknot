@@ -221,9 +221,9 @@ function PreviewStep({
               : "Nobody can be added"}
         </DialogTitle>
         <DialogDescription>
-          {adding > pledged && `${adding - pledged} without a pledge to Leads. `}
+          {adding > pledged && `${adding - pledged} without a pledge to Guests. `}
           {pledged > 0 && `${pledged} with a pledge to Contributors. `}
-          {filling > 0 && `${people(filling)} already on Leads or Contributors will get the pledge in your list. `}
+          {filling > 0 && `${people(filling)} already on Guests or Contributors will get the pledge in your list. `}
           {count("fix") > 0 && `${rowsText(count("fix"))} to fix. `}
           {count("skip") > 0 && `${rowsText(count("skip"))} skipped. `}
           {count("fix") + count("skip") > 0 && saving > 0 && "Those are left out. "}
