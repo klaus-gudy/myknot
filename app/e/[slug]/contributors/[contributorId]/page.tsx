@@ -37,7 +37,7 @@ export default async function ContributorPage({ params }: Props) {
   const showsCollector = visiblePeople(me)[list] === "everyone";
   const canRecord = covers(payablePeople(me)[list], contributor);
   const canVoid = covers(voidablePayments(me), contributor);
-  const listTitle = list === "leads" ? "Leads" : "Contributors";
+  const listTitle = list === "guests" ? "Guests" : "Contributors";
   const payments = money?.payments ?? [];
   const voidedCount = payments.filter((p) => p.voidedAt).length;
 
