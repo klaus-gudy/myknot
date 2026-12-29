@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { importContributors, previewImport } from "@/app/actions/contributor-import";
-import { createContributor, createLead, deleteContributor, updateContributor } from "@/app/actions/contributors";
+import { createContributor, createGuest, deleteContributor, updateContributor } from "@/app/actions/contributors";
 import { recordPayment, searchPayers, voidPayment } from "@/app/actions/payments";
 import { submitPledge } from "@/app/actions/pledges";
 import type { PeopleList } from "@/lib/contributor-access";
@@ -15,7 +15,7 @@ import { SEES_EVERYONES, addOverseer, addMember, createEvent, signInAs, signOut 
 
 type User = { id: string };
 
-/** Lea is a lead of Neema's, Juma's lead is Musa, and Asha pledged to Neema. The owner is signed in. */
+/** Lea is a guest of Neema's, Juma's guest is Musa, and Asha pledged to Neema. The owner is signed in. */
 async function setUp() {
   const { event, owner } = await createEvent();
   const neema = await addMember(event, "Committee");
@@ -44,33 +44,33 @@ async function on(list: PeopleList) {
 }
 /** Who is on each page. Everybody must be on exactly one. */
 async function pages() {
-  const [contributors, leads] = [await on("contributors"), await on("leads")];
+  const [contributors, guests] = [await on("contributors"), await on("guests")];
   const everyone = await prisma.contributor.findMany({ where: { eventId: world.event.id }, include: { payments: true } });
-  expect([...contributors, ...leads].sort()).toEqual(everyone.map((c) => c.name).sort());
+  expect([...contributors, ...guests].sort()).toEqual(everyone.map((c) => c.name).sort());
   // The rule for the database and the one for someone already loaded must agree.
   for (const c of everyone) {
     const paid = c.payments.filter((p) => !p.voidedAt).reduce((sum, p) => sum + p.amount, 0);
-    expect(listOf({ pledgeAmount: c.pledgeAmount, paid })).toBe(leads.includes(c.name) ? "leads" : "contributors");
+    expect(listOf({ pledgeAmount: c.pledgeAmount, paid })).toBe(guests.includes(c.name) ? "guests" : "contributors");
   }
-  return { contributors, leads };
+  return { contributors, guests };
 }
 const edit = (person: { id: string }, values: Record<string, string>) =>
   updateContributor(world.event.slug, person.id, undefined, form(values));
 const pay = (person: { id: string }, amount = "1,000") =>
   recordPayment(world.event.slug, person.id, crypto.randomUUID(), undefined, form({ amount }));
-const lead = (values: Record<string, string>) => createLead(world.event.slug, undefined, form(values));
+const guest = (values: Record<string, string>) => createGuest(world.event.slug, undefined, form(values));
 
-const START = { contributors: ["Asha"], leads: ["Lea", "Musa"] };
-const LEA_MOVED = { contributors: ["Asha", "Lea"], leads: ["Musa"] };
+const START = { contributors: ["Asha"], guests: ["Lea", "Musa"] };
+const LEA_MOVED = { contributors: ["Asha", "Lea"], guests: ["Musa"] };
 
-describe("leads become contributors, and back", () => {
+describe("guests become contributors, and back", () => {
   test("by a pledge typed in, and by removing it", async () => {
     expect(await pages()).toEqual(START);
     const lea = { name: "Lea", phone: "0712 000 001" };
     expect(await edit(world.lea, { ...lea, pledge: "5,000" })).toEqual({ status: "saved", movedTo: "contributors" });
     expect(await pages()).toEqual(LEA_MOVED);
     expect(await edit(world.lea, { ...lea, pledge: "6,000" })).toEqual({ status: "saved" });
-    expect(await edit(world.lea, { ...lea, pledge: "" })).toEqual({ status: "saved", movedTo: "leads" });
+    expect(await edit(world.lea, { ...lea, pledge: "" })).toEqual({ status: "saved", movedTo: "guests" });
     expect(await pages()).toEqual(START);
   });
 
@@ -83,7 +83,7 @@ describe("leads become contributors, and back", () => {
     const undo = (id: string) => voidPayment(world.event.slug, id, undefined, form({ reason: "Wrong person" }));
     expect(await undo(payments[0].id)).toEqual({ status: "saved" });
     expect(await pages()).toEqual(LEA_MOVED);
-    expect(await undo(payments[1].id)).toEqual({ status: "saved", movedTo: "leads" });
+    expect(await undo(payments[1].id)).toEqual({ status: "saved", movedTo: "guests" });
     expect(await pages()).toEqual(START);
   });
 
@@ -108,31 +108,31 @@ describe("leads become contributors, and back", () => {
 });
 
 describe("adding", () => {
-  test("a lead needs a phone, and a pledge sent along is not used", async () => {
-    expect(await lead({ name: "Zawadi", phone: "" })).toMatchObject({
+  test("a guest needs a phone, and a pledge sent along is not used", async () => {
+    expect(await guest({ name: "Zawadi", phone: "" })).toMatchObject({
       status: "error",
       fieldErrors: { phone: expect.stringContaining("connects them") },
       values: { name: "Zawadi" },
     });
-    expect(await lead({ name: "Zawadi", phone: "0712 000 009", pledge: "5,000" })).toEqual({ status: "saved" });
-    expect(await pages()).toEqual({ ...START, leads: ["Lea", "Musa", "Zawadi"] });
+    expect(await guest({ name: "Zawadi", phone: "0712 000 009", pledge: "5,000" })).toEqual({ status: "saved" });
+    expect(await pages()).toEqual({ ...START, guests: ["Lea", "Musa", "Zawadi"] });
   });
 
   test.each(["", "0"])("a contributor needs a pledge: %j", async (pledge) => {
     const values = { name: "Zawadi", phone: "0712 000 009", pledge };
     expect(await createContributor(world.event.slug, undefined, form(values))).toMatchObject({
       status: "error",
-      fieldErrors: { pledge: expect.stringContaining("Leads") },
+      fieldErrors: { pledge: expect.stringContaining("Guests") },
       values,
     });
     expect(await pages()).toEqual(START);
   });
 
   test("a phone that is already there says on which page", async () => {
-    expect(await lead({ name: "Again", phone: "0712 000 001" })).toMatchObject({
-      fieldErrors: { phone: expect.stringContaining("list of leads") },
+    expect(await guest({ name: "Again", phone: "0712 000 001" })).toMatchObject({
+      fieldErrors: { phone: expect.stringContaining("list of guests") },
     });
-    expect(await lead({ name: "Again", phone: "0712 000 003" })).toMatchObject({
+    expect(await guest({ name: "Again", phone: "0712 000 003" })).toMatchObject({
       fieldErrors: { phone: expect.stringContaining("A contributor with this number") },
     });
   });
@@ -149,7 +149,7 @@ describe("adding", () => {
 
   test.each(["Secretary", "Member"])("a %s cannot, and doesn't see the page", async (role) => {
     await signInAs(await addMember(world.event, role));
-    await expect(lead({ name: "Zawadi", phone: "0712 000 009" })).rejects.toThrow("Not allowed");
+    await expect(guest({ name: "Zawadi", phone: "0712 000 009" })).rejects.toThrow("Not allowed");
     await expect(importContributors(world.event.slug, "Zawadi\t0712000009")).rejects.toThrow("Not allowed");
     await expect(requirePeopleView(world.event.slug, "contributors")).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
     expect(await pages()).toEqual(START);
@@ -157,22 +157,22 @@ describe("adding", () => {
 
   test("the owner of another event cannot", async () => {
     await signInAs((await createEvent("Other")).owner);
-    await expect(lead({ name: "Zawadi", phone: "0712 000 009" })).rejects.toThrow("Not a member");
+    await expect(guest({ name: "Zawadi", phone: "0712 000 009" })).rejects.toThrow("Not a member");
   });
 });
 
 describe("importing", () => {
-  const LIST = ["New Lead\t0712000004", "New Pledge\t0712000005\t5000", "Other Name\t0712000001\t9000", "Asha\t0712000003\t9000"].join("\n");
+  const LIST = ["New Guest\t0712000004", "New Pledge\t0712000005\t5000", "Other Name\t0712000001\t9000", "Asha\t0712000003\t9000"].join("\n");
 
   test("puts everyone on the right page, and fills in a pledge only where there is none", async () => {
     const preview = await previewImport(world.event.slug, LIST);
     expect(preview).toMatchObject({
-      rows: [{ result: "add", list: "leads" }, { result: "add", list: "contributors" }, { result: "fill", values: { name: "Lea" } }, { result: "skip" }],
+      rows: [{ result: "add", list: "guests" }, { result: "add", list: "contributors" }, { result: "fill", values: { name: "Lea" } }, { result: "skip" }],
     });
     expect(await pages()).toEqual(START);
 
     expect(await importContributors(world.event.slug, LIST)).toEqual({ added: 2, filled: 1, left: 1 });
-    expect(await pages()).toEqual({ contributors: ["Asha", "Lea", "New Pledge"], leads: ["Musa", "New Lead"] });
+    expect(await pages()).toEqual({ contributors: ["Asha", "Lea", "New Pledge"], guests: ["Musa", "New Guest"] });
     expect(await prisma.contributor.findUnique({ where: { id: world.lea.id } })).toMatchObject({
       name: "Lea",
       pledgeAmount: 9_000,
@@ -219,12 +219,12 @@ describe("importing", () => {
   });
 });
 
-describe("the leads page", () => {
-  async function pageFor(user: User, query: Record<string, string> = {}, list: PeopleList = "leads") {
+describe("the guests page", () => {
+  async function pageFor(user: User, query: Record<string, string> = {}, list: PeopleList = "guests") {
     await signInAs(user);
     const { event, me, scope: visible } = await requirePeopleView(world.event.slug, "contributors");
     const columns = ["name"] as const;
-    return readPeoplePage({ eventId: event.id, me, visible, list, path: "/leads", columns, query });
+    return readPeoplePage({ eventId: event.id, me, visible, list, path: "/guests", columns, query });
   }
   const names = (page: Awaited<ReturnType<typeof pageFor>>) => page.people.map((c) => c.name);
 
@@ -247,19 +247,19 @@ describe("the leads page", () => {
   });
 });
 
-test("money totals are the same with and without leads, and only contributors are counted", async () => {
+test("money totals are the same with and without guests, and only contributors are counted", async () => {
   await pay(world.asha, "20,000");
   const me = { userId: world.owner.id, isOwner: true, permissions: [] };
   const before = (await getDashboardFigures(world.event.id, me)).contributions!;
-  expect(before).toMatchObject({ count: 1, leads: 2, totalPledged: 50_000, totalReceived: 20_000, totalOwed: 30_000 });
+  expect(before).toMatchObject({ count: 1, guests: 2, totalPledged: 50_000, totalReceived: 20_000, totalOwed: 30_000 });
   expect(before.byMember!.reduce((sum, row) => sum + row.people, 0)).toBe(1);
 
   await prisma.contributor.deleteMany({ where: { pledgeAmount: 0 } });
-  expect((await getDashboardFigures(world.event.id, me)).contributions).toEqual({ ...before, leads: 0 });
+  expect((await getDashboardFigures(world.event.id, me)).contributions).toEqual({ ...before, guests: 0 });
   expect((await listContributors(world.event.id, { collectorId: world.juma.id })).contributors).toEqual([]);
 });
 
-test("recording a payment finds leads too", async () => {
+test("recording a payment finds guests too", async () => {
   const found = await searchPayers(world.event.slug, "0712 000");
   expect(JSON.stringify(found)).toMatch(/Lea/);
   expect(JSON.stringify(found)).toMatch(/Asha/);
