@@ -37,13 +37,14 @@ test("untouched default roles get the new defaults", async () => {
   const event = await oldEvent();
   await migrate();
   await migrate("treasurer_sees_everyone");
+  await migrate("leads_are_guests");
   expect(await rolesOf(event)).toEqual(Object.fromEntries(DEFAULT_ROLES.map((r) => [r.name, r.permissions.toSorted()])));
 });
 
-const OWN = ["see_own_totals", "see_own_leads", "see_own_contributors", "see_own_payments"];
-const EVERYONE = [...OWN, "see_all_totals", "see_member_totals", "see_all_leads", "see_all_contributors", "see_all_payments"];
+const OWN = ["see_own_totals", "see_own_guests", "see_own_contributors", "see_own_payments"];
+const EVERYONE = [...OWN, "see_all_totals", "see_member_totals", "see_all_guests", "see_all_contributors", "see_all_payments"];
 const OWN_WORK = [
-  "add_leads", "edit_own_leads", "delete_own_leads", "add_contributors", "edit_own_contributors", "delete_own_contributors",
+  "add_guests", "edit_own_guests", "delete_own_guests", "add_contributors", "edit_own_contributors", "delete_own_contributors",
   "import_people",
 ];
 const MEMBERS = ["see_members", "see_member_phones"];
@@ -61,7 +62,7 @@ test.each([
   [
     ["handle_contribution"],
     [
-      ...EVERYONE, ...OWN_WORK, "edit_all_leads", "delete_all_leads", "move_leads", "edit_all_contributors",
+      ...EVERYONE, ...OWN_WORK, "edit_all_guests", "delete_all_guests", "move_guests", "edit_all_contributors",
       "delete_all_contributors", "move_contributors", "record_own_payments", "record_all_payments", "void_own_payments",
       "void_all_payments",
     ],
@@ -71,6 +72,7 @@ test.each([
 ])("a changed role with %j keeps what it allowed", async (before, after) => {
   const event = await oldEvent({ Treasurer: before });
   await migrate();
+  await migrate("leads_are_guests");
   const { Treasurer } = await rolesOf(event);
   expect(Treasurer).toEqual(after.toSorted());
   // Nothing appears only once someone saves the role.
@@ -83,6 +85,7 @@ test("one person's extras keep what they allowed, and people without any get non
   const other = await addMember(event, "Member");
   await prisma.membership.updateMany({ where: { userId: member.id }, data: { extraPermissions: ["see_all_contributions"] } });
   await migrate();
+  await migrate("leads_are_guests");
   const extras = async (user: { id: string }) =>
     (await prisma.membership.findFirstOrThrow({ where: { userId: user.id } })).extraPermissions.toSorted();
   expect(await extras(member)).toEqual(EVERYONE.toSorted());
@@ -112,4 +115,16 @@ test("only an untouched Treasurer role gets everyone's people and payments", asy
   expect(await rolesOf(changed)).toEqual(before.changed);
   const everyones = ["see_all_leads", "see_all_contributors", "see_all_payments", "record_all_payments"];
   expect(await rolesOf(untouched)).toEqual({ ...before.untouched, Treasurer: [...Treasurer, ...everyones].toSorted() });
+});
+
+test("permissions for leads become the same for guests, in the same order, and nothing else changes", async () => {
+  const event = await oldEvent({ Committee: ["view_event", "see_own_leads", "see_all_contributors", "move_leads"], Member: [] });
+  const member = await addMember(event, "Member");
+  await prisma.membership.updateMany({ where: { userId: member.id }, data: { extraPermissions: ["add_leads", "see_members"] } });
+  const before = await rolesOf(event);
+  await migrate("leads_are_guests");
+  const committee = await prisma.role.findFirstOrThrow({ where: { eventId: event.id, name: "Committee" } });
+  expect(committee.permissions).toEqual(["view_event", "see_own_guests", "see_all_contributors", "move_guests"]);
+  expect(await rolesOf(event)).toEqual({ ...before, Committee: committee.permissions.toSorted() });
+  expect((await prisma.membership.findFirstOrThrow({ where: { userId: member.id } })).extraPermissions).toEqual(["add_guests", "see_members"]);
 });
