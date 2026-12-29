@@ -1,7 +1,7 @@
 import { updateTag } from "next/cache";
 import { expect, test, vi } from "vitest";
 import { importContributors } from "@/app/actions/contributor-import";
-import { createContributor, createLead, deleteContributor, moveContributor, updateContributor } from "@/app/actions/contributors";
+import { createContributor, createGuest, deleteContributor, moveContributor, updateContributor } from "@/app/actions/contributors";
 import { recordPayment, voidPayment } from "@/app/actions/payments";
 import { submitPledge } from "@/app/actions/pledges";
 import { generateLinkCode } from "@/lib/pledges";
@@ -29,7 +29,7 @@ test("every change to contributions clears what is kept about that event, and on
   const person = { name: "Baraka", phone: "0712 000 001", pledge: "1,000" };
   const changes: Record<string, () => Promise<unknown>> = {
     adding: () => createContributor(event.slug, undefined, form(person)),
-    addingLead: () => createLead(event.slug, undefined, form({ name: "Juma", phone: "0712 000 004" })),
+    addingGuest: () => createGuest(event.slug, undefined, form({ name: "Juma", phone: "0712 000 004" })),
     editing: () => updateContributor(event.slug, asha.id, undefined, form({ ...person, phone: "" })),
     moving: () => moveContributor(event.slug, asha.id, owner.id),
     deleting: () => deleteContributor(event.slug, spare.id),
