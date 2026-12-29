@@ -106,7 +106,7 @@ describe("a collector", () => {
     expect(await dashboardFor(world.neema)).toEqual({
       onlyOwn: true,
       count: 1,
-      leads: 0,
+      guests: 0,
       totalPledged: 50_000,
       totalReceived: 10_000,
       totalOwed: 40_000,
