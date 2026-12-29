@@ -1,5 +1,5 @@
 import { UserRoundSearch } from "lucide-react";
-import { AddLeadsMenu } from "@/components/contributors/add-leads-menu";
+import { AddGuestsMenu } from "@/components/contributors/add-guests-menu";
 import { ContributorActions } from "@/components/contributors/contributor-actions";
 import { EventLink } from "@/components/event/page-area";
 import { PageHeading } from "@/components/event/page-heading";
@@ -25,24 +25,24 @@ import { readPeoplePage } from "@/lib/people-page";
 import { can } from "@/lib/permissions";
 import { findOwnLinkCode } from "@/lib/pledges";
 
-type Props = PageProps<"/e/[slug]/leads">;
+type Props = PageProps<"/e/[slug]/guests">;
 
 // The page before stays until this one is ready: see components/event/page-area.tsx.
 export const instant = false;
 
 /** People who haven't pledged or paid. Those who have are on Contributors: see `onList`. */
-export default async function LeadsPage({ params, searchParams }: Props) {
+export default async function GuestsPage({ params, searchParams }: Props) {
   const { slug } = await params;
-  const { event, me, scope: visible } = await requirePeopleView(slug, "leads");
-  const canAdd = can(me, "add_leads");
+  const { event, me, scope: visible } = await requirePeopleView(slug, "guests");
+  const canAdd = can(me, "add_guests");
   const canImport = can(me, "import_people");
-  const path = `/e/${event.slug}/leads`;
+  const path = `/e/${event.slug}/guests`;
 
-  const { people: leads, total, matches, page, pageCount, ...view } = await readPeoplePage({
+  const { people: guests, total, matches, page, pageCount, ...view } = await readPeoplePage({
     eventId: event.id,
     me,
     visible,
-    list: "leads",
+    list: "guests",
     path,
     columns: ["name"],
     query: await searchParams,
@@ -57,12 +57,12 @@ export default async function LeadsPage({ params, searchParams }: Props) {
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-4 sm:gap-x-4">
-        <PageHeading title="Leads" description="Not pledged yet." />
+        <PageHeading title="Guests" description="Not pledged yet." />
         <div className="flex flex-wrap gap-2">
           {can(me, "share_pledge_link") && (
             <MyLinkDialog slug={event.slug} eventName={event.name} code={await findOwnLinkCode(event.id, me.userId)} />
           )}
-          {(canAdd || canImport) && <AddLeadsMenu slug={event.slug} canAdd={canAdd} canImport={canImport} />}
+          {(canAdd || canImport) && <AddGuestsMenu slug={event.slug} canAdd={canAdd} canImport={canImport} />}
         </div>
       </div>
 
@@ -73,7 +73,7 @@ export default async function LeadsPage({ params, searchParams }: Props) {
               <UserRoundSearch className="size-6 text-muted-foreground" />
             </div>
             <h2 className="font-medium">
-              {allPledged ? "Nobody left to ask" : isMine ? "No people of your own yet" : "No leads yet"}
+              {allPledged ? "Nobody left to ask" : isMine ? "No people of your own yet" : "No guests yet"}
             </h2>
             <p className="max-w-sm text-sm text-muted-foreground">
               {allPledged
@@ -93,7 +93,7 @@ export default async function LeadsPage({ params, searchParams }: Props) {
         <Card>
           <CardHeader className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <CardTitle className="wrap-anywhere">{isMine ? "Your people" : (filter?.title ?? "All leads")}</CardTitle>
+              <CardTitle className="wrap-anywhere">{isMine ? "Your people" : (filter?.title ?? "All guests")}</CardTitle>
               <CardDescription aria-live="polite">
                 {search && `${matches} of `}
                 {total} {total === 1 ? "person" : "people"}
@@ -121,14 +121,14 @@ export default async function LeadsPage({ params, searchParams }: Props) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {leads.length === 0 && (
+                {guests.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={4} className="py-10 text-center wrap-anywhere whitespace-normal text-muted-foreground">
                       {search ? `No one matches “${search}”.` : "Nobody here right now."}
                     </TableCell>
                   </TableRow>
                 )}
-                {leads.map((c) => (
+                {guests.map((c) => (
                   <TableRow key={c.id}>
                     <TableCell className="font-medium wrap-anywhere whitespace-normal">
                       <EventLink href={`/e/${event.slug}/contributors/${c.id}`} className="underline-offset-4 hover:underline">
@@ -143,7 +143,7 @@ export default async function LeadsPage({ params, searchParams }: Props) {
                     )}
                     {hasActions && (
                       <TableCell>
-                        <ContributorActions slug={event.slug} list="leads" contributor={c} may={c.may} collectors={moveTo} />
+                        <ContributorActions slug={event.slug} list="guests" contributor={c} may={c.may} collectors={moveTo} />
                       </TableCell>
                     )}
                   </TableRow>
