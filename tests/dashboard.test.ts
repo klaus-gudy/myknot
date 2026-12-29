@@ -29,9 +29,9 @@ describe("dashboard figures", () => {
       roleCount: 5,
       contributions: {
         onlyOwn: false,
-        // The third person hasn't pledged, and is a lead.
+        // The third person hasn't pledged, and is a guest.
         count: 2,
-        leads: 1,
+        guests: 1,
         totalPledged: 75_000,
         totalReceived: 0,
         totalOwed: 75_000,
@@ -48,7 +48,7 @@ describe("dashboard figures", () => {
     expect((await figuresFor(owner, event.slug)).contributions).toEqual({
       onlyOwn: false,
       count: 0,
-      leads: 0,
+      guests: 0,
       totalPledged: 0,
       totalReceived: 0,
       totalOwed: 0,
@@ -69,7 +69,7 @@ describe("dashboard figures", () => {
     const { event } = await createEvent();
     await pledge(event, 50_000);
     const figures = await figuresFor(await addMember(event, roleName), event.slug);
-    expect(figures.contributions).toMatchObject({ onlyOwn: true, count: 0, leads: 0, totalPledged: 0, byMember: null });
+    expect(figures.contributions).toMatchObject({ onlyOwn: true, count: 0, guests: 0, totalPledged: 0, byMember: null });
   });
 
   test.each([["Secretary", 2], ["Member", null]])("a %s gets no contribution figures", async (roleName, memberCount) => {
