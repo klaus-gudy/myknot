@@ -19,7 +19,7 @@ myknot helps a committee plan an event together in one place. The first use is w
 
 The owner is a fact about the event, not a role. The rest are default roles.
 
-Only the owner sees everything. The Treasurer starts with everyone's people and payments, and every other role with its own data. Seeing or changing more is a permission that is added, separately for the dashboard, leads, contributors, payments, imports, members and invitations.
+Only the owner sees everything. The Treasurer starts with everyone's people and payments, and every other role with its own data. Seeing or changing more is a permission that is added, separately for the dashboard, guests, contributors, payments, imports, members and invitations.
 
 ## Terms
 
@@ -31,7 +31,7 @@ Use these words in the interface, the code and the tickets.
 | Member | A user who has joined an event, with one or more roles in it |
 | Permission | Something a member may do. Comes from any of their roles, or is given to one person as an extra. Shown in plain words, such as "Invite members"; the code calls it `invite_members`. Never call these "powers" |
 | Contributor | A person who has pledged or paid. Needs no account |
-| Lead | A person who hasn't pledged or paid yet. Becomes a contributor when they do |
+| Guest | A person who hasn't pledged or paid yet. Becomes a contributor when they do. Called "lead" until 2026-12-29, also in older tickets and decisions |
 | Collector | The member whose person someone is: whoever added them, or was given them |
 | Import | A list of people added at once. Kept as who, when and how many |
 | Pledge link | A member's own link, where their people pledge without an account. A pledge counts at once |
@@ -43,6 +43,6 @@ Use these words in the interface, the code and the tickets.
 ## Out of scope for now (assumed)
 
 - Moving money. myknot records payments; it does not collect them.
-- Guest lists, seating and RSVPs.
+- Who comes to the event: seating and RSVPs. "Guests" here are people still to be asked for a pledge.
 - Vendor marketplace.
 - Native mobile apps.
