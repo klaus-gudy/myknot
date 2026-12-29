@@ -1,5 +1,5 @@
 import { FileUp } from "lucide-react";
-import { AddLeadsMenu } from "@/components/contributors/add-leads-menu";
+import { AddGuestsMenu } from "@/components/contributors/add-guests-menu";
 import { PageHeading } from "@/components/event/page-heading";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -22,7 +22,7 @@ export default async function ImportsPage({ params }: PageProps<"/e/[slug]/impor
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <PageHeading title="Imports" description={seesAll ? "Lists that members imported." : "Lists you imported."} />
-        {canImport && <AddLeadsMenu slug={event.slug} canAdd={false} canImport />}
+        {canImport && <AddGuestsMenu slug={event.slug} canAdd={false} canImport />}
       </div>
 
       {total === 0 ? (
