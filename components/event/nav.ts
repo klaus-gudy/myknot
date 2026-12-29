@@ -14,7 +14,7 @@ export type EventNavItem = {
 // `segment` is the path after /e/[slug]; "" is the dashboard.
 export const EVENT_NAV: EventNavItem[] = [
   { title: "Dashboard", segment: "", icon: LayoutDashboard },
-  { title: "Leads", segment: "leads", icon: UserRoundSearch, anyOf: ["see_own_leads"] },
+  { title: "Guests", segment: "guests", icon: UserRoundSearch, anyOf: ["see_own_guests"] },
   { title: "Contributors", segment: "contributors", icon: HandCoins, anyOf: ["see_own_contributors"] },
   { title: "Payments", segment: "payments", icon: Receipt, anyOf: ["see_own_payments"] },
   { title: "Imports", segment: "imports", icon: FileUp, anyOf: ["import_people", "see_all_imports"], hidden: true },
