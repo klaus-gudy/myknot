@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react"
 import { BookUser, Plus, Upload, UserPlus } from "lucide-react"
 import { previewImport } from "@/app/actions/contributor-import"
-import { createLead } from "@/app/actions/contributors"
+import { createGuest } from "@/app/actions/contributors"
 import { ContributorForm } from "@/components/contributors/contributor-form"
 import { ImportSteps, type StartingList } from "@/components/contributors/import-steps"
 import { Button } from "@/components/ui/button"
@@ -17,7 +17,7 @@ import {
 import { canPickContacts, contactsToList, pickContacts, type PickedContact } from "@/lib/contacts"
 
 /** One button for every way of adding people who haven't pledged yet: one by one, from the phone's contacts, or a whole list. */
-export function AddLeadsMenu({ slug, canAdd, canImport }: { slug: string; canAdd: boolean; canImport: boolean }) {
+export function AddGuestsMenu({ slug, canAdd, canImport }: { slug: string; canAdd: boolean; canImport: boolean }) {
   const [adding, setAdding] = useState(false)
   const [importing, setImporting] = useState(false)
   // A fresh form (and action state) every time a dialog opens.
@@ -87,12 +87,12 @@ export function AddLeadsMenu({ slug, canAdd, canImport }: { slug: string; canAdd
         <DialogContent className="sm:max-w-md">
           <ContributorForm
             key={formKey}
-            fields="lead"
-            title="Add a lead"
+            fields="guest"
+            title="Add a guest"
             description="Someone who hasn't pledged yet. They don't need a myknot account."
-            submitText="Add lead"
+            submitText="Add guest"
             pendingText="Adding…"
-            save={createLead.bind(null, slug)}
+            save={createGuest.bind(null, slug)}
             onSaved={() => setAdding(false)}
           />
         </DialogContent>
