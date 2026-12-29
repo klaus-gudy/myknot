@@ -144,7 +144,7 @@ describe("editing and deleting a contributor", () => {
           extra: 0,
         },
       ],
-      leads: 0,
+      guests: 0,
       totalPledged: 80_000,
       totalReceived: 0,
       totalOwed: 80_000,
@@ -246,7 +246,7 @@ describe("seeing contributors", () => {
     const { permissions } = DEFAULT_ROLES.find((role) => role.name === roleName)!;
     const links = visibleNav({ isOwner: false, permissions }).map((item) => item.title);
     expect(links.includes("Contributors")).toBe(sees);
-    expect(links.includes("Leads")).toBe(sees);
+    expect(links.includes("Guests")).toBe(sees);
     expect(links).toEqual(expect.arrayContaining(["Dashboard", "Committee"]));
   });
 
