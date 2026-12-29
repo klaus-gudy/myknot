@@ -39,9 +39,9 @@ export async function addMember(
 /** Seeing and handling everyone's people and payments, which no role starts with. */
 export const EVERYONES: Permission[] = [
   "see_member_totals",
-  "edit_all_leads",
-  "delete_all_leads",
-  "move_leads",
+  "edit_all_guests",
+  "delete_all_guests",
+  "move_guests",
   "edit_all_contributors",
   "delete_all_contributors",
   "move_contributors",
@@ -50,7 +50,7 @@ export const EVERYONES: Permission[] = [
 ];
 
 /** Only seeing them. */
-export const SEES_EVERYONES: Permission[] = ["see_member_totals", "see_all_leads", "see_all_contributors", "see_all_payments"];
+export const SEES_EVERYONES: Permission[] = ["see_member_totals", "see_all_guests", "see_all_contributors", "see_all_payments"];
 
 /** A Treasurer to whom the owner gave everyone's people and payments. */
 export async function addOverseer(event: { id: string }) {
