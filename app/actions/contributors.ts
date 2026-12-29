@@ -55,35 +55,35 @@ async function duplicatePhone(eventId: string, me: Parameters<typeof visiblePeop
     where: { AND: [contributorsIn(eventId, visiblePeople(me)), { phone }] },
     select: { pledgeAmount: true, payments: { where: { voidedAt: null }, select: { amount: true }, take: 1 } },
   });
-  const isLead = visible && listOf({ pledgeAmount: visible.pledgeAmount, paid: visible.payments.length }) === "leads";
+  const isGuest = visible && listOf({ pledgeAmount: visible.pledgeAmount, paid: visible.payments.length }) === "guests";
   return {
-    phone: isLead
-      ? "Someone with this number is already on the list of leads. Add their pledge there."
+    phone: isGuest
+      ? "Someone with this number is already on the list of guests. Add their pledge there."
       : visible
         ? "A contributor with this number is already on the list."
         : "This number is already in the event, but not with your people. Ask someone who sees everyone's.",
   };
 }
 
-/** Adds someone who has pledged. Without a pledge they would be a lead, and not show where they were added. */
+/** Adds someone who has pledged. Without a pledge they would be a guest, and not show where they were added. */
 export async function createContributor(
   slug: string,
   _state: ContributorFormState,
   formData: FormData,
 ): Promise<ContributorFormState> {
   return createPerson(slug, "add_contributors", formData, ({ pledgeAmount }) =>
-    pledgeAmount > 0 ? null : { pledge: "Enter what they pledged. If they haven't pledged yet, add them to Leads." },
+    pledgeAmount > 0 ? null : { pledge: "Enter what they pledged. If they haven't pledged yet, add them to Guests." },
   );
 }
 
 /** Adds someone who hasn't pledged yet. Their phone number is what connects them to their pledge later. */
-export async function createLead(
+export async function createGuest(
   slug: string,
   _state: ContributorFormState,
   formData: FormData,
 ): Promise<ContributorFormState> {
   formData.delete("pledge");
-  return createPerson(slug, "add_leads", formData, ({ phone }) =>
+  return createPerson(slug, "add_guests", formData, ({ phone }) =>
     phone ? null : { phone: "Enter their phone number. It connects them to their pledge later." },
   );
 }
@@ -211,8 +211,8 @@ export async function moveContributor(
   const gone = { error: "This contributor is no longer on the list. Someone may have deleted them." };
   if ((await prisma.contributor.count({ where: found })) === 0) return gone;
   // The member has to be able to see them where they are now.
-  const isLead = (await prisma.contributor.count({ where: { AND: [found, onList("leads")] } })) > 0;
-  const collectors = to ? await listCollectors(event.id, isLead ? "leads" : "contributors") : [];
+  const isGuest = (await prisma.contributor.count({ where: { AND: [found, onList("guests")] } })) > 0;
+  const collectors = to ? await listCollectors(event.id, isGuest ? "guests" : "contributors") : [];
   if (to && !collectors.some((member) => member.userId === to)) {
     return { error: "This member can't collect contributions. Someone may have just changed that." };
   }
