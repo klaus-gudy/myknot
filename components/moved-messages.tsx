@@ -10,7 +10,7 @@ const messages = Toast.createToastManager()
 /** Says that a change put someone on the other page, as they are gone from the list in front of you. */
 export function tellMoved(name: string, movedTo: PeopleList | undefined) {
   if (!movedTo) return
-  messages.add({ title: `${name} is now on ${movedTo === "contributors" ? "Contributors" : "Leads"}.` })
+  messages.add({ title: `${name} is now on ${movedTo === "contributors" ? "Contributors" : "Guests"}.` })
 }
 
 /** Where those messages show. Once per page, outside what a change redraws. */
