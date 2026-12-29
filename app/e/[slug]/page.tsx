@@ -34,9 +34,9 @@ export default async function DashboardPage({ params }: PageProps<"/e/[slug]">) 
   if (contributions) {
     steps.push({
       label: "Add contributors",
-      done: contributions.count + contributions.leads > 0,
+      done: contributions.count + contributions.guests > 0,
       // Members who can only view get the step as progress, not as something to do.
-      href: can(me, "add_leads") ? `/e/${event.slug}/leads` : undefined,
+      href: can(me, "add_guests") ? `/e/${event.slug}/guests` : undefined,
     });
   }
 
