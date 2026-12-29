@@ -78,9 +78,9 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
             <h2 className="font-medium">{isMine ? "None of your people have pledged yet" : "No contributors yet"}</h2>
             <p className="max-w-sm text-sm text-muted-foreground">
               {isMine
-                ? "They show here once they pledge or pay. Send them your link, or add the people you want to ask on Leads."
+                ? "They show here once they pledge or pay. Send them your link, or add the people you want to ask under Guests."
                 : canAdd
-                  ? "People show here once they pledge or pay. Add those you still want to ask on Leads."
+                  ? "People show here once they pledge or pay. Add those you still want to ask under Guests."
                   : "People show here once they pledge or pay."}
             </p>
             {filter && (
