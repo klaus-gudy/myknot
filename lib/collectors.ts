@@ -29,7 +29,7 @@ export async function listCollectors(eventId: string, list: PeopleList = "contri
     .filter((m) =>
       can(
         { isOwner: m.event.ownerId === m.userId, permissions: memberPermissions(m) },
-        list === "leads" ? "see_own_leads" : "see_own_contributors",
+        list === "guests" ? "see_own_guests" : "see_own_contributors",
       ),
     )
     .map((m) => ({ userId: m.userId, name: memberName(m.user) }))
