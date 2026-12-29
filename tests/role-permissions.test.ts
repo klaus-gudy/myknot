@@ -329,7 +329,7 @@ test("a role is described without what goes without saying", () => {
   const described = (name: string) => personalPermissions([], DEFAULT_ROLES.find((r) => r.name === name)!.permissions);
   expect(described("Secretary")).toEqual(["manage_member_roles", "invite_members"]);
   expect(described("Member")).toEqual([]);
-  expect(described("Committee")).not.toContain("see_own_leads");
+  expect(described("Committee")).not.toContain("see_own_guests");
   // On a role's own page, those that come with another are listed too.
   expect(offeredPermissions(["void_all_payments", "manage_budget"])).toEqual([
     "see_own_payments",
