@@ -11,10 +11,10 @@ import { Input } from "@/components/ui/input"
 type SaveAction = (state: ContributorFormState, formData: FormData) => Promise<ContributorFormState>
 
 /**
- * What the form asks for: someone who pledged, a lead (whose phone connects them
+ * What the form asks for: someone who pledged, a guest (whose phone connects them
  * to their pledge later), everything about someone, or only their pledge.
  */
-type Fields = "pledged" | "lead" | "all" | "pledge"
+type Fields = "pledged" | "guest" | "all" | "pledge"
 
 /** The add and edit form, shown inside a dialog. */
 export function ContributorForm({
@@ -54,7 +54,7 @@ export function ContributorForm({
   const values = state?.status === "error" ? state.values : initial
   const formError = state?.status === "error" ? state.formError : undefined
   const onlyPledge = fields === "pledge"
-  const needsPhone = fields === "lead"
+  const needsPhone = fields === "guest"
   const needsPledge = fields === "pledged" || onlyPledge
 
   return (
@@ -99,7 +99,7 @@ export function ContributorForm({
             </Field>
           </>
         )}
-        {fields !== "lead" && (
+        {fields !== "guest" && (
           <Field data-invalid={errors.pledge ? true : undefined}>
             <FieldLabel htmlFor="contributor-pledge">Pledge in shillings (TZS)</FieldLabel>
             <Input
