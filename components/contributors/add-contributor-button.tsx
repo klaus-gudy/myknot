@@ -7,7 +7,7 @@ import { ContributorForm } from "@/components/contributors/contributor-form"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog"
 
-/** Adds one person who has pledged. Everyone else is added on Leads. */
+/** Adds one person who has pledged. Everyone else is added on Guests. */
 export function AddContributorButton({ slug }: { slug: string }) {
   const [open, setOpen] = useState(false)
   // A fresh form (and action state) every time the dialog opens.
