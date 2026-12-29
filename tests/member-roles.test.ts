@@ -153,7 +153,7 @@ describe("who can change a member's roles", () => {
     await prisma.membership.updateMany({ where: { userId: manager.id }, data: { extraPermissions: ["manage_member_roles"] } });
     await signInAs(manager);
     expect(await setRoles(event, member, "Committee")).toEqual({
-      error: "You can't give or remove Committee. It allows more than you may do: See their own totals, Add leads, Edit their own leads, and 8 more.",
+      error: "You can't give or remove Committee. It allows more than you may do: See their own totals, Add guests, Edit their own guests, and 8 more.",
     });
   });
 
