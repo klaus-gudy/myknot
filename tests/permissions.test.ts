@@ -14,10 +14,10 @@ import {
 // by accident fails here.
 const OWN_PEOPLE: Permission[] = [
   "see_own_totals",
-  "see_own_leads",
-  "add_leads",
-  "edit_own_leads",
-  "delete_own_leads",
+  "see_own_guests",
+  "add_guests",
+  "edit_own_guests",
+  "delete_own_guests",
   "see_own_contributors",
   "add_contributors",
   "edit_own_contributors",
@@ -60,7 +60,7 @@ const EXPECTED: Record<string, { can: Permission[]; assigns: string[] }> = {
       ...OWN_PEOPLE,
       "record_own_payments",
       "void_own_payments",
-      "see_all_leads",
+      "see_all_guests",
       "see_all_contributors",
       "see_all_payments",
       "record_all_payments",
