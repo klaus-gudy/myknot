@@ -3,10 +3,10 @@ import { can, type Permission } from "@/lib/permissions";
 
 /**
  * The two pages people are on. Someone who pledged or paid is a contributor;
- * anyone else is a lead, still to be asked. Nobody is moved by hand: the pledge
+ * anyone else is a guest, still to be asked. Nobody is moved by hand: the pledge
  * and the payments decide, and only here.
  */
-export type PeopleList = "contributors" | "leads";
+export type PeopleList = "contributors" | "guests";
 
 /** Which of an event's people something covers: all, one member's own people, or (null) those not assigned. */
 export type ContributorScope = "everyone" | { collectorId: string | null };
@@ -27,23 +27,23 @@ function scopeOf(me: Member, all: Permission, own: Permission): ContributorScope
 
 export const visiblePeople = (me: Member): PeopleScope => ({
   contributors: scopeOf(me, "see_all_contributors", "see_own_contributors"),
-  leads: scopeOf(me, "see_all_leads", "see_own_leads"),
+  guests: scopeOf(me, "see_all_guests", "see_own_guests"),
 });
 
 export const editablePeople = (me: Member): PeopleScope => ({
   contributors: scopeOf(me, "edit_all_contributors", "edit_own_contributors"),
-  leads: scopeOf(me, "edit_all_leads", "edit_own_leads"),
+  guests: scopeOf(me, "edit_all_guests", "edit_own_guests"),
 });
 
 export const deletablePeople = (me: Member): PeopleScope => ({
   contributors: scopeOf(me, "delete_all_contributors", "delete_own_contributors"),
-  leads: scopeOf(me, "delete_all_leads", "delete_own_leads"),
+  guests: scopeOf(me, "delete_all_guests", "delete_own_guests"),
 });
 
 /** Those the member may give to another member. There is no "own": it takes seeing everyone. */
 export const movablePeople = (me: Member): PeopleScope => ({
   contributors: can(me, "move_contributors") ? "everyone" : null,
-  leads: can(me, "move_leads") ? "everyone" : null,
+  guests: can(me, "move_guests") ? "everyone" : null,
 });
 
 /** Whose totals are on the member's dashboard. */
@@ -60,10 +60,10 @@ export function payablePeople(me: Member): PeopleScope {
   const record = scopeOf(me, "record_all_payments", "record_own_payments");
   const visible = visiblePeople(me);
   const both = (seen: ContributorScope | null) => (record === "everyone" ? seen : seen && record);
-  return { contributors: both(visible.contributors), leads: both(visible.leads) };
+  return { contributors: both(visible.contributors), guests: both(visible.guests) };
 }
 
-export const coversNobody = (people: PeopleScope) => !people.contributors && !people.leads;
+export const coversNobody = (people: PeopleScope) => !people.contributors && !people.guests;
 
 /** Whether a scope covers this person. */
 export function covers(scope: ContributorScope | null, person: { collectorId: string | null }): boolean {
@@ -81,8 +81,8 @@ export function coversAll(scope: ContributorScope | null, other: ContributorScop
  */
 export function contributorsIn(eventId: string, scope: ContributorScope | PeopleScope): Prisma.ContributorWhereInput {
   if (scope === "everyone") return { eventId };
-  if (!("leads" in scope)) return { eventId, collectorId: scope.collectorId };
-  const lists = (["contributors", "leads"] as const).flatMap((list) => {
+  if (!("guests" in scope)) return { eventId, collectorId: scope.collectorId };
+  const lists = (["contributors", "guests"] as const).flatMap((list) => {
     const people = scope[list];
     return people ? [{ AND: [contributorsIn(eventId, people), onList(list)] }] : [];
   });
@@ -101,5 +101,5 @@ export function onList(list: PeopleList): Prisma.ContributorWhereInput {
 
 /** The same rule for someone already loaded. `paid` leaves out voided payments. */
 export function listOf({ pledgeAmount, paid }: { pledgeAmount: number; paid: number }): PeopleList {
-  return pledgeAmount > 0 || paid > 0 ? "contributors" : "leads";
+  return pledgeAmount > 0 || paid > 0 ? "contributors" : "guests";
 }
