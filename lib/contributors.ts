@@ -30,7 +30,7 @@ function withBalance({ payments, ...person }: Prisma.ContributorGetPayload<{ sel
 
 /**
  * All the event's contributors in scope, newest first, with what each has paid
- * and still owes, and their totals. Leads are only counted. Get the scope from
+ * and still owes, and their totals. Guests are only counted. Get the scope from
  * `visibleTotals`.
  */
 export async function listContributors(eventId: string, scope: ContributorScope) {
@@ -38,9 +38,9 @@ export async function listContributors(eventId: string, scope: ContributorScope)
   cacheTag(contributionsTag(eventId));
   cacheLife(CONTRIBUTIONS_LIFE);
   const inScope = contributorsIn(eventId, scope);
-  const [rows, leads] = await Promise.all([
+  const [rows, guests] = await Promise.all([
     prisma.contributor.findMany({ where: { AND: [inScope, onList("contributors")] }, ...ROWS }),
-    prisma.contributor.count({ where: { AND: [inScope, onList("leads")] } }),
+    prisma.contributor.count({ where: { AND: [inScope, onList("guests")] } }),
   ]);
   const contributors = rows.map(withBalance);
   const weekStart = startOfWeek(new Date());
@@ -49,7 +49,7 @@ export async function listContributors(eventId: string, scope: ContributorScope)
     contributors.reduce((sum, c) => sum + amountOf(c), 0);
   return {
     contributors,
-    leads,
+    guests,
     totalPledged: total((c) => c.pledgeAmount),
     totalReceived: total((c) => c.paid),
     // Not pledged minus received: one person's extra must not hide what another owes.
