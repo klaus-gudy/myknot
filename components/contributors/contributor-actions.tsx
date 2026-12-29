@@ -35,7 +35,7 @@ type Contributor = {
   money: { standing: string; paid: number; owed: number } | null
 }
 
-/** The menu at the end of a contributor's or lead's row: add a lead's pledge, record a payment, edit, move to another member, or delete after confirming. */
+/** The menu at the end of a contributor's or guest's row: add a guest's pledge, record a payment, edit, move to another member, or delete after confirming. */
 export function ContributorActions({
   slug,
   list,
@@ -52,7 +52,7 @@ export function ContributorActions({
   /** The members this person can move to. Left out for those who may not move people. */
   collectors?: { userId: string; name: string }[]
 }) {
-  const isLead = list === "leads"
+  const isGuest = list === "guests"
   const { money } = contributor
   // Nobody records a payment without seeing what was paid before.
   const payer = may.record && money ? { ...contributor, standing: money.standing, owed: money.owed } : null
@@ -76,7 +76,7 @@ export function ContributorActions({
           <MoreHorizontal />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-auto">
-          {isLead && may.edit && (
+          {isGuest && may.edit && (
             <DropdownMenuItem
               onClick={() => {
                 setFormKey((k) => k + 1)
@@ -169,12 +169,12 @@ export function ContributorActions({
           <ContributorForm
             key={formKey}
             fields="all"
-            title={isLead ? "Edit lead" : "Edit contributor"}
+            title={isGuest ? "Edit guest" : "Edit contributor"}
             pledgeNote={
-              isLead
+              isGuest
                 ? "Leave empty if they haven't promised an amount yet."
                 : contributor.pledgeAmount > 0 && money?.paid === 0
-                  ? "If you empty this, they go back to Leads."
+                  ? "If you empty this, they go back to Guests."
                   : undefined
             }
             description="Changes show for everyone who can see this person."
