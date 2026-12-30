@@ -19,7 +19,7 @@ myknot helps a committee plan an event together in one place. The first use is w
 
 The owner is a fact about the event, not a role. The rest are default roles.
 
-Only the owner sees everything. The Treasurer starts with everyone's people and payments, and every other role with its own data. Seeing or changing more is a permission that is added, separately for the dashboard, guests, contributors, payments, imports, members and invitations.
+Only the owner sees everything. The Treasurer starts with everyone's people and payments, and every other role with its own data. Seeing or changing more is a permission that is added, separately for the dashboard, guests, contributors, payments, the budget, imports, members and invitations.
 
 ## Terms
 
@@ -40,6 +40,9 @@ Use these words in the interface, the code and the tickets.
 | Payment | Money actually received from a contributor |
 | Void | Mark a wrong payment as not counting. It stays visible |
 | Balance | Pledge minus payments that are not voided |
+| Budget item | Something the event has to pay for, with a planned amount |
+| Spending | Money paid for a budget item. In the code: expense |
+| Money in hand | Collected minus spent |
 | Message template | What a message says, in English and Swahili. An event can change the ones that come with myknot, or add its own. On screen just "message" |
 | Variable | A word in double curly brackets in a template, such as `{{guest}}`, that becomes each person's own value |
 | Automatic message | A message that goes out by itself when something happens, or some days before or after a date. In the code: rule |
