@@ -1,6 +1,6 @@
 # 015: Budget
 
-- **Status:** approved (no owner review)
+- **Status:** done (no owner review)
 - **Phase:** 5
 - **Created:** 2026-12-30
 
@@ -62,17 +62,17 @@ Suppliers with accounts, contracts, approval steps, photos of receipts, dates wh
 
 ## Acceptance checks
 
-- [ ] 1. Someone who may change the budget adds, edits and deletes items; a double name and a wrong amount are refused.
-- [ ] 2. Recording spending changes spent and still to pay, for the item and in all.
-- [ ] 3. The same form sent twice saves one expense.
-- [ ] 4. Voided spending stays with its reason, counts for nothing, and can't be voided again.
-- [ ] 5. An item with spending, also voided, cannot be deleted.
-- [ ] 6. An item over its plan shows in red, and doesn't lower what others still need.
-- [ ] 7. The card compares money in hand with what is still to pay, and cannot be seen without `see_all_totals`.
-- [ ] 8. Someone without `see_budget` has no menu item and gets a 404, and cannot use any of the actions. Each action needs its own permission.
-- [ ] 9. Nobody can read or change another event's items or spending.
-- [ ] 10. Roles offers the four budget permissions and "Manage the event". Existing Chairpersons and Treasurers have the four.
-- [ ] 11. Everything fits a phone (375px).
+- [x] 1. Someone who may change the budget adds, edits and deletes items; a double name and a wrong amount are refused.
+- [x] 2. Recording spending changes spent and still to pay, for the item and in all.
+- [x] 3. The same form sent twice saves one expense.
+- [x] 4. Voided spending stays with its reason, counts for nothing, and can't be voided again.
+- [x] 5. An item with spending, also voided, cannot be deleted.
+- [x] 6. An item over its plan shows in red, and doesn't lower what others still need.
+- [x] 7. The card compares money in hand with what is still to pay, and cannot be seen without `see_all_totals`.
+- [x] 8. Someone without `see_budget` has no menu item and gets a 404, and cannot use any of the actions. Each action needs its own permission.
+- [x] 9. Nobody can read or change another event's items or spending.
+- [x] 10. Roles offers the four budget permissions and "Manage the event". Existing Chairpersons and Treasurers have the four.
+- [x] 11. Everything fits a phone (375px).
 
 ## Slices
 
@@ -81,22 +81,30 @@ Suppliers with accounts, contracts, approval steps, photos of receipts, dates wh
 - **Result:** the committee writes down what it plans to pay for.
 - **Touches:** schema, two migrations, `lib/permissions.ts`, `lib/budget.ts`, `app/actions/budget.ts`, the Budget page, menu
 - **Checks:** 1, 8, 9, 10
-- **Status:** planned
+- **Status:** done
 
 ### Slice 2: Spending
 
 - **Result:** spending is recorded for an item, and voided when wrong.
 - **Touches:** `app/actions/budget.ts`, the item's page, dialogs
 - **Checks:** 2 to 6
-- **Status:** planned
+- **Status:** done
 
 ### Slice 3: Is there enough?
 
 - **Result:** the committee sees whether the money covers what is left to pay.
 - **Touches:** `lib/budget.ts`, the Budget page, demo data
 - **Checks:** 7, 11
-- **Status:** planned
+- **Status:** done
 
 ## Build notes
 
-Filled in while building: surprises, and changes from the plan.
+- All three slices were built together, as the pages share the same code.
+- The dialog that voids is now one for payments and spending (`components/void-menu.tsx`).
+- `Expense.itemId` uses `NoAction`, not `Restrict` as payments do. It refuses to delete an item with spending just the same.
+- Four older tests used `manage_budget` as the example of a permission nothing uses. They now use `manage_tasks`.
+- Roles that an owner made or changed, and that lack `manage_budget`, got nothing. The owner adds it under Roles.
+- "Money in hand" is collected minus spent. Money that didn't come through contributions, such as the family's own, isn't in it, so spending that money makes it look lower than it is.
+- The time spending was recorded is kept, not the day it was paid.
+
+Checked in the browser on the demo event: the empty page, adding, a double name, a wrong amount, spending with a corrected amount, going over, voiding, 375px, the Treasurer (no collected money on the page or in what is sent), a member without permission (page not found), and the role's page. Deleting an item was checked by tests only. The records it left were removed.
