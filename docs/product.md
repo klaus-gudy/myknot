@@ -39,6 +39,10 @@ Use these words in the interface, the code and the tickets.
 | Payment | Money actually received from a contributor |
 | Void | Mark a wrong payment as not counting. It stays visible |
 | Balance | Pledge minus payments that are not voided |
+| Message template | What a message says, in English and Swahili. An event can change the ones that come with myknot, or add its own. On screen just "message" |
+| Variable | A word in double curly brackets in a template, such as `{{guest}}`, that becomes each person's own value |
+| Automatic message | A message that goes out by itself when something happens, or some days before or after a date. In the code: rule |
+| Wedding details | The couple, dates, place, goal and how to pay, for use in messages |
 
 ## Out of scope for now (assumed)
 
