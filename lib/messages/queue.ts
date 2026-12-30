@@ -1,0 +1,281 @@
+import { nextDaytime } from "@/lib/dates";
+import { getEventForMember } from "@/lib/events";
+import type { MessageLanguage, Prisma } from "@/lib/generated/prisma/client";
+import { OWN_AUDIENCES } from "@/lib/messages/audiences";
+import { GUEST_STEPS } from "@/lib/messages/catalogue";
+import { exampleValues } from "@/lib/messages/variables";
+import { render, smsParts } from "@/lib/messages/engine";
+import type { Problem } from "@/lib/messages/problems";
+import { isUsable, loadTemplate, loadTemplates, textIn, type Template } from "@/lib/messages/templates";
+import { PERSON } from "@/lib/messages/values";
+import { fits, writer } from "@/lib/messages/write";
+import { can } from "@/lib/permissions";
+import { prisma } from "@/lib/prisma";
+
+// Which people may be sent a message, and putting it in the queue. Sending it is
+// sender.ts. A member only ever sends to their own people, in their own name.
+
+type Db = Prisma.TransactionClient;
+type EventRef = { id: string; slug: string };
+
+/** How long someone is left alone before getting the same message, or the next reminder. */
+export const DAYS_BETWEEN = 7;
+const DAY = 24 * 60 * 60 * 1000;
+
+/** Failed and cancelled ones never happened, as far as asking goes. */
+const COUNTS = { status: { notIn: ["FAILED", "CANCELLED"] } } satisfies Prisma.MessageWhereInput;
+
+/** Notify Africa only reaches Tanzanian numbers. */
+export const canGetSms = (phone: string | null): phone is string => phone?.startsWith("+255") ?? false;
+
+/** Where someone stands. Only `due` and `recent` can be sent to, and `recent` only one by one. */
+type Standing = "due" | "recent" | "waiting" | "asked enough" | "no phone" | "no reminders" | "incomplete" | "off";
+
+/** Whether this member may send for the event now. Checked again when each message goes out. */
+export async function maySend(slug: string, userId: string) {
+  const access = await getEventForMember(slug, userId);
+  return access !== null && can(access.me, "send_sms");
+}
+
+/** How many SMS the event has used of its limit. What the provider took is paid for, even if it failed later. */
+export async function smsUsed(db: Db, eventId: string) {
+  const { _sum } = await db.message.aggregate({
+    where: { eventId, OR: [COUNTS, { providerId: { not: null } }] },
+    _sum: { parts: true },
+  });
+  return _sum.parts ?? 0;
+}
+
+type Request = {
+  /** Without a template, guests get the next of the three reminders. */
+  templateKey?: string;
+  contributorId?: string;
+  /** Left out, everyone gets their own language. */
+  language?: MessageLanguage;
+  now: Date;
+};
+
+/** What each of the member's own people the message is for would get, and whether they can get it now. */
+async function plan(db: Db, event: EventRef, userId: string, { templateKey, contributorId, language, now }: Request) {
+  const templates = await loadTemplates(event.id, templateKey, db);
+  const steps = GUEST_STEPS.map((key) => templates.find((t) => t.key === key));
+  const chosen = templateKey ? templates[0] : undefined;
+  // Those about a payment need to know which one.
+  if (templateKey && (!chosen || !OWN_AUDIENCES.some((a) => a === chosen.audience))) return [];
+
+  const people = await db.contributor.findMany({
+    where: { eventId: event.id, collectorId: userId, id: contributorId },
+    select: {
+      ...PERSON,
+      messages: {
+        where: { status: { not: "CANCELLED" }, isTest: false },
+        select: { step: true, status: true, templateKey: true, language: true, sentAt: true, createdAt: true },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      },
+    },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  });
+  const used = (chosen ? [chosen] : steps).filter((t): t is Template => t !== undefined);
+  const { write } = await writer(event.id, used, now, db);
+
+  const planned = [];
+  for (const { messages, ...person } of people) {
+    const before = messages.filter((m) => (chosen ? m.templateKey === chosen.key : m.step !== null));
+    const last = chosen
+      ? before.find((m) => m.status !== "FAILED")
+      : before.filter((m) => m.status !== "FAILED").sort((a, b) => b.step! - a.step!)[0];
+    const step = chosen ? null : (last?.step ?? 0) + 1;
+    // After the last step, someone still counts as a guest who was asked enough.
+    const template = chosen ?? steps[Math.min(step!, steps.length) - 1];
+    if (!template || !fits(template, person)) continue;
+    const written = await write(template, person, language ?? person.language ?? (chosen ? null : last?.language));
+    const standing = ((): Standing => {
+      if (person.noRemindersAt) return "no reminders";
+      if (!canGetSms(person.phone)) return "no phone";
+      if (last?.status === "WAITING" || last?.status === "SENDING") return "waiting";
+      if (step && step > steps.length) return "asked enough";
+      if (!isUsable(template)) return "off";
+      if (written.text === null) return "incomplete";
+      if (last && now.getTime() - (last.sentAt ?? last.createdAt).getTime() < DAYS_BETWEEN * DAY) return "recent";
+      return "due";
+    })();
+    planned.push({
+      person,
+      template,
+      step,
+      written,
+      standing,
+      // The first ask is always someone's own choice, and so is trying again after one failed: it could fail, and cost, every hour.
+      mayFollowUp: step !== null && step > 1 && !before.some((m) => m.step === step),
+    });
+  }
+  return planned;
+}
+
+/** What pressing Send would do, for the member to see first. With an id it is about that person only. */
+export async function previewMessages(event: EventRef, userId: string, request: Omit<Request, "now">, now = new Date()) {
+  const [people, { smsLimit, followUps }, used] = await Promise.all([
+    plan(prisma, event, userId, { ...request, now }),
+    prisma.event.findUniqueOrThrow({ where: { id: event.id }, select: { smsLimit: true, followUps: true } }),
+    smsUsed(prisma, event.id),
+  ]);
+  const chosen = people.filter((p) => p.standing === "due" || (request.contributorId && p.standing === "recent"));
+  const count = (standing: Standing) => people.filter((p) => p.standing === standing).length;
+  return {
+    people: chosen.length,
+    /** Whether they got it less than a week ago. Only when it is about one person. */
+    askedLately: chosen.some((p) => p.standing === "recent"),
+    sample: chosen[0]?.written.text ?? null,
+    parts: chosen.reduce((sum, { written }) => sum + (written.text === null ? 0 : written.parts), 0),
+    left: Math.max(0, smsLimit - used),
+    followUps,
+    /** The variables without a value, which stop the message for someone. */
+    missing: [...new Set(people.flatMap((p) => (p.standing === "incomplete" ? (p.written.missing ?? []) : [])))],
+    skipped: {
+      "asked in the last 7 days": count("recent"),
+      "waiting to be sent": count("waiting"),
+      "asked 3 times": count("asked enough"),
+      "without a Tanzanian phone number": count("no phone"),
+      "not to be messaged": count("no reminders"),
+      "missing something the text needs": count("incomplete"),
+      "left out, as this message is turned off": count("off"),
+    },
+  };
+}
+
+/** Queues messages if the event has enough SMS left, and otherwise none. Call it with the event locked. */
+async function add(
+  tx: Db,
+  eventId: string,
+  smsLimit: number,
+  messages: Prisma.MessageCreateManyInput[],
+): Promise<{ queued: number } | { error: string }> {
+  const left = Math.max(0, smsLimit - (await smsUsed(tx, eventId)));
+  const needed = messages.reduce((sum, m) => sum + m.parts, 0);
+  if (needed > left) return { error: `This needs ${needed} SMS, and the event has ${left} left.` };
+  return { queued: (await tx.message.createMany({ data: messages })).count };
+}
+
+/** One at a time for each event, so two clicks can't both use the last SMS or write to someone twice. */
+async function lockEvent(tx: Db, eventId: string) {
+  const [{ smsLimit }] = await tx.$queryRaw<{ smsLimit: number }[]>`
+    SELECT "smsLimit" FROM "Event" WHERE "id" = ${eventId} FOR UPDATE`;
+  return smsLimit;
+}
+
+/**
+ * Queues one message for each of the member's own people it is for, or none if
+ * the event has too few SMS left. Those who can't get it now are left out.
+ */
+export async function queueMessages(
+  event: EventRef,
+  userId: string,
+  { automatic = false, now = new Date(), ...request }: Omit<Request, "now"> & { automatic?: boolean; now?: Date },
+): Promise<{ queued: number } | { error: string }> {
+  if (!(await maySend(event.slug, userId))) return { error: "You can't send SMS for this event." };
+  return prisma.$transaction(
+    async (tx) => {
+      const smsLimit = await lockEvent(tx, event.id);
+      const people = await plan(tx, event, userId, { ...request, now });
+      const messages = people.flatMap(({ person, template, step, written, standing, mayFollowUp }) => {
+        const goes = (standing === "due" && (!automatic || mayFollowUp)) || (request.contributorId && standing === "recent");
+        if (!goes || written.text === null) return [];
+        return {
+          eventId: event.id,
+          contributorId: person.id,
+          sentById: userId,
+          templateKey: template.key,
+          step,
+          language: written.language,
+          automatic,
+          parts: written.parts,
+          nextAt: nextDaytime(now),
+        };
+      });
+      return add(tx, event.id, smsLimit, messages);
+    },
+    { timeout: 20_000 },
+  );
+}
+
+/** Sends the member themself a template with made-up facts, to see it on a phone. */
+export async function queueTest(
+  event: EventRef,
+  userId: string,
+  templateKey: string,
+  language: MessageLanguage,
+  now = new Date(),
+): Promise<{ queued: number } | { error: string }> {
+  if (!(await maySend(event.slug, userId))) return { error: "You can't send SMS for this event." };
+  const template = await loadTemplate(event.id, templateKey);
+  const text = template && textIn(template, language);
+  const example = text && render(text.body, exampleValues(text.language));
+  if (!text || !example?.text) return { error: "This template has no text that can be sent." };
+  const parts = smsParts(example.text);
+  return prisma.$transaction(async (tx) => {
+    const smsLimit = await lockEvent(tx, event.id);
+    const waiting = await tx.message.count({ where: { eventId: event.id, sentById: userId, isTest: true, status: "WAITING" } });
+    if (waiting >= 3) return { error: "Three tests are already waiting to be sent." };
+    const test = { eventId: event.id, sentById: userId, templateKey, language: text.language, isTest: true, parts, nextAt: nextDaytime(now) };
+    return add(tx, event.id, smsLimit, [test]);
+  });
+}
+
+/**
+ * Queues what a rule sends to one person, once for each occasion. Nobody is
+ * waiting for an answer, so when it can't go out that is kept in the history,
+ * with why, and the occasion is over.
+ */
+export async function queueOccasion(
+  eventId: string,
+  template: Template,
+  person: Prisma.ContributorGetPayload<{ select: typeof PERSON }>,
+  { trigger, occasion, paymentId = null, now }: { trigger: string; occasion: string; paymentId?: string | null; now: Date },
+) {
+  if (!isUsable(template) || person.noRemindersAt || !canGetSms(person.phone) || !fits(template, person, paymentId)) return 0;
+  return prisma.$transaction(async (tx) => {
+    const smsLimit = await lockEvent(tx, eventId);
+    if (smsLimit === 0) return 0;
+    const { event, write } = await writer(eventId, [template], now, tx);
+    const written = await write(template, person, null, paymentId);
+    const parts = written.text === null ? 1 : written.parts;
+    const problem: Problem | null =
+      written.text === null ? "missing" : parts > smsLimit - (await smsUsed(tx, eventId)) ? "no_sms_left" : null;
+    const message = {
+      eventId,
+      contributorId: person.id,
+      templateKey: template.key,
+      language: written.text === null ? (person.language ?? event.language) : written.language,
+      automatic: true,
+      trigger,
+      occasion,
+      paymentId,
+      parts,
+      ...(problem ? { status: "CANCELLED" as const, problem } : { nextAt: nextDaytime(now) }),
+    };
+    // An occasion that was already handled is skipped by the database.
+    const { count } = await tx.message.createMany({ data: [message], skipDuplicates: true });
+    return problem ? 0 : count;
+  });
+}
+
+/** Queues the second and third reminder in events that turned that on, for members who still may send. */
+export async function queueFollowUps(now = new Date()) {
+  const asked = await prisma.message.findMany({
+    where: {
+      ...COUNTS,
+      step: { not: null },
+      event: { followUps: true, smsLimit: { gt: 0 }, cancelledAt: null },
+      contributor: { isNot: null },
+    },
+    distinct: ["eventId", "sentById"],
+    select: { sentById: true, event: { select: { id: true, slug: true } } },
+  });
+  let queued = 0;
+  for (const { sentById, event } of asked) {
+    if (!sentById) continue;
+    const done = await queueMessages(event, sentById, { automatic: true, now });
+    if ("queued" in done) queued += done.queued;
+  }
+  return queued;
+}
