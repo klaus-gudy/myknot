@@ -136,7 +136,7 @@ test.each([
 });
 
 describe("access", () => {
-  const ALL: Permission[] = ["see_budget", "manage_budget", "record_spending", "void_spending"];
+  const ALL: Permission[] = ["see_budget_totals", "see_budget", "manage_budget", "record_spending", "void_spending"];
 
   test.each<[Permission | "nothing", string[]]>([
     ["nothing", []],
@@ -202,7 +202,7 @@ describe("access", () => {
     expect(offered).toEqual(expect.arrayContaining([...ALL, "manage_event"]));
   });
 
-  test("whoever had the old permission gets all four, and nobody else does", async () => {
+  test("whoever had the old permission gets all of them, and nobody else does", async () => {
     const { event, treasurer } = world;
     const before = (name: string) => DEFAULT_ROLES.find((role) => role.name === name)!.permissions.filter((p) => p === "manage_budget" || !ALL.includes(p));
     for (const { name } of DEFAULT_ROLES) {
@@ -211,10 +211,12 @@ describe("access", () => {
     const helper = await addMember(event, "Member");
     await prisma.membership.updateMany({ where: { userId: helper.id }, data: { extraPermissions: ["manage_budget"] } });
 
-    const folder = readdirSync("prisma/migrations").find((name) => name.endsWith("_budget_permissions"));
-    const migration = readFileSync(`prisma/migrations/${folder}/migration.sql`, "utf8");
-    // Running it again changes nothing.
-    for (let i = 0; i < 2; i++) await prisma.$transaction((tx) => tx.$executeRawUnsafe(migration));
+    // Running them again changes nothing.
+    for (const change of ["budget_permissions", "budget_totals", "budget_permissions", "budget_totals"]) {
+      const folder = readdirSync("prisma/migrations").find((name) => name.endsWith(`_${change}`));
+      const migration = readFileSync(`prisma/migrations/${folder}/migration.sql`, "utf8");
+      await prisma.$transaction((tx) => tx.$executeRawUnsafe(migration));
+    }
 
     for (const { name, permissions } of DEFAULT_ROLES) {
       expect((await roleNamed(event, name)).permissions.toSorted(), name).toEqual(permissions.toSorted());
