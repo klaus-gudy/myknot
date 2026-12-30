@@ -191,7 +191,7 @@ describe("giving permissions", () => {
 
     await expect(give(event, member, "money.print" as Permission)).rejects.toThrow("Invalid");
     // Real, but nothing uses it yet, so it isn't offered.
-    await expect(give(event, member, "manage_budget")).rejects.toThrow("Invalid");
+    await expect(give(event, member, "manage_tasks")).rejects.toThrow("Invalid");
     await expect(setExtraPermissions(event.slug, { not: "" } as never, [])).rejects.toThrow("Invalid");
 
     const other = await createEvent("Other");
