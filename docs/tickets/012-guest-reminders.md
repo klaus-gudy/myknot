@@ -115,7 +115,7 @@ Never: what others gave, a list of who hasn't pledged, a made-up deadline, or an
 
 ## Out of scope
 
-- Sending by myknot itself. SMS is planned in [013](013-messages-sent-by-myknot.md), with phase 7. This ticket needs nothing in the background.
+- Sending by myknot itself. SMS is built in [013](013-messages-sent-by-myknot.md), which the owner chose to do first. This ticket needs nothing in the background.
 - Reminding contributors to pay their balance. The likely next step, with the same parts.
 - A link for each guest that already knows their name. It could raise pledges, but shows a name to anyone who has the link.
 
