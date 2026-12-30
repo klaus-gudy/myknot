@@ -4,6 +4,16 @@ Newest first. Add an entry when a choice would be expensive to reverse, or when 
 
 Entries dated before 2026-12-26 were reconstructed from code comments and commits.
 
+## 2026-12-30: Original message texts live in the code, changes in the database
+
+From ticket [014](tickets/014-message-templates.md), after the owner's specification:
+
+- The originals and the variables are code. An event stores only what it changed or added, as versions that are never overwritten. So no event can touch another's texts.
+- What happened, whether to send, what to say and how to send are four separate parts.
+- A template says who it is for, and that decides which variables it can use and what is checked just before sending.
+- The exact text sent is kept with the message. This replaces "nor the text" in the entry below; the phone number is still not stored.
+- Templates for things myknot can't do yet exist, and say so.
+
 ## 2026-12-30: SMS wait in a table, and a small program sends them
 
 From ticket [013](tickets/013-messages-sent-by-myknot.md). The owner chose SMS before WhatsApp, and Notify Africa:
