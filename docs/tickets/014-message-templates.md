@@ -1,6 +1,6 @@
 # 014: Message templates in English and Swahili
 
-- **Status:** approved (no owner review)
+- **Status:** done (no owner review)
 - **Phase:** 4j, before Budget: the owner allowed changing the order of the phases for this
 - **Created:** 2026-12-30
 
@@ -115,19 +115,19 @@ Planned next, in this order (see Build order): goal and share reached, notices t
 
 ## Acceptance checks
 
-- [ ] 1. Variables are filled in, with defaults; unknown, misplaced and unfinished ones are refused with a clear message
-- [ ] 2. Amounts, dates and percentages read right in both languages
-- [ ] 3. No text with a missing value or without words is ever sent
-- [ ] 4. Every template in the specification exists in both languages, passes its own checks, and says so when it can't be sent yet
-- [ ] 5. Changing, turning off or archiving a template in one event changes nothing in another
-- [ ] 6. Every change is kept with who and when, and an earlier one can be brought back
-- [ ] 7. A person gets their own language, else the event's, else the one that exists; the sender can choose another
-- [ ] 8. The exact text sent stays in the history after the template changes
-- [ ] 9. The same occasion never sends twice, also when it is handled twice
-- [ ] 10. Someone who pays in full gets no reminder that was waiting
-- [ ] 11. An automatic message uses the facts of the moment it is sent
-- [ ] 12. A member without the permission cannot see, change or send, also through a direct call, nor reach another event's template
-- [ ] 13. It works at 375px
+- [x] 1. Variables are filled in, with defaults; unknown, misplaced and unfinished ones are refused with a clear message
+- [x] 2. Amounts, dates and percentages read right in both languages
+- [x] 3. No text with a missing value or without words is ever sent
+- [x] 4. Every template in the specification exists in both languages, passes its own checks, and says so when it can't be sent yet
+- [x] 5. Changing, turning off or archiving a template in one event changes nothing in another
+- [x] 6. Every change is kept with who and when, and an earlier one can be brought back
+- [x] 7. A person gets their own language, else the event's, else the one that exists; the sender can choose another
+- [x] 8. The exact text sent stays in the history after the template changes
+- [x] 9. The same occasion never sends twice, also when it is handled twice
+- [x] 10. Someone who pays in full gets no reminder that was waiting
+- [x] 11. An automatic message uses the facts of the moment it is sent
+- [x] 12. A member without the permission cannot see, change or send, also through a direct call, nor reach another event's template
+- [x] 13. It works at 375px
 
 ## Build order
 
@@ -152,20 +152,34 @@ If something has to give, it is taken from the bottom. This ticket ends with sli
 
 - **Result:** the committee reads, changes, previews and brings back every text, adds its own, and fills in the wedding details.
 - **Checks:** 1, 2, 4, 5, 6
-- **Status:** planned
+- **Status:** done
 
 ### Slice 2: sending from templates
 
 - **Result:** guests and contributors are sent any template by hand, in their language, and the exact text is kept.
 - **Checks:** 3, 7, 8, 10
-- **Status:** planned
+- **Status:** done
 
 ### Slice 3: automatic messages
 
 - **Result:** pledges, payments, the deadline and the wedding day send their message by themselves, once.
 - **Checks:** 9, 11, 12, 13
-- **Status:** planned
+- **Status:** done
 
 ## Build notes
 
-Filled in while building: surprises, and changes from the plan.
+- **The channel is not a filter on the list.** There is only SMS, so it would have one choice. The tables hold a channel.
+- **Rules can't change the number of tries, the quiet hours or the conditions**, as decided in 8. They are the same for all messages.
+- **An automatic message that can't go out is kept in the history**, with why: a value was missing, or the event had no SMS left. Trying it on the demo event showed that people were left out without a word. The occasion is over then, also if someone fixes it an hour later.
+- **When the SMS run out in the middle of a day's messages, some people get theirs and the rest don't.** Automatic says how many are left. Sending by hand is still all or nothing.
+- **A payment that completes the pledge** sends only "paid in full", if that is on. If that one can't go out, the normal thanks is tried.
+- Reminding guests uses the first three templates, so the committee can change those too. The language now comes from the person or the event; before, the sender always chose it.
+- The rule that letters with accents become plain ones is gone: names keep them. Such an SMS holds 70 characters instead of 160, and the editor counts that.
+- A lookup by name found JavaScript's own words, such as `{{constructor}}`. Found by a test, and fixed.
+- The preview in the editor uses made-up facts. The preview before sending uses the first person's real ones.
+- "Send me a test" goes only to the member's own phone, and uses the event's SMS.
+- The goal (`Event.target`) is used only in messages. The "Budget target" card on the dashboard still says "not set yet"; phase 5 decides whether they are the same number.
+
+Checked in the browser on the demo event with the pretend sender: a wrong goal, an unknown variable, adding a variable, saving, the history, two rules and a double one, sending to 23 people, a countdown to 401 people with 77 SMS left, 375px, and a member without permission. Everything it left was removed.
+
+Not checked: a real SMS (013, check 8), and **the Swahili texts, which a Swahili speaker has to read before real use.**
