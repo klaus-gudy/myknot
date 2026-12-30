@@ -11,6 +11,7 @@ Event planning for committees: one event, its members and roles, and (planned) t
 - `npm run preview` builds the app and serves the real thing at http://localhost:4200, beside `npm run dev` and on the same database. Use it to judge speed. Run it again to see new code.
 - `npm run db:migrate -- --name <change>` creates and applies a migration. Run `npx prisma generate` afterwards.
 - `npm run db:demo` adds "Demo Wedding", a large made-up event, to the local database. Its accounts and password are at the top of `scripts/seed-demo.ts`. Add `-- --reset` to replace it with a fresh one.
+- `npm run sms` sends waiting SMS, beside the app. It only pretends until `.env` says otherwise. `npm run sms:allow -- <slug> <number>` lets an event send some; events start with 0.
 - `npm run check` runs types, lint and tests. Run it before every commit; the database container must be up.
 - `npm test` runs only the tests, on a separate `myknot_test` database that it creates and empties. Helpers are in `tests/helpers.ts`.
 
