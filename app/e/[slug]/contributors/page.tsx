@@ -9,6 +9,8 @@ import { PageHeading } from "@/components/event/page-heading";
 import { ListFilter } from "@/components/list-filter";
 import { ListFooter } from "@/components/list-footer";
 import { ListSearch } from "@/components/list-search";
+import { SendSmsButton } from "@/components/messages/sms-dialog";
+import { SmsNoteLine } from "@/components/messages/sms-note-line";
 import { SortHeading, ariaSort } from "@/components/sort-heading";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -21,6 +23,7 @@ import {
 } from "@/components/ui/table";
 import { CONTRIBUTOR_COLUMNS } from "@/lib/contributor-sort";
 import { requirePeopleView } from "@/lib/event-context";
+import { smsNotes } from "@/lib/messages/status";
 import { formatPlainAmount } from "@/lib/money";
 import { readPeoplePage } from "@/lib/people-page";
 import { can } from "@/lib/permissions";
@@ -38,6 +41,10 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
   const canAdd = can(me, "add_contributors");
   const path = `/e/${event.slug}/contributors`;
 
+  // Nothing about SMS shows until whoever runs myknot allows the event some.
+  const hasSms = event.smsLimit > 0;
+  const canSend = hasSms && can(me, "send_sms");
+
   const heading = (
     <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-4 sm:gap-x-4">
       <PageHeading
@@ -48,6 +55,7 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
         {can(me, "share_pledge_link") && (
           <MyLinkDialog slug={event.slug} eventName={event.name} code={await findOwnLinkCode(event.id, me.userId)} />
         )}
+        {canSend && <SendSmsButton slug={event.slug} list="contributors" />}
         {canAdd && <AddContributorButton slug={event.slug} />}
       </div>
     </div>
@@ -62,7 +70,9 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
     columns: CONTRIBUTOR_COLUMNS,
     query: await searchParams,
   });
-  const { filter, isMine, search, pageSize, sort, sorting, listPath, collectedBy, moveTo, seesMoney, hasActions } = view;
+  const { filter, isMine, search, pageSize, sort, sorting, listPath, collectedBy, moveTo, seesMoney } = view;
+  const hasActions = view.hasActions || canSend;
+  const sms = hasSms ? await smsNotes(event.id, contributors.map((c) => c.id)) : null;
   const showsCollector = collectedBy !== null;
 
   return (
@@ -167,6 +177,7 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
                           {c.phone}
                         </span>
                       )}
+                      <SmsNoteLine note={sms?.get(c.id)?.note} />
                     </TableCell>
                     <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">
                       {c.phone ?? "—"}
@@ -188,7 +199,18 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
                     {seesMoney && <PaidCells pledged={c.pledgeAmount} money={c.money} />}
                     {hasActions && (
                       <TableCell>
-                        <ContributorActions slug={event.slug} list="contributors" contributor={c} may={c.may} collectors={moveTo} />
+                        <ContributorActions
+                          slug={event.slug}
+                          list="contributors"
+                          contributor={c}
+                          may={c.may}
+                          collectors={moveTo}
+                          sms={
+                            canSend && c.collectorId === me.userId
+                              ? { noReminders: sms?.get(c.id)?.noReminders ?? false }
+                              : undefined
+                          }
+                        />
                       </TableCell>
                     )}
                   </TableRow>
