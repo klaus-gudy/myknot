@@ -38,6 +38,7 @@ test("untouched default roles get the new defaults", async () => {
   await migrate();
   await migrate("treasurer_sees_everyone");
   await migrate("leads_are_guests");
+  await migrate("budget_permissions");
   expect(await rolesOf(event)).toEqual(Object.fromEntries(DEFAULT_ROLES.map((r) => [r.name, r.permissions.toSorted()])));
 });
 
@@ -67,12 +68,13 @@ test.each([
       "void_all_payments",
     ],
   ],
-  [["manage_tasks", "manage_budget"], ["manage_tasks", "manage_budget"]],
+  [["manage_tasks", "manage_budget"], ["manage_tasks", "see_budget", "manage_budget", "record_spending", "void_spending"]],
   [[], []],
 ])("a changed role with %j keeps what it allowed", async (before, after) => {
   const event = await oldEvent({ Treasurer: before });
   await migrate();
   await migrate("leads_are_guests");
+  await migrate("budget_permissions");
   const { Treasurer } = await rolesOf(event);
   expect(Treasurer).toEqual(after.toSorted());
   // Nothing appears only once someone saves the role.
