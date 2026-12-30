@@ -38,6 +38,11 @@ export const PERMISSIONS = [
   "record_all_payments",
   "void_own_payments",
   "void_all_payments",
+  // Budget
+  "see_budget",
+  "manage_budget",
+  "record_spending",
+  "void_spending",
   // Messages
   "see_templates",
   "edit_templates",
@@ -64,7 +69,6 @@ export const PERMISSIONS = [
   "give_extra_permissions",
   // Not built yet
   "manage_tasks",
-  "manage_budget",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -120,7 +124,10 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   manage_permission: "Change what roles allow",
   give_extra_permissions: "Give one person extra permissions",
   manage_tasks: "Manage tasks",
-  manage_budget: "Manage the budget",
+  see_budget: "See the budget and spending",
+  manage_budget: "Change what is planned in the budget",
+  record_spending: "Record spending",
+  void_spending: "Void spending",
 };
 
 type DefaultRole = { name: string; permissions: Permission[]; isDefault?: boolean };
@@ -141,6 +148,7 @@ const OWN_PEOPLE: Permission[] = [
   "import_people",
 ];
 const OWN_MONEY: Permission[] = ["record_own_payments", "void_own_payments"];
+const BUDGET: Permission[] = ["see_budget", "manage_budget", "record_spending", "void_spending"];
 
 // Created for every new event. The owner can rename, edit or delete them later.
 // Only the Treasurer sees other members' people and payments. Nobody but the
@@ -164,7 +172,7 @@ export const DEFAULT_ROLES: DefaultRole[] = [
       "manage_permission",
       "give_extra_permissions",
       "manage_tasks",
-      "manage_budget",
+      ...BUDGET,
     ],
   },
   {
@@ -182,7 +190,7 @@ export const DEFAULT_ROLES: DefaultRole[] = [
       "see_all_contributors",
       "see_all_payments",
       "record_all_payments",
-      "manage_budget",
+      ...BUDGET,
     ],
   },
   { name: "Committee", permissions: ["view_event", ...OWN_PEOPLE, "manage_tasks"] },
@@ -223,6 +231,9 @@ const COMES_WITH: Partial<Record<Permission, Permission[]>> = {
   record_all_payments: ["record_own_payments", "see_all_payments", "see_all_contributors"],
   void_own_payments: ["see_own_payments"],
   void_all_payments: ["void_own_payments", "see_all_payments"],
+  manage_budget: ["see_budget"],
+  record_spending: ["see_budget"],
+  void_spending: ["see_budget"],
   import_people: ["see_own_guests", "see_own_contributors"],
   see_member_phones: ["see_members"],
   manage_member_roles: ["see_members"],
@@ -244,6 +255,7 @@ const inModule = (module: string, choices: [Permission, string?][]): Choice[] =>
  * starts checking it. The second word list is what else people may search for.
  */
 export const PERMISSION_CHOICES: Choice[] = [
+  ...inModule("Event", [["manage_event", "change wedding details goal dates follow-up reminders"]]),
   ...inModule("Dashboard", [
     ["see_own_totals", "view figures"],
     ["see_all_totals", "view everyone's figures"],
@@ -277,6 +289,12 @@ export const PERMISSION_CHOICES: Choice[] = [
     ["record_all_payments", "add money"],
     ["void_own_payments", "cancel money"],
     ["void_all_payments", "cancel money"],
+  ]),
+  ...inModule("Budget", [
+    ["see_budget", "view costs expenses money"],
+    ["manage_budget", "add edit delete items costs plan"],
+    ["record_spending", "add expenses costs money"],
+    ["void_spending", "cancel expenses costs money"],
   ]),
   ...inModule("Messages", [
     ["send_sms", "remind reminders text guests contributors"],
