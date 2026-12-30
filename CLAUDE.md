@@ -2,7 +2,7 @@
 
 # myknot
 
-Event planning for committees: one event, its members and roles, and (planned) the money and tasks behind it. Next.js App Router, Prisma, Postgres, shadcn components on Base UI, Tailwind.
+Event planning for committees: one event, its members and roles, the money behind it, and (planned) its tasks. Next.js App Router, Prisma, Postgres, shadcn components on Base UI, Tailwind.
 
 ## Commands
 
