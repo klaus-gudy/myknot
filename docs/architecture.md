@@ -24,7 +24,7 @@ A member has one or more roles (`MembershipRole`; the database refuses a role of
 
 The owner passes every `can` check. Others can only assign roles whose permissions they hold (`canAssignRole`).
 
-The pages with data of their own call a check from the same file that gives the scope and shows a 404 to members who may see nothing there: `requirePeopleView(slug, list)`, `requirePersonView`, `requirePaymentView`, `requireImportView` and `requireRoleView`. Actions use `requirePermission`, or `requirePeople` when it depends on whose person it is. Navigation items can name permissions in `components/event/nav.ts`; that only hides the link.
+The pages with data of their own call a check from the same file that gives the scope and shows a 404 to members who may see nothing there: `requirePeopleView(slug, list)`, `requirePersonView`, `requirePaymentView`, `requireImportView` and `requireRoleView`; `requireView(slug, permission)` is for the rest. Actions use `requirePermission`, or `requirePeople` when it depends on whose person it is. Navigation items can name permissions in `components/event/nav.ts`; that only hides the link.
 
 Committee shows only the viewer without `see_members`, and other members' phones only with `see_member_phones`. Names of members still show where they are part of something the viewer may see: who recorded a payment, or whose person a contributor is. Those with `invite_members` see and cancel their own invites; `see_all_invitations` and `cancel_all_invitations` cover the rest.
 
@@ -72,13 +72,18 @@ Every permission is enforced except `manage_event`, `manage_tasks` and `manage_b
 - The database refuses to delete a contributor who has payments, and refuses amounts below 1.
 - A payment is an amount, who recorded it and when. The form asks only for the amount; the time is `createdAt`. `formatTime` in `lib/dates.ts` shows every moment in Tanzanian time, wherever the server runs.
 
-## SMS
+## Messages
 
-`lib/messages` holds everything. An action puts a `Message` row in the queue (`reminders.ts`), and `scripts/send-messages.ts`, a program of its own, sends it (`sender.ts`) through the provider (`provider.ts`).
+`lib/messages` holds everything. An action puts a `Message` row in the queue (`queue.ts`), and `scripts/send-messages.ts`, a program of its own, sends it (`sender.ts`) through the provider (`provider.ts`).
 
-- `queueReminders` is the only way in. It locks the event row, so the limit (`Event.smsLimit`) and "one per guest and step" hold when two people press Send.
-- The sender reads the guest, the member and their permission again just before sending, and cancels if anything changed. Nothing has to be cancelled when someone pledges.
+- `queue.ts` is the only way in: `queueMessages` when a member presses Send, `queueOccasion` for automatic ones, `queueTest` for a test. Each locks the event row, so the limit (`Event.smsLimit`) and "never twice" hold when two people press Send.
+- **Just before sending, `prepare.ts` checks everything again** (the person, whom the message is for, the template, the rule, the member's permission) and writes the text with the facts of that moment. If anything changed, the message is cancelled. The exact text and its version are then kept on the `Message`. The phone number never is. Nothing has to be cancelled when someone pledges.
 - Status: waiting, sending, sent, delivered, or failed, unsure, cancelled. Whatever was `SENDING` when a sender stopped becomes `UNSURE`.
+- **Templates:** the originals are in `catalogue.ts`. `templates.ts` adds what an event changed (`MessageTemplate`, `MessageText`). Saving adds a version and never overwrites one. `engine.ts` fills in `{{name}}` and `{{name|default:words}}`, and nothing else: there is no code in a template.
+- **To add a variable**, put it in `variables.ts` and its value in `values.ts`. Its group decides which messages can use it (`GROUPS_FOR` in `audiences.ts`). To add a message, put it in `catalogue.ts`; a test checks both languages.
+- **Automatic messages:** a `MessageRule` joins a trigger (`triggers.ts`) to a template. Actions call `occasions.ts` after their change is saved, so a message can never undo a payment. `queueDated` handles those with a date, from the sender, on that day only. `Message.occasion` is unique in the event, so nothing is sent twice.
+- A text with totals or payments can be previewed and sent only by a member who may see those (`mayRead` in `app/actions/messages.ts`).
+- Don't import `lib/contributors.ts` or `lib/collectors.ts` in code the sender uses: `next/cache` doesn't work outside the app.
 - Which provider is used, and who can be reached, comes from `.env`: see `settings.ts` and `.env.example`.
 
 ## Interface
