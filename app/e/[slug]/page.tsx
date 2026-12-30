@@ -1,4 +1,5 @@
 import { CircleCheck, Circle } from "lucide-react";
+import { BudgetFigures } from "@/components/budget/budget-figures";
 import { CollectionsByMember } from "@/components/contributors/collections-by-member";
 import { Figure } from "@/components/contributors/figure";
 import { EventLink } from "@/components/event/page-area";
@@ -23,7 +24,7 @@ export default async function DashboardPage({ params }: PageProps<"/e/[slug]">) 
   const { slug } = await params;
   const { event, roleNames, isOwner, me } = await getEventContext(slug);
 
-  const { memberCount, roleCount, contributions } = await getDashboardFigures(event.id, me);
+  const { memberCount, roleCount, contributions, budget } = await getDashboardFigures(event.id, me);
 
   const steps: { label: string; done: boolean; href?: string }[] = [
     { label: "Create your event", done: true },
@@ -78,6 +79,10 @@ export default async function DashboardPage({ params }: PageProps<"/e/[slug]">) 
           goalHref={can(me, "manage_event") ? `/e/${event.slug}/details` : undefined}
           paymentsHref={visiblePayments(me) ? `/e/${event.slug}/payments` : undefined}
         />
+      )}
+
+      {budget && (
+        <BudgetFigures budget={budget} href={can(me, "see_budget") ? `/e/${event.slug}/budget` : undefined} />
       )}
 
       {contributions?.byMember && (
