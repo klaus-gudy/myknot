@@ -2,49 +2,95 @@
 
 import { revalidatePath } from "next/cache";
 import { requireId, requirePermission } from "@/lib/action-context";
-import { contributorsIn, onList } from "@/lib/contributor-access";
-import { previewReminders, queueReminders } from "@/lib/messages/reminders";
+import { visiblePayments } from "@/lib/contributor-access";
+import { OWN_AUDIENCES } from "@/lib/messages/audiences";
+import { GUEST_STEPS } from "@/lib/messages/catalogue";
+import { previewMessages, queueMessages, queueTest } from "@/lib/messages/queue";
+import { isUsable, loadTemplates, type Template } from "@/lib/messages/templates";
+import { moneyIn } from "@/lib/messages/values";
 import { can } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 
-// SMS reminders. All of these reach only the signed-in member's own guests.
+// Sending by hand. All of these reach only the signed-in member's own people.
+
+type SmsRequest = { templateKey?: string; contributorId?: string; language?: "SW" | "EN" };
 
 const requireSender = (slug: string) => requirePermission(slug, "send_sms", "send SMS");
-const optionalId = (id: unknown) => (id === undefined ? undefined : requireId(id, "guest"));
 
-/** What sending would do: to one guest, or without an id to everyone who is due. */
-export async function previewSms(slug: string, contributorId?: string) {
+/** Arguments come from the browser, so each is checked before it is used. */
+function readRequest(asked: SmsRequest): SmsRequest {
+  const { templateKey, contributorId, language } = asked ?? {};
+  if (language !== undefined && language !== "SW" && language !== "EN") throw new Error("Invalid language");
+  return {
+    templateKey: templateKey === undefined ? undefined : requireId(templateKey, "template"),
+    contributorId: contributorId === undefined ? undefined : requireId(contributorId, "contributor"),
+    language,
+  };
+}
+
+/** The finished text is shown before it is sent, so it may only tell what the member can see elsewhere. */
+function mayRead(me: Awaited<ReturnType<typeof requireSender>>["me"], { SW, EN }: Template) {
+  const { ofEvent, ofPerson } = moneyIn([SW.body, EN.body]);
+  return (!ofEvent || can(me, "see_all_totals")) && (!ofPerson || visiblePayments(me) !== null);
+}
+
+async function requireReadable(slug: string, asked: SmsRequest) {
+  const access = await requireSender(slug);
+  const request = readRequest(asked);
+  const keys: readonly string[] = request.templateKey ? [request.templateKey] : GUEST_STEPS;
+  const used = (await loadTemplates(access.event.id)).filter((t) => keys.includes(t.key));
+  if (used.length === 0 || !used.every((t) => mayRead(access.me, t))) throw new Error("Not allowed to send this message");
+  return { ...access, request };
+}
+
+/** The templates the member can choose from, for people on one of the two lists. */
+export async function smsChoices(slug: string, list: "guests" | "contributors") {
   const { event, me } = await requireSender(slug);
-  const preview = await previewReminders(event, me.userId, optionalId(contributorId));
-  return preview && { ...preview, canSetFollowUps: can(me, "manage_event") };
+  return (await loadTemplates(event.id))
+    .filter(
+      (t) =>
+        isUsable(t) &&
+        OWN_AUDIENCES.some((a) => a === t.audience) &&
+        (t.audience === "guests") === (list === "guests") &&
+        mayRead(me, t),
+    )
+    .map(({ key, name, category }) => ({ key, name, category }));
+}
+
+/** What sending would do: to one person, or without an id to everyone it is for. */
+export async function previewSms(slug: string, asked: SmsRequest) {
+  const { event, me, request } = await requireReadable(slug, asked);
+  return { ...(await previewMessages(event, me.userId, request)), canSetFollowUps: can(me, "manage_event") };
 }
 
 /** Puts the SMS in the queue, or returns why not. */
-export async function sendSms(
-  slug: string,
-  language: "SW" | "EN",
-  contributorId?: string,
-): Promise<{ queued: number } | { error: string }> {
-  const { event, me } = await requireSender(slug);
-  if (language !== "SW" && language !== "EN") throw new Error("Invalid language");
-  const id = optionalId(contributorId);
-  const done = await queueReminders(event, me.userId, { contributorId: id, language });
+export async function sendSms(slug: string, asked: SmsRequest): Promise<{ queued: number } | { error: string }> {
+  const { event, me, request } = await requireReadable(slug, asked);
+  const done = await queueMessages(event, me.userId, request);
   revalidatePath(`/e/${slug}/guests`);
+  revalidatePath(`/e/${slug}/contributors`);
   if ("queued" in done && done.queued === 0) {
-    return { error: id ? "This guest can't be sent an SMS any more." : "Nobody is due any more." };
+    return { error: request.contributorId ? "They can't be sent this SMS any more." : "Nobody is due any more." };
   }
   return done;
 }
 
-/** Remembers that a guest doesn't want reminders, or takes that back. Nothing waiting for them goes out. */
+/** Sends the member themself a template with made-up facts. */
+export async function sendTestSms(slug: string, templateKey: string, language: "SW" | "EN") {
+  const { event, me } = await requireSender(slug);
+  const request = readRequest({ templateKey, language });
+  return queueTest(event, me.userId, request.templateKey!, request.language!);
+}
+
+/** Remembers that someone doesn't want messages, or takes that back. Nothing waiting for them goes out. */
 export async function setNoReminders(slug: string, contributorId: string, off: boolean) {
   const { event, me } = await requireSender(slug);
-  const own = contributorsIn(event.id, { collectorId: me.userId });
   await prisma.contributor.updateMany({
-    where: { AND: [{ id: requireId(contributorId, "guest") }, own, onList("guests")] },
+    where: { id: requireId(contributorId, "contributor"), eventId: event.id, collectorId: me.userId },
     data: { noRemindersAt: off === true ? new Date() : null },
   });
   revalidatePath(`/e/${slug}/guests`);
+  revalidatePath(`/e/${slug}/contributors`);
 }
 
 /** Lets reminders after the first go out without anyone pressing Send, for everyone's guests in the event. */
