@@ -20,6 +20,7 @@ export const PERMISSIONS = [
   "delete_own_guests",
   "delete_all_guests",
   "move_guests",
+  "send_sms",
   // Contributors
   "see_own_contributors",
   "see_all_contributors",
@@ -77,6 +78,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   delete_own_guests: "Delete their own guests",
   delete_all_guests: "Delete everyone's guests",
   move_guests: "Move guests to another member",
+  send_sms: "Send SMS to their own guests",
   see_own_contributors: "See their own contributors",
   see_all_contributors: "See everyone's contributors",
   add_contributors: "Add contributors",
@@ -190,6 +192,7 @@ const COMES_WITH: Partial<Record<Permission, Permission[]>> = {
   delete_own_guests: ["see_own_guests"],
   delete_all_guests: ["delete_own_guests", "see_all_guests"],
   move_guests: ["see_all_guests"],
+  send_sms: ["see_own_guests"],
   see_all_contributors: ["see_own_contributors"],
   add_contributors: ["see_own_contributors"],
   edit_own_contributors: ["see_own_contributors"],
@@ -239,6 +242,7 @@ export const PERMISSION_CHOICES: Choice[] = [
     ["delete_own_guests", "remove"],
     ["delete_all_guests", "remove"],
     ["move_guests", "assign collector"],
+    ["send_sms", "remind message reminders text"],
   ]),
   ...inModule("Contributors", [
     ["see_own_contributors", "view contributions pledges"],
