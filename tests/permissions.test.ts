@@ -121,7 +121,15 @@ test("what comes with a permission stays in its module, except where someone has
   const crossing = PERMISSION_CHOICES.filter(({ permission, module }) =>
     combinePermissions([permission]).some((p) => moduleOf(p) !== module),
   ).map((c) => c.permission);
-  expect(crossing).toEqual(["record_own_payments", "record_all_payments", "import_people", "give_extra_permissions"]);
+  expect(crossing).toEqual([
+    "record_own_payments",
+    "record_all_payments",
+    "send_sms",
+    "see_own_messages",
+    "see_all_messages",
+    "import_people",
+    "give_extra_permissions",
+  ]);
 });
 
 test("a permission names one that brings it, through others too", () => {
