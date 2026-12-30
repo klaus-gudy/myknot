@@ -107,4 +107,6 @@ Suppliers with accounts, contracts, approval steps, photos of receipts, dates wh
 - "Money in hand" is collected minus spent. Money that didn't come through contributions, such as the family's own, isn't in it, so spending that money makes it look lower than it is.
 - The time spending was recorded is kept, not the day it was paid.
 
+- **After the owner saw it:** the cards moved from the Budget page to the dashboard, with a permission of their own, `see_budget_totals`. It works without `see_budget`: then someone sees the totals but not the items. Whoever could see the budget got it, so nobody lost the cards. Without budget items there are no cards. This replaces "a card on the dashboard" under Out of scope, and where the screens above put the cards.
+
 Checked in the browser on the demo event: the empty page, adding, a double name, a wrong amount, spending with a corrected amount, going over, voiding, 375px, the Treasurer (no collected money on the page or in what is sent), a member without permission (page not found), and the role's page. Deleting an item was checked by tests only. The records it left were removed.
