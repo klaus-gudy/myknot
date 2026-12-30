@@ -26,6 +26,7 @@ const OWN_PEOPLE: Permission[] = [
   "see_own_payments",
   "import_people",
 ];
+const BUDGET: Permission[] = ["see_budget", "manage_budget", "record_spending", "void_spending"];
 const EXPECTED: Record<string, { can: Permission[]; assigns: string[] }> = {
   Chairperson: {
     can: [
@@ -44,7 +45,7 @@ const EXPECTED: Record<string, { can: Permission[]; assigns: string[] }> = {
       "manage_permission",
       "give_extra_permissions",
       "manage_tasks",
-      "manage_budget",
+      ...BUDGET,
     ],
     // Not Treasurer: that role sees everyone's people and payments.
     assigns: ["Chairperson", "Secretary", "Committee", "Member"],
@@ -64,7 +65,7 @@ const EXPECTED: Record<string, { can: Permission[]; assigns: string[] }> = {
       "see_all_contributors",
       "see_all_payments",
       "record_all_payments",
-      "manage_budget",
+      ...BUDGET,
     ],
     assigns: ["Treasurer", "Member"],
   },
