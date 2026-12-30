@@ -4,6 +4,10 @@ Newest first. Add an entry when a choice would be expensive to reverse, or when 
 
 Entries dated before 2026-12-26 were reconstructed from code comments and commits.
 
+## 2026-12-30: The budget's totals are on the dashboard
+
+Asked for by the owner. Totals belong on the dashboard, each kind with its own permission; a module's page shows its list. `see_budget_totals` shows what is planned, spent and still to pay, and `see_budget` shows the items. Neither brings the other. Money in hand also takes `see_all_totals`.
+
 ## 2026-12-30: The budget is money going out, and has its own permissions
 
 From ticket [015](tickets/015-budget.md). The owner asked for its own permissions:
