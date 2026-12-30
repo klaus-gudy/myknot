@@ -1,7 +1,7 @@
 # 013: Messages sent by myknot
 
-- **Status:** draft (the owner asked for an analysis)
-- **Phase:** 7, with the login codes. Follows [012](012-guest-reminders.md)
+- **Status:** in progress: built, waits for a first real SMS (no owner review)
+- **Phase:** 4i, before [012](012-guest-reminders.md), as the owner chose
 - **Created:** 2026-12-30
 
 ## Problem
@@ -78,12 +78,12 @@ Sources: [Beem prices](https://beem.africa/coverage/), [sender name, time](https
 
 | # | Question | Recommendation | Why | Answer |
 |---|---|---|---|---|
-| 1 | Event-based system? | No. A table and a small sender | Above | |
-| 2 | When is it built? | 012 now, this together with login codes in phase 7 | Guests can't open links before launch, and the provider is needed then anyway | |
-| 3 | Who pays for SMS? | The event has a fixed number of free SMS, then stops. Selling more is a later question | myknot's cost can't run away | |
-| 4 | Does it send by itself? | The first ask always by a person. Follow-ups by themselves only if the event turns it on, off at first | Nobody is surprised by a message in their name | |
-| 5 | Who may send? | A new permission, `send_sms`, for one's own guests. Only the owner has it at first | It costs money | |
-| 6 | Who is it from? | Sender name MYKNOT, and the member's name in the text | Guests must recognise somebody | |
+| 1 | Event-based system? | No. A table and a small sender | Above | Yes, no event-based system (accepted with "Start with SMS") |
+| 2 | When is it built? | 012 now, this together with login codes in phase 7 | Guests can't open links before launch, and the provider is needed then anyway | **Now, before 012** (owner) |
+| 3 | Who pays for SMS? | The event has a fixed number of free SMS, then stops. Selling more is a later question | myknot's cost can't run away | Every event has a number of SMS it may send, 0 at first. Only whoever runs myknot changes it, with `npm run sms:allow` (chosen by Claude) |
+| 4 | Does it send by itself? | The first ask always by a person. Follow-ups by themselves only if the event turns it on, off at first | Nobody is surprised by a message in their name | As recommended (chosen by Claude) |
+| 5 | Who may send? | A new permission, `send_sms`, for one's own guests. Only the owner has it at first | It costs money | As recommended (chosen by Claude) |
+| 6 | Who is it from? | Sender name MYKNOT, and the member's name in the text | Guests must recognise somebody | The owner's own approved sender name, and the member's name in the text (owner: they have one with Notify Africa) |
 
 ## Proposed change
 
@@ -101,19 +101,20 @@ Sources: [Beem prices](https://beem.africa/coverage/), [sender name, time](https
 
 ## Acceptance checks
 
-- [ ] 1. Pressing Send twice, or running two senders, gives each guest one SMS
-- [ ] 2. A restart in the middle of a list loses nothing and repeats nothing
-- [ ] 3. A guest who pledges while waiting gets no reminder
-- [ ] 4. Nothing goes out at night, above the limit, or to a number that stopped
-- [ ] 5. A failed SMS shows on the guest, and WhatsApp is offered instead
-- [ ] 6. A member cannot send to another member's guest, or without `send_sms`, also through a direct call
-- [ ] 7. Tests and local use never reach the provider
+- [x] 1. Pressing Send twice, or running two senders, gives each guest one SMS
+- [x] 2. A restart in the middle of a list loses nothing and repeats nothing
+- [x] 3. A guest who pledges while waiting gets no reminder
+- [x] 4. Nothing goes out at night, above the limit, or to a guest who doesn't want reminders
+- [x] 5. A failed SMS shows on the guest, with the reason
+- [x] 6. A member cannot send to another member's guest, or without `send_sms`, also through a direct call
+- [x] 7. Tests never reach the provider, and local use reaches only the test numbers
+- [ ] 8. A real SMS arrives on a phone and shows as delivered. Needs the owner's key
 
 ## Slices
 
-1. **Send to one guest:** the table, the sender, the pretend provider, the status on the guest. Checks 2, 3, 6, 7. Planned.
-2. **The real provider:** delivery reports, limit, daytime, stop, sending to many. Checks 1, 4, 5. Planned.
-3. **Follow-ups by themselves:** the daily check and the switch on the event. Planned.
+1. **Send to one guest:** the table, the sender, the pretend provider, the status on the guest. Checks 2, 3, 6, 7. Done.
+2. **The real provider:** delivery reports, limit, daytime, stop, sending to many. Checks 1, 4, 5, 8. In progress: only check 8 is open.
+3. **Follow-ups by themselves:** the check every hour and the switch on the event. Done.
 
 ## Out of scope
 
@@ -121,4 +122,20 @@ WhatsApp sent by myknot, replies inside myknot, email, and messages about pledge
 
 ## Build notes
 
-Filled in while building.
+The provider is Notify Africa, where the owner has an account, not Beem. From [its documentation](https://docs.notify.africa/docs/api/sms/api-reference), read on 2026-12-30:
+
+- It can't tell when a request is sent twice, so an SMS without a clear answer becomes `UNSURE` and is not repeated.
+- It doesn't report back. The sender asks after 1, 5 and 30 minutes, 2, 12 and 24 hours, and then leaves it as sent.
+- It reaches Tanzanian numbers only. Others are left out and counted on screen.
+
+Changed from the plan:
+
+- **Stopping:** guests can't answer a sender name, and can't open a link before launch. So the member marks "Don't remind" for them, in this event only. A link to stop for every event comes with phase 7, and the texts don't mention stopping until then.
+- **The text ends with the member's own phone number** until `APP_URL` is set and they have a pledge link. The guest has to be able to answer somehow.
+- **SMS are off for every event** until some are allowed. Anyone can make an event, and would otherwise spend the owner's credits.
+- **Outside production only `SMS_TEST_NUMBERS` get a real SMS.** The demo event's made-up numbers may belong to someone.
+- `Message` is the only record; there is no `Reminder` table yet. 012 decides whether it needs one.
+- A message is taken by changing its status, not with `SKIP LOCKED`. The effect is the same, with less code.
+- A follow-up that failed is not tried again by itself. It could fail, and cost, every hour.
+
+Still open: the consent rule in Risks, and a Swahili speaker reading `lib/messages/texts.ts`.
