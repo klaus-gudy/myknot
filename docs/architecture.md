@@ -78,7 +78,7 @@ Every permission is enforced except `manage_tasks`, which is defined for a featu
 
 - An expense never changes. Like a payment, it is voided with a reason, and `submissionId` stops a form from saving twice.
 - "Still to pay" is added up item by item, never below 0, so one that went over doesn't hide what others need.
-- `collectedMoney` reads the whole event's contributions. Call it only for members with `see_all_totals`: `see_budget` alone doesn't show them.
+- The totals are on the dashboard, from `getDashboardFigures`, with their own permission: `see_budget_totals`. Money in hand also takes `see_all_totals`, because it tells what the whole event collected. The Budget page shows only the items, with `see_budget`.
 
 ## Messages
 
