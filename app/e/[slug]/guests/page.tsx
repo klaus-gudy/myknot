@@ -6,6 +6,7 @@ import { PageHeading } from "@/components/event/page-heading";
 import { ListFilter } from "@/components/list-filter";
 import { ListFooter } from "@/components/list-footer";
 import { ListSearch } from "@/components/list-search";
+import { SendSmsButton } from "@/components/messages/sms-dialog";
 import { MyLinkDialog } from "@/components/pledges/my-link-dialog";
 import { SortHeading, ariaSort } from "@/components/sort-heading";
 import { buttonVariants } from "@/components/ui/button";
@@ -21,6 +22,7 @@ import {
 import { coversAll, visiblePeople } from "@/lib/contributor-access";
 import { listContributors } from "@/lib/contributors";
 import { requirePeopleView } from "@/lib/event-context";
+import { smsAreStuck, smsNotes, type SmsNote } from "@/lib/messages/status";
 import { readPeoplePage } from "@/lib/people-page";
 import { can } from "@/lib/permissions";
 import { findOwnLinkCode } from "@/lib/pledges";
@@ -54,6 +56,14 @@ export default async function GuestsPage({ params, searchParams }: Props) {
     coversAll(visiblePeople(me).contributors, scope) &&
     (await listContributors(event.id, scope)).contributors.length > 0;
 
+  // Nothing about SMS shows until whoever runs myknot allows the event some.
+  const hasSms = event.smsLimit > 0;
+  const canSend = hasSms && can(me, "send_sms");
+  const [sms, stuck] = await Promise.all([
+    hasSms ? smsNotes(event.id, guests.map((c) => c.id)) : null,
+    canSend && smsAreStuck(event.id, me.userId),
+  ]);
+
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-4 sm:gap-x-4">
@@ -62,9 +72,16 @@ export default async function GuestsPage({ params, searchParams }: Props) {
           {can(me, "share_pledge_link") && (
             <MyLinkDialog slug={event.slug} eventName={event.name} code={await findOwnLinkCode(event.id, me.userId)} />
           )}
+          {canSend && total > 0 && <SendSmsButton slug={event.slug} />}
           {(canAdd || canImport) && <AddGuestsMenu slug={event.slug} canAdd={canAdd} canImport={canImport} />}
         </div>
       </div>
+
+      {stuck && (
+        <p role="status" className="text-sm text-destructive">
+          SMS are not going out right now. They stay in line and are sent once that is fixed.
+        </p>
+      )}
 
       {total === 0 && (!filter || isMine) ? (
         <Card>
@@ -113,7 +130,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
                   </TableHead>
                   <TableHead>Phone</TableHead>
                   {collectedBy && <TableHead className="hidden sm:table-cell">Collected by</TableHead>}
-                  {hasActions && (
+                  {(hasActions || canSend) && (
                     <TableHead className="w-0">
                       <span className="sr-only">Actions</span>
                     </TableHead>
@@ -134,6 +151,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
                       <EventLink href={`/e/${event.slug}/contributors/${c.id}`} className="underline-offset-4 hover:underline">
                         {c.name}
                       </EventLink>
+                      <SmsNoteLine note={sms?.get(c.id)?.note} />
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">{c.phone ?? "—"}</TableCell>
                     {collectedBy && (
@@ -141,9 +159,20 @@ export default async function GuestsPage({ params, searchParams }: Props) {
                         {c.collectorName}
                       </TableCell>
                     )}
-                    {hasActions && (
+                    {(hasActions || canSend) && (
                       <TableCell>
-                        <ContributorActions slug={event.slug} list="guests" contributor={c} may={c.may} collectors={moveTo} />
+                        <ContributorActions
+                          slug={event.slug}
+                          list="guests"
+                          contributor={c}
+                          may={c.may}
+                          collectors={moveTo}
+                          sms={
+                            canSend && c.collectorId === me.userId
+                              ? { noReminders: sms?.get(c.id)?.noReminders ?? false }
+                              : undefined
+                          }
+                        />
                       </TableCell>
                     )}
                   </TableRow>
@@ -163,4 +192,9 @@ export default async function GuestsPage({ params, searchParams }: Props) {
       )}
     </>
   );
+}
+
+function SmsNoteLine({ note }: { note?: SmsNote | null }) {
+  if (!note) return null;
+  return <p className={`text-xs font-normal ${note.failed ? "text-destructive" : "text-muted-foreground"}`}>{note.text}</p>;
 }
