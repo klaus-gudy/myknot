@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useTransition } from "react"
 import { MessageSquareText } from "lucide-react"
-import { previewSms, sendSms, setFollowUps } from "@/app/actions/messages"
+import { previewSms, sendSms, setFollowUps, smsChoices } from "@/app/actions/messages"
+import { NativeSelect } from "@/components/native-select"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -13,19 +14,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { FieldError } from "@/components/ui/field"
+import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Label } from "@/components/ui/label"
+import type { PeopleList } from "@/lib/contributor-access"
 
 type Preview = Awaited<ReturnType<typeof previewSms>>
-type Guest = { id: string; name: string }
+type Choice = Awaited<ReturnType<typeof smsChoices>>[number]
+type Person = { id: string; name: string }
 
-const LANGUAGES = [
-  ["SW", "Kiswahili"],
-  ["EN", "English"],
-] as const
-
-/** Sends an SMS reminder to every guest of the member who is due. */
-export function SendSmsButton({ slug }: { slug: string }) {
+/** Sends an SMS to all of the member's own people on this list whom it is for. */
+export function SendSmsButton({ slug, list }: { slug: string; list: PeopleList }) {
   const [open, setOpen] = useState(false)
   return (
     <>
@@ -33,20 +31,22 @@ export function SendSmsButton({ slug }: { slug: string }) {
         <MessageSquareText />
         Send SMS
       </Button>
-      <SmsDialog slug={slug} open={open} onOpenChange={setOpen} />
+      <SmsDialog slug={slug} list={list} open={open} onOpenChange={setOpen} />
     </>
   )
 }
 
-/** Shows the text and what it uses before anything is sent. Without a guest it is for everyone who is due. */
+/** Shows the text and what it uses before anything is sent. Without a person it is for everyone it fits. */
 export function SmsDialog({
   slug,
-  guest,
+  list,
+  person,
   open,
   onOpenChange,
 }: {
   slug: string
-  guest?: Guest
+  list: PeopleList
+  person?: Person
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
@@ -54,32 +54,51 @@ export function SmsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* Only there while open, so what it shows is always read again. */}
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
-        <SmsSteps slug={slug} guest={guest} onDone={() => onOpenChange(false)} />
+        <SmsSteps slug={slug} list={list} person={person} onDone={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   )
 }
 
-function SmsSteps({ slug, guest, onDone }: { slug: string; guest?: Guest; onDone: () => void }) {
+const FAILED = "This didn't load. Close it and try again."
+
+function SmsSteps({ slug, list, person, onDone }: { slug: string; list: PeopleList; person?: Person; onDone: () => void }) {
+  const isGuests = list === "guests"
+  const [choices, setChoices] = useState<Choice[]>()
+  // Guests get the next of the three reminders unless something else is chosen.
+  const [templateKey, setTemplateKey] = useState("")
+  const [language, setLanguage] = useState<"" | "SW" | "EN">("")
   const [preview, setPreview] = useState<Preview>()
-  const [language, setLanguage] = useState<"SW" | "EN">("SW")
   const [queued, setQueued] = useState<number>()
   const [error, setError] = useState<string>()
   const [pending, startTransition] = useTransition()
-  const guestId = guest?.id
+  const contributorId = person?.id
+  const isChosen = isGuests || templateKey !== ""
 
   useEffect(() => {
     let current = true
-    previewSms(slug, guestId).then(
-      (found) => current && (found ? setPreview(found) : setError("You can't send SMS for this event any more.")),
-      () => current && setError("This didn't load. Close it and try again."),
+    smsChoices(slug, list).then(
+      (found) => current && setChoices(found),
+      () => current && setError(FAILED),
     )
     return () => {
       current = false
     }
-  }, [slug, guestId])
+  }, [slug, list])
 
-  const title = guest ? `Send an SMS to ${guest.name}` : "Send SMS to your guests"
+  useEffect(() => {
+    if (!isChosen) return
+    let current = true
+    previewSms(slug, { templateKey: templateKey || undefined, language: language || undefined, contributorId }).then(
+      (found) => current && setPreview(found),
+      () => current && setError(FAILED),
+    )
+    return () => {
+      current = false
+    }
+  }, [slug, templateKey, language, contributorId, isChosen])
+
+  const title = person ? `Send an SMS to ${person.name}` : `Send SMS to your ${list}`
 
   if (queued !== undefined) {
     return (
@@ -87,8 +106,7 @@ function SmsSteps({ slug, guest, onDone }: { slug: string; guest?: Guest; onDone
         <DialogHeader>
           <DialogTitle>{queued === 1 ? "1 SMS is on its way" : `${queued} SMS are on their way`}</DialogTitle>
           <DialogDescription>
-            They go out between 9:00 and 19:00. Each guest shows here whether it arrived. Anyone who pledges first gets
-            none.
+            They go out between 9:00 and 19:00. Anyone the message no longer fits by then gets none.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -98,7 +116,7 @@ function SmsSteps({ slug, guest, onDone }: { slug: string; guest?: Guest; onDone
     )
   }
 
-  if (!preview) {
+  if (!choices || (isGuests && !preview)) {
     return (
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
@@ -107,54 +125,92 @@ function SmsSteps({ slug, guest, onDone }: { slug: string; guest?: Guest; onDone
     )
   }
 
-  const { sample, parts } = preview[language]
-  const skipped = Object.entries(preview.skipped).filter(([, count]) => count > 0)
-  const tooMany = parts > preview.left
+  const change = (apply: () => void) => {
+    apply()
+    setError(undefined)
+    setPreview(undefined)
+  }
+  const skipped = Object.entries(preview?.skipped ?? {}).filter(([, count]) => count > 0)
+  const tooMany = preview !== undefined && preview.parts > preview.left
+  const canSend = Boolean(preview?.sample)
+  const groups = [...new Set(choices.map((c) => c.category))]
 
   return (
     <>
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>
-          {preview.guests === 0
-            ? guest
-              ? `Not now: they are ${skipped[0]?.[0] ?? "no longer one of your guests"}.`
-              : "Nobody is due for an SMS right now."
-            : guest
-              ? "Sent in your name."
-              : `${preview.guests} ${preview.guests === 1 ? "guest is" : "guests are"} due. Each gets it with their own name.`}
+          {!isChosen
+            ? "Choose what to say."
+            : !preview
+              ? "Loading…"
+              : preview.people === 0
+                ? person
+                  ? skipped.length > 0
+                    ? `Not now: they are ${skipped[0][0]}.`
+                    : "This message isn't for them."
+                  : "Nobody can get this right now."
+                : person
+                  ? "Sent in your name."
+                  : `${preview.people} ${preview.people === 1 ? "person gets" : "people get"} it, each with their own name.`}
         </DialogDescription>
       </DialogHeader>
 
-      {sample && (
-        <div className="grid gap-3">
-          <div className="flex gap-2" role="group" aria-label="Language">
-            {LANGUAGES.map(([code, name]) => (
-              <Button
-                key={code}
-                size="sm"
-                variant={language === code ? "secondary" : "ghost"}
-                aria-pressed={language === code}
-                onClick={() => setLanguage(code)}
-              >
-                {name}
-              </Button>
+      <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+        <Field>
+          <FieldLabel htmlFor="sms-template">Message</FieldLabel>
+          <NativeSelect
+            id="sms-template"
+            value={templateKey}
+            disabled={pending}
+            onChange={(e) => change(() => setTemplateKey(e.target.value))}
+          >
+            <option value="">{isGuests ? "Next reminder" : "Choose…"}</option>
+            {groups.map((group) => (
+              <optgroup key={group} label={group}>
+                {choices
+                  .filter((c) => c.category === group)
+                  .map((c) => (
+                    <option key={c.key} value={c.key}>
+                      {c.name}
+                    </option>
+                  ))}
+              </optgroup>
             ))}
-          </div>
-          <p className="rounded-lg bg-muted p-3 text-sm wrap-anywhere">{sample}</p>
-          {preview.askedLately && (
-            <p className="text-sm text-muted-foreground">They were asked less than a week ago.</p>
-          )}
-          {preview.withoutLink && (
-            <p className="text-sm text-muted-foreground">It has your phone number, as there is no pledge link guests can open.</p>
-          )}
+          </NativeSelect>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="sms-language">Language</FieldLabel>
+          <NativeSelect
+            id="sms-language"
+            value={language}
+            disabled={pending}
+            onChange={(e) => change(() => setLanguage(e.target.value as typeof language))}
+          >
+            <option value="">{person ? "Theirs" : "Each their own"}</option>
+            <option value="SW">Kiswahili</option>
+            <option value="EN">English</option>
+          </NativeSelect>
+        </Field>
+      </div>
+
+      {preview?.sample && (
+        <div className="grid gap-3">
+          <p className="rounded-lg bg-muted p-3 text-sm wrap-anywhere whitespace-pre-line">{preview.sample}</p>
+          {preview.askedLately && <p className="text-sm text-muted-foreground">They got this less than a week ago.</p>}
           <p className="text-sm text-muted-foreground">
-            Uses {parts} SMS. The event has {preview.left} left.
+            Uses {preview.parts} SMS. The event has {preview.left} left.
           </p>
         </div>
       )}
 
-      {!guest && skipped.length > 0 && (
+      {preview && preview.missing.length > 0 && (
+        <p className="text-sm text-destructive wrap-anywhere">
+          Without a value: {preview.missing.map((key) => `{{${key}}}`).join(", ")}. Some are filled in under Wedding details.
+        </p>
+      )}
+
+      {!person && skipped.length > 0 && (
         <ul className="text-sm text-muted-foreground">
           {skipped.map(([why, count]) => (
             <li key={why}>
@@ -164,7 +220,7 @@ function SmsSteps({ slug, guest, onDone }: { slug: string; guest?: Guest; onDone
         </ul>
       )}
 
-      {!guest && preview.canSetFollowUps && (
+      {!person && isGuests && !templateKey && preview?.canSetFollowUps && (
         <Label className="items-start gap-2 font-normal">
           <Checkbox
             checked={preview.followUps}
@@ -184,20 +240,24 @@ function SmsSteps({ slug, guest, onDone }: { slug: string; guest?: Guest; onDone
       {tooMany && <FieldError>The event doesn&apos;t have enough SMS left.</FieldError>}
       <DialogFooter>
         <Button variant="outline" disabled={pending} onClick={onDone}>
-          {sample ? "Cancel" : "Close"}
+          {canSend ? "Cancel" : "Close"}
         </Button>
-        {sample && (
+        {canSend && preview && (
           <Button
             disabled={pending || tooMany}
             onClick={() =>
               startTransition(async () => {
-                const done = await sendSms(slug, language, guestId)
+                const done = await sendSms(slug, {
+                  templateKey: templateKey || undefined,
+                  language: language || undefined,
+                  contributorId,
+                })
                 if ("error" in done) setError(done.error)
                 else setQueued(done.queued)
               })
             }
           >
-            {pending ? "Sending…" : guest ? "Send SMS" : `Send to ${preview.guests}`}
+            {pending ? "Sending…" : person ? "Send SMS" : `Send to ${preview.people}`}
           </Button>
         )}
       </DialogFooter>
