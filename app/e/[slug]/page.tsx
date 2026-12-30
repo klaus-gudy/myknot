@@ -9,7 +9,7 @@ import { visiblePayments } from "@/lib/contributor-access";
 import { getDashboardFigures } from "@/lib/dashboard";
 import { getEventContext } from "@/lib/event-context";
 import { formatPlainAmount } from "@/lib/money";
-import { shareReceived } from "@/lib/payments";
+import { shareOfGoal, shareReceived } from "@/lib/payments";
 import { can } from "@/lib/permissions";
 
 type Contributions = NonNullable<Awaited<ReturnType<typeof getDashboardFigures>>["contributions"]>;
@@ -74,6 +74,8 @@ export default async function DashboardPage({ params }: PageProps<"/e/[slug]">) 
       {contributions && (
         <MoneyFigures
           figures={contributions}
+          goal={event.target}
+          goalHref={can(me, "manage_event") ? `/e/${event.slug}/details` : undefined}
           paymentsHref={visiblePayments(me) ? `/e/${event.slug}/payments` : undefined}
         />
       )}
@@ -128,9 +130,24 @@ export default async function DashboardPage({ params }: PageProps<"/e/[slug]">) 
 }
 
 /** The event's money in four cards. The first names the currency for all of them. */
-function MoneyFigures({ figures, paymentsHref }: { figures: Contributions; paymentsHref?: string }) {
+function MoneyFigures({
+  figures,
+  goal,
+  goalHref,
+  paymentsHref,
+}: {
+  figures: Contributions;
+  /** What the event wants to raise in all, from Wedding details. */
+  goal: number | null;
+  goalHref?: string;
+  paymentsHref?: string;
+}) {
   const { onlyOwn, totalPledged, totalReceived, totalOwed, receivedThisWeek, pledgedBy, owedBy } = figures;
   const share = shareReceived(totalPledged, totalOwed);
+  // The goal is for the whole event, so one member's part of it would only look small.
+  const ofGoal = onlyOwn ? null : { pledged: shareOfGoal(totalPledged, goal), collected: shareOfGoal(totalReceived, goal) };
+  const goalNote = !goal ? "not set yet" : ofGoal ? `${ofGoal.collected}% collected` : "for the whole event";
+  const pledgedNote = [people(pledgedBy), goal && ofGoal && `${ofGoal.pledged}% of the goal`].filter(Boolean);
   const collectedNote = [
     share !== null && `${share}% of pledges`,
     receivedThisWeek > 0 && `+${formatPlainAmount(receivedThisWeek)} this week`,
@@ -138,12 +155,16 @@ function MoneyFigures({ figures, paymentsHref }: { figures: Contributions; payme
 
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {/* Stays a dash until events have a budget (phase 5). "Pledged" then also shows its share of the target. */}
-      <Figure label="Budget target" value="-" note="TZS · not set yet" />
+      <Figure
+        label="Goal"
+        value={goal ? formatPlainAmount(goal) : "-"}
+        note={`TZS · ${goalNote}`}
+        link={goalHref ? { href: goalHref, label: goal ? "Change the goal" : "Set the goal" } : undefined}
+      />
       <Figure
         label={onlyOwn ? "Pledged by your people" : "Pledged"}
         value={formatPlainAmount(totalPledged)}
-        note={people(pledgedBy)}
+        note={pledgedNote.join(" · ")}
       />
       <Figure
         label={onlyOwn ? "Collected from your people" : "Collected"}
