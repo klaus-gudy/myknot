@@ -98,7 +98,7 @@ Ticket: [014-message-templates](tickets/014-message-templates.md). Its acceptanc
 
 Outcome: the committee compares planned and actual spending.
 
-The dashboard already has a "Budget target" card showing a dash. Wedding details already asks for a goal (`Event.target`), so decide whether they are the same number. This phase fills it in, and adds the share of the target to "Pledged".
+The contribution goal (`Event.target`) is not part of this: it is money coming in, set under Wedding details and shown on the dashboard. A budget is money going out. They meet in one question: does what was collected cover what still has to be paid?
 
 ## Phase 6: Tasks (planned)
 
