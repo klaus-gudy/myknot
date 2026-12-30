@@ -138,4 +138,4 @@ Changed from the plan:
 - A message is taken by changing its status, not with `SKIP LOCKED`. The effect is the same, with less code.
 - A follow-up that failed is not tried again by itself. It could fail, and cost, every hour.
 
-Still open: the consent rule in Risks, and a Swahili speaker reading `lib/messages/texts.ts`.
+Still open: the consent rule in Risks, and a Swahili speaker reading the texts, which are now in `lib/messages/catalogue.ts` ([014](014-message-templates.md)).
