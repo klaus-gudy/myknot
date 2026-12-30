@@ -178,7 +178,7 @@ If something has to give, it is taken from the bottom. This ticket ends with sli
 - A lookup by name found JavaScript's own words, such as `{{constructor}}`. Found by a test, and fixed.
 - The preview in the editor uses made-up facts. The preview before sending uses the first person's real ones.
 - "Send me a test" goes only to the member's own phone, and uses the event's SMS.
-- The goal (`Event.target`) is used only in messages. The "Budget target" card on the dashboard still says "not set yet"; phase 5 decides whether they are the same number.
+- The goal (`Event.target`) also shows on the dashboard, since 2026-12-30, in place of the empty "Budget target" card. It is not the budget.
 
 Checked in the browser on the demo event with the pretend sender: a wrong goal, an unknown variable, adding a variable, saving, the history, two rules and a double one, sending to 23 people, a countdown to 401 people with 77 SMS left, 375px, and a member without permission. Everything it left was removed.
 
