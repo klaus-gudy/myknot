@@ -4,6 +4,16 @@ Newest first. Add an entry when a choice would be expensive to reverse, or when 
 
 Entries dated before 2026-12-26 were reconstructed from code comments and commits.
 
+## 2026-12-30: SMS wait in a table, and a small program sends them
+
+From ticket [013](tickets/013-messages-sent-by-myknot.md). The owner chose SMS before WhatsApp, and Notify Africa:
+
+- No message broker. Postgres is the queue, and `npm run sms` runs beside the app. One event is about 900 SMS.
+- An SMS that may have gone out is never repeated by itself. A missed reminder is better than two, and each costs money.
+- Events may send none until whoever runs myknot allows a number, because they pay for all of them.
+- Members send only to their own guests, with `send_sms`, which no role starts with. Follow-ups by themselves are off until the event turns them on.
+- Neither the phone nor the text is stored with a message.
+
 ## 2026-12-29: People who haven't pledged are called guests
 
 Asked for by the owner. "Leads" becomes "Guests" on screen, in the address, in the code and in the permission names (`see_own_leads` is now `see_own_guests`), so there is one word for one thing. A migration renames the stored permissions; nobody's access changes. Older entries, tickets and migrations keep the old word.
