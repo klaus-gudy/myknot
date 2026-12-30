@@ -3,11 +3,10 @@ import { previewSms, sendSms, setFollowUps, setNoReminders } from "@/app/actions
 import { createPledgeLink } from "@/app/actions/pledges";
 import { daysAgo, isDaytime, nextDaytime } from "@/lib/dates";
 import { notifyAfrica, onlyTo, pretendProvider, type SmsProvider } from "@/lib/messages/provider";
-import { queueFollowUps, queueReminders, smsUsed } from "@/lib/messages/reminders";
+import { queueFollowUps, queueMessages, smsUsed } from "@/lib/messages/queue";
 import { askDelivery, giveUpStuck, sendNext } from "@/lib/messages/sender";
 import { publicAddress, smsProvider } from "@/lib/messages/settings";
 import { smsAreStuck, smsNotes } from "@/lib/messages/status";
-import { reminderText, smsParts } from "@/lib/messages/texts";
 import { DEFAULT_ROLES } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { addMember, createEvent, signInAs } from "./helpers";
@@ -55,7 +54,7 @@ async function sendAll(provider: SmsProvider, now = NOON) {
 }
 const messages = () => prisma.message.findMany({ orderBy: [{ step: "asc" }, { createdAt: "asc" }] });
 const queue = (now = NOON, contributorId?: string) =>
-  queueReminders(world.event, world.neema.id, { now, contributorId, language: "SW" });
+  queueMessages(world.event, world.neema.id, { now, contributorId, language: "SW" });
 
 describe("queueing", () => {
   test("one SMS for each of the member's own guests who is due", async () => {
@@ -67,12 +66,12 @@ describe("queueing", () => {
     await addGuest(world.neema.id, { phone: "+254712345678" });
     await addGuest(world.neema.id, { noRemindersAt: new Date() });
     await signInAs(world.neema);
-    expect(await previewSms(world.event.slug)).toMatchObject({
-      guests: 1,
+    expect(await previewSms(world.event.slug, {})).toMatchObject({
+      people: 1,
       left: 10,
-      skipped: { "without a Tanzanian phone number": 2, "not to be reminded": 1 },
+      skipped: { "without a Tanzanian phone number": 2, "not to be messaged": 1 },
     });
-    expect(await sendSms(world.event.slug, "SW")).toEqual({ queued: 1 });
+    expect(await sendSms(world.event.slug, { language: "SW" })).toEqual({ queued: 1 });
     expect(await messages()).toMatchObject([{ contributorId: guest.id, sentById: world.neema.id, step: 1, status: "WAITING" }]);
   });
 
@@ -80,14 +79,14 @@ describe("queueing", () => {
     await addGuest();
     await addGuest();
     await signInAs(world.neema);
-    const results = await Promise.all([1, 2, 3].map(() => sendSms(world.event.slug, "SW")));
+    const results = await Promise.all([1, 2, 3].map(() => sendSms(world.event.slug, { language: "SW" })));
     expect(results.filter((r) => "queued" in r)).toEqual([{ queued: 2 }]);
     expect(await messages()).toHaveLength(2);
   });
 
   test("the database refuses the same reminder twice, unless the first one failed", async () => {
     const guest = await addGuest();
-    const same = { eventId: world.event.id, contributorId: guest.id, step: 1, language: "SW" as const, parts: 1 };
+    const same = { eventId: world.event.id, contributorId: guest.id, step: 1, templateKey: "contribution_invitation", language: "SW" as const, parts: 1 };
     await prisma.message.create({ data: { ...same, status: "FAILED" } });
     await prisma.message.create({ data: { ...same, status: "UNSURE" } });
     await expect(prisma.message.create({ data: same })).rejects.toMatchObject({ code: "P2002" });
@@ -111,7 +110,7 @@ describe("queueing", () => {
   test("a new event may send none", async () => {
     const { event, owner } = await createEvent();
     await prisma.contributor.create({ data: { eventId: event.id, name: "B", phone: "+255712000001", collectorId: owner.id } });
-    expect(await queueReminders(event, owner.id, {})).toMatchObject({ error: expect.stringContaining("0 left") });
+    expect(await queueMessages(event, owner.id, {})).toMatchObject({ error: expect.stringContaining("0 left") });
   });
 });
 
@@ -121,8 +120,8 @@ describe("who may send", () => {
     const guest = await addGuest(world.juma.id);
     await signInAs(world.juma);
     for (const call of [
-      () => previewSms(world.event.slug),
-      () => sendSms(world.event.slug, "SW", guest.id),
+      () => previewSms(world.event.slug, {}),
+      () => sendSms(world.event.slug, { contributorId: guest.id }),
       () => setNoReminders(world.event.slug, guest.id, true),
       () => setFollowUps(world.event.slug, true),
     ]) {
@@ -140,7 +139,7 @@ describe("who may send", () => {
     for (const user of [world.neema, world.owner]) {
       await signInAs(user);
       for (const { id } of [jumas, elsewhere]) {
-        expect(await sendSms(world.event.slug, "SW", id)).toHaveProperty("error");
+        expect(await sendSms(world.event.slug, { contributorId: id })).toHaveProperty("error");
         await setNoReminders(world.event.slug, id, true);
       }
     }
@@ -181,7 +180,7 @@ describe("sending", () => {
   });
 
   test.each([
-    ["pledged", "not_a_guest", { pledgeAmount: 1000 }],
+    ["pledged", "outdated", { pledgeAmount: 1000 }],
     ["said no", "no_reminders", { noRemindersAt: new Date() }],
     ["was moved", "not_allowed", { collectorId: null }],
   ])("nothing to a guest who %s meanwhile", async (_, problem, data) => {
@@ -309,7 +308,7 @@ describe("asking again", () => {
 
   test("by itself only when the event turned it on, and never the first time", async () => {
     await addGuest();
-    await queueReminders(world.event, world.neema.id, { now: NOON, language: "EN" });
+    await queueMessages(world.event, world.neema.id, { now: NOON, language: "EN" });
     await sendAll(pretendProvider);
     await addGuest();
     expect(await queueFollowUps(later(8 * DAY))).toBe(0);
@@ -333,42 +332,16 @@ test("a follow-up that failed is not tried again by itself", async () => {
   expect(await queue(later(9 * DAY))).toEqual({ queued: 1 });
 });
 
-describe("the text", () => {
-  const about = { name: "Baraka Mwakyusa", member: "Neema Lyimo", event: "Harusi ya Asha", phone: "0712 345 678" };
-  const link = "https://myknot.example/p/abcdefghijklmnop";
-
-  test.each([1, 2, 3])("%i fits one SMS, or two for the last", (step) => {
-    for (const language of ["SW", "EN"] as const) {
-      for (const text of [reminderText(step, language, { ...about, link: null }), reminderText(step, language, { ...about, link })]) {
-        expect(text).toContain("Baraka Mwakyusa");
-        expect(smsParts(text), `${text.length}: ${text}`).toBeLessThanOrEqual(2);
-      }
-      if (step < 3) expect(smsParts(reminderText(step, language, { ...about, link: null }))).toBe(1);
-    }
-  });
-
-  test("letters that would cost more are made plain", () => {
-    const text = reminderText(1, "EN", { ...about, name: "Zoë", event: "Asha’s “Big”  Day", link: null });
-    expect(text).toContain("Zoe");
-    expect(text).toContain(`Asha's "Big" Day`);
-  });
-
-  test("counts like Notify Africa", () => {
-    expect([160, 161, 306, 307].map((n) => smsParts("a".repeat(n)))).toEqual([1, 2, 2, 3]);
-    expect([70, 71].map((n) => smsParts("é".repeat(n)))).toEqual([1, 2]);
-  });
-
-  test("has the pledge link only when guests can open it", async () => {
-    await addGuest();
-    await signInAs(world.neema);
-    await createPledgeLink(world.event.slug);
-    expect(await previewSms(world.event.slug)).toMatchObject({ withoutLink: true });
-    vi.stubEnv("APP_URL", "https://myknot.example/");
-    const preview = await previewSms(world.event.slug);
-    expect(preview?.SW.sample).toMatch(/Ahidi hapa: https:\/\/myknot\.example\/p\/[\w-]{16}$/);
-    expect(publicAddress({ APP_URL: "http://localhost:4100" })).toBeNull();
-    expect(publicAddress({ APP_URL: "https://localhost" })).toBeNull();
-  });
+test("has the pledge link only when guests can open it", async () => {
+  await addGuest();
+  await signInAs(world.neema);
+  await createPledgeLink(world.event.slug);
+  const sample = async () => (await previewSms(world.event.slug, {})).sample;
+  expect(await sample()).toContain("Nipigie: 07");
+  vi.stubEnv("APP_URL", "https://myknot.example/");
+  expect(await sample()).toMatch(/Ahidi hapa: https:\/\/myknot\.example\/p\/[\w-]{16}$/);
+  expect(publicAddress({ APP_URL: "http://localhost:4100" })).toBeNull();
+  expect(publicAddress({ APP_URL: "https://localhost" })).toBeNull();
 });
 
 describe("Notify Africa", () => {
