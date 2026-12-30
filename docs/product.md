@@ -12,9 +12,9 @@ myknot helps a committee plan an event together in one place. The first use is w
 |---|---|
 | Owner | Create the event, bring in the committee, keep control |
 | Chairperson | Manage members and roles, and collect from their own people |
-| Secretary | Invite and manage members, organize tasks |
+| Secretary | Invite and manage members |
 | Treasurer | See everyone's people and payments, record payments for all of them, and manage the budget |
-| Committee | Handle tasks, and collect from their own people |
+| Committee | Collect from their own people |
 | Member | See the event |
 
 The owner is a fact about the event, not a role. The rest are default roles.
