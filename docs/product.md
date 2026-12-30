@@ -35,6 +35,7 @@ Use these words in the interface, the code and the tickets.
 | Collector | The member whose person someone is: whoever added them, or was given them |
 | Import | A list of people added at once. Kept as who, when and how many |
 | Pledge link | A member's own link, where their people pledge without an account. A pledge counts at once |
+| Goal | What the event wants to raise from contributors in all. Not the budget, which is what it will cost |
 | Pledge | The amount a contributor has promised |
 | Payment | Money actually received from a contributor |
 | Void | Mark a wrong payment as not counting. It stays visible |
