@@ -1,13 +1,15 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { importContributors } from "@/app/actions/contributor-import";
 import { createContributor, createGuest, deleteContributor, moveContributor, updateContributor } from "@/app/actions/contributors";
+import { sendSms, setNoReminders } from "@/app/actions/messages";
 import { recordPayment, searchPayers, voidPayment } from "@/app/actions/payments";
 import { visibleNav } from "@/components/event/nav";
 import { visiblePayments, type PeopleList } from "@/lib/contributor-access";
 import { CONTRIBUTOR_COLUMNS } from "@/lib/contributor-sort";
 import { getDashboardFigures } from "@/lib/dashboard";
-import { getEventContext, requireImportView, requirePaymentView, requirePeopleView } from "@/lib/event-context";
+import { getEventContext, requireImportView, requirePaymentView, requirePeopleView, requireView } from "@/lib/event-context";
 import { listImports } from "@/lib/imports";
+import { messagesOf, pageOfMessages } from "@/lib/messages/sent";
 import { pageOfPayments } from "@/lib/payment-list";
 import { personFor } from "@/lib/payments";
 import { readPeoplePage } from "@/lib/people-page";
@@ -107,6 +109,7 @@ describe("what a member sees", () => {
     ["see_all_guests", { guests: ["Juma Guest", "Neema Guest"] }, ["Guests"]],
     ["see_all_payments", { payments: BOTH }, ["Payments"]],
     ["see_all_imports", { imports: 0 }, []],
+    ["see_templates", {}, ["Messages"]],
     ["see_all_totals", { pledged: 120_000 }, []],
   ])("%s opens its own module and no other", async (permission, opened, menu) => {
     await give(world.viewer, permission);
@@ -130,6 +133,32 @@ describe("what a member sees", () => {
     expect(seen).toMatchObject({ contributor: { pledgeAmount: 70_000 }, money: null });
     expect(JSON.stringify(seen)).not.toMatch(/"amount"|"paid"|"payments"/);
   });
+});
+
+test("messages: nobody at first, then to their own people, then to everyone", async () => {
+  await prisma.message.createMany({
+    data: [world.mine, world.theirs].map((person) => ({
+      eventId: world.event.id,
+      contributorId: person.id,
+      templateKey: "general_announcement",
+      language: "SW" as const,
+      parts: 1,
+    })),
+  });
+  const seen = async (user: User) => {
+    await signInAs(user);
+    const context = await orNone(requireView(world.event.slug, "see_own_messages"));
+    if (!context) return null;
+    const { event, me } = context;
+    const page = await pageOfMessages(event.id, messagesOf(me), { search: "", page: 1, pageSize: 10 });
+    expect(page.total).toBe(page.messages.length);
+    return page.messages.map((m) => m.to?.name).sort();
+  };
+  expect(await seen(world.neema)).toBeNull();
+  await give(world.neema, "see_own_messages");
+  expect(await seen(world.neema)).toEqual(["Neema Payer"]);
+  await give(world.neema, "see_all_messages");
+  expect(await seen(world.neema)).toEqual(BOTH);
 });
 
 describe("one module without the other", () => {
@@ -192,6 +221,9 @@ describe("called directly, for someone else's person", () => {
       await expect(moveContributor(world.event.slug, id, world.neema.id)).rejects.toThrow("Not allowed");
     }
     expect(await cancel(world.theirPayment.id)).toMatchObject({ formError: "This payment could not be found." });
+    await give(world.neema, "send_sms");
+    expect(await sendSms(world.event.slug, { contributorId: world.theirs.id, templateKey: "general_announcement" })).toHaveProperty("error");
+    await setNoReminders(world.event.slug, world.theirs.id, true);
     expect(JSON.stringify(await searchPayers(world.event.slug, ""))).not.toContain("Juma");
     expect(await snapshot()).toEqual(before);
   });
