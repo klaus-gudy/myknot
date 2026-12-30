@@ -26,7 +26,7 @@ const OWN_PEOPLE: Permission[] = [
   "see_own_payments",
   "import_people",
 ];
-const BUDGET: Permission[] = ["see_budget", "manage_budget", "record_spending", "void_spending"];
+const BUDGET: Permission[] = ["see_budget_totals", "see_budget", "manage_budget", "record_spending", "void_spending"];
 const EXPECTED: Record<string, { can: Permission[]; assigns: string[] }> = {
   Chairperson: {
     can: [
