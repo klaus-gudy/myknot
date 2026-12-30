@@ -1,10 +1,12 @@
 "use client"
 
 import { useState, useTransition } from "react"
-import { ArrowRightLeft, HandCoins, HandHeart, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
+import { ArrowRightLeft, Bell, BellOff, HandCoins, HandHeart, MessageSquareText, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
 import { deleteContributor, updateContributor } from "@/app/actions/contributors"
+import { setNoReminders } from "@/app/actions/messages"
 import { MoveContributorForm } from "@/components/contributors/move-contributor-form"
 import { ContributorForm } from "@/components/contributors/contributor-form"
+import { SmsDialog } from "@/components/messages/sms-dialog"
 import { RecordPaymentSteps } from "@/components/payments/record-payment-dialog"
 import { Button } from "@/components/ui/button"
 import {
@@ -42,6 +44,7 @@ export function ContributorActions({
   contributor,
   may,
   collectors,
+  sms,
 }: {
   slug: string
   /** The page they are on. */
@@ -51,6 +54,8 @@ export function ContributorActions({
   may: { edit: boolean; delete: boolean; record: boolean }
   /** The members this person can move to. Left out for those who may not move people. */
   collectors?: { userId: string; name: string }[]
+  /** Left out unless the member may send this guest an SMS. */
+  sms?: { noReminders: boolean }
 }) {
   const isGuest = list === "guests"
   const { money } = contributor
@@ -59,6 +64,7 @@ export function ContributorActions({
   const [pledging, setPledging] = useState(false)
   const [recording, setRecording] = useState(false)
   const [moving, setMoving] = useState(false)
+  const [texting, setTexting] = useState(false)
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   // A fresh form (and action state) every time the dialog opens.
@@ -66,7 +72,7 @@ export function ContributorActions({
   const [deleteError, setDeleteError] = useState<string>()
   const [pending, startTransition] = useTransition()
 
-  if (!may.edit && !may.delete && !payer && !collectors) return null
+  if (!may.edit && !may.delete && !payer && !collectors && !sms) return null
   return (
     <>
       <DropdownMenu>
@@ -85,6 +91,12 @@ export function ContributorActions({
             >
               <HandHeart />
               Add pledge
+            </DropdownMenuItem>
+          )}
+          {sms && !sms.noReminders && (
+            <DropdownMenuItem onClick={() => setTexting(true)}>
+              <MessageSquareText />
+              Send SMS
             </DropdownMenuItem>
           )}
           {payer && (
@@ -120,6 +132,15 @@ export function ContributorActions({
               Move
             </DropdownMenuItem>
           )}
+          {sms && (
+            <DropdownMenuItem
+              disabled={pending}
+              onClick={() => startTransition(() => setNoReminders(slug, contributor.id, !sms.noReminders))}
+            >
+              {sms.noReminders ? <Bell /> : <BellOff />}
+              {sms.noReminders ? "Allow reminders" : "Don't remind"}
+            </DropdownMenuItem>
+          )}
           {may.delete && (
             <DropdownMenuItem
               variant="destructive"
@@ -150,6 +171,8 @@ export function ContributorActions({
           />
         </DialogContent>
       </Dialog>
+
+      {sms && <SmsDialog slug={slug} guest={contributor} open={texting} onOpenChange={setTexting} />}
 
       {payer && (
         <Dialog open={recording} onOpenChange={setRecording}>
