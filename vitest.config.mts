@@ -8,7 +8,7 @@ export default defineConfig({
     environment: "node",
     include: ["tests/**/*.test.ts"],
     // Replaces the development DATABASE_URL before any app code loads.
-    env: { DATABASE_URL: testDatabaseUrl() },
+    env: { DATABASE_URL: testDatabaseUrl(), SMS_PROVIDER: "pretend", APP_URL: "" },
     globalSetup: "./tests/setup/global.ts",
     setupFiles: ["./tests/setup/next.ts", "./tests/setup/reset.ts"],
     // Test files share one database, so they run one at a time.
