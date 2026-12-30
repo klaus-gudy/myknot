@@ -4,7 +4,7 @@ import { formatAmount } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { findWorkingLink } from "@/lib/pledges";
 import { prisma } from "@/lib/prisma";
-import { balanceOf, sumPaid } from "@/lib/payments";
+import { balanceOf, shareOfGoal, sumPaid } from "@/lib/payments";
 import { readPlaceholders } from "@/lib/messages/engine";
 import { findVariable } from "@/lib/messages/variables";
 
@@ -74,7 +74,7 @@ export async function valueReader(eventId: string, { totals: needsTotals }: { to
         pledged: formatAmount(add((b) => b.pledged)),
         collected: formatAmount(collected),
         outstanding: formatAmount(add((b) => balanceOf(b.pledged, b.paid).owed)),
-        share: event.target && `${Math.floor((collected / event.target) * 100)}%`,
+        share: event.target && `${shareOfGoal(collected, event.target)}%`,
         contributors: String(balances.filter((b) => b.pledged > 0 || b.paid > 0).length),
       }
     : null;
