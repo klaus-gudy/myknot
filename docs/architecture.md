@@ -72,6 +72,15 @@ Every permission is enforced except `manage_event`, `manage_tasks` and `manage_b
 - The database refuses to delete a contributor who has payments, and refuses amounts below 1.
 - A payment is an amount, who recorded it and when. The form asks only for the amount; the time is `createdAt`. `formatTime` in `lib/dates.ts` shows every moment in Tanzanian time, wherever the server runs.
 
+## SMS
+
+`lib/messages` holds everything. An action puts a `Message` row in the queue (`reminders.ts`), and `scripts/send-messages.ts`, a program of its own, sends it (`sender.ts`) through the provider (`provider.ts`).
+
+- `queueReminders` is the only way in. It locks the event row, so the limit (`Event.smsLimit`) and "one per guest and step" hold when two people press Send.
+- The sender reads the guest, the member and their permission again just before sending, and cancels if anything changed. Nothing has to be cancelled when someone pledges.
+- Status: waiting, sending, sent, delivered, or failed, unsure, cancelled. Whatever was `SENDING` when a sender stopped becomes `UNSURE`.
+- Which provider is used, and who can be reached, comes from `.env`: see `settings.ts` and `.env.example`.
+
 ## Interface
 
 - Long lists are searched and paged by the database. `lib/list-params.ts` reads the search, page and page size from the address; `ListSearch` and `ListFooter` in `components/` are the controls. `pageOfContributors` is the example to copy. The order is read by `lib/list-sort.ts` and changed with `SortHeading`; `ListFilter` narrows a list. When contributors or payments are sorted, everything found is read and sorted in the app, because a balance is not stored and names must sort the same way in both.
