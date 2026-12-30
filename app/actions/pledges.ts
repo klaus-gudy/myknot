@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { contributionsChanged, requirePermission } from "@/lib/action-context";
 import { Prisma } from "@/lib/generated/prisma/client";
+import { pledgeChanged } from "@/lib/messages/occasions";
 import { AMOUNT_ERROR, parseAmount } from "@/lib/money";
 import { PHONE_ERROR, normalizePhone } from "@/lib/phone";
 import { markCompletingPayments } from "@/lib/pledge-completion";
@@ -92,6 +93,7 @@ export async function submitPledge(
 
   const { eventId, userId } = link;
   const person = { eventId, phone: data.phone };
+  let changed: { id: string; before: number } | undefined;
   const refused = await prisma.$transaction(async (tx) => {
     // One pledge at a time per link, so a flood can't slip past the limit, and
     // none can arrive after the link was turned off.
@@ -109,6 +111,7 @@ export async function submitPledge(
       data: [{ ...person, name: data.name, pledgeAmount: data.amount, collectorId: userId }],
       skipDuplicates: true,
     });
+    const before = added.count === 0 ? await tx.contributor.findUnique({ where: { eventId_phone: person } }) : null;
     if (added.count === 0) {
       await tx.contributor.updateMany({ where: person, data: { pledgeAmount: data.amount } });
     }
@@ -116,6 +119,7 @@ export async function submitPledge(
       where: { eventId_phone: person },
       select: { id: true, pledgeRequests: { orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1 } },
     });
+    changed = { id, before: before?.pledgeAmount ?? 0 };
     if (added.count === 0) await markCompletingPayments(tx, eventId, [id]);
     // The same form sent twice, by a double tap or a lost connection, is one pledge.
     const last = pledgeRequests[0];
@@ -126,5 +130,6 @@ export async function submitPledge(
   if (refused) return refused;
 
   contributionsChanged(eventId);
+  if (changed) await pledgeChanged(eventId, changed.id, changed.before, data.amount);
   return { status: "sent" };
 }
