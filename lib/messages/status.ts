@@ -1,0 +1,52 @@
+import { daysAgo, isDaytime } from "@/lib/dates";
+import { PROBLEMS, type Problem } from "@/lib/messages/problems";
+import { prisma } from "@/lib/prisma";
+
+export type SmsNote = { text: string; failed: boolean };
+
+/**
+ * A few words on the last SMS to each of these guests, by their id. Read fresh,
+ * as the sender changes it outside the app. Only pass guests the member may see.
+ */
+export async function smsNotes(eventId: string, contributorIds: string[], now = new Date()) {
+  const guests = await prisma.contributor.findMany({
+    where: { eventId, id: { in: contributorIds } },
+    select: {
+      id: true,
+      noRemindersAt: true,
+      messages: { where: { status: { not: "CANCELLED" } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1 },
+    },
+  });
+  return new Map(
+    guests.map(({ id, noRemindersAt, messages: [last] }) => {
+      const note = ((): SmsNote | null => {
+        if (noRemindersAt) return { text: "Doesn't want reminders", failed: false };
+        if (!last) return null;
+        const when = daysAgo(last.sentAt ?? last.createdAt, now);
+        switch (last.status) {
+          case "WAITING":
+          case "SENDING":
+            return { text: "SMS waiting to be sent", failed: false };
+          case "DELIVERED":
+            return { text: `SMS delivered ${when}`, failed: false };
+          case "UNSURE":
+            return { text: `SMS may have been sent ${when}`, failed: false };
+          case "FAILED":
+            return { text: `SMS failed: ${PROBLEMS[last.problem as Problem] ?? "unknown reason"}`, failed: true };
+          default:
+            return { text: `SMS sent ${when}`, failed: false };
+        }
+      })();
+      return [id, { note, noReminders: noRemindersAt !== null }];
+    }),
+  );
+}
+
+/** Whether the member's SMS have waited an hour in daytime: the sender is probably not running. */
+export async function smsAreStuck(eventId: string, userId: string, now = new Date()) {
+  const hourAgo = new Date(now.getTime() - 60 * 60 * 1000);
+  if (!isDaytime(now) || !isDaytime(hourAgo)) return false;
+  return (
+    (await prisma.message.count({ where: { eventId, sentById: userId, status: "WAITING", nextAt: { lt: hourAgo } } })) > 0
+  );
+}
