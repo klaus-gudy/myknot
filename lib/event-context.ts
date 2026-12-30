@@ -3,7 +3,7 @@ import { cache } from "react";
 import { getSession } from "@/lib/auth/session";
 import { getEventForMember } from "@/lib/events";
 import { coversNobody, visiblePayments, visiblePeople, type PeopleList } from "@/lib/contributor-access";
-import { can } from "@/lib/permissions";
+import { can, type Permission } from "@/lib/permissions";
 
 /**
  * Resolves the signed-in user and their membership in the event at `slug`.
@@ -55,9 +55,11 @@ export async function requireImportView(slug: string) {
   return { ...context, importedById: all ? undefined : context.me.userId };
 }
 
-/** Like getEventContext, but 404s for members who may not see roles. */
-export async function requireRoleView(slug: string) {
+/** Like getEventContext, but 404s for members without the permission. */
+export async function requireView(slug: string, permission: Permission) {
   const context = await getEventContext(slug);
-  if (!can(context.me, "view_roles")) notFound();
+  if (!can(context.me, permission)) notFound();
   return context;
 }
+
+export const requireRoleView = (slug: string) => requireView(slug, "view_roles");
