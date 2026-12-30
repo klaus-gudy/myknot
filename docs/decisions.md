@@ -4,6 +4,15 @@ Newest first. Add an entry when a choice would be expensive to reverse, or when 
 
 Entries dated before 2026-12-26 were reconstructed from code comments and commits.
 
+## 2026-12-30: The budget is money going out, and has its own permissions
+
+From ticket [015](tickets/015-budget.md). The owner asked for its own permissions:
+
+- The contribution goal stays with Wedding details. A budget has items with a planned amount, and spending recorded for them.
+- Seeing, planning, recording and voiding are separate permissions. Chairperson and Treasurer start with all four, other roles with none.
+- Seeing the budget doesn't show what the event collected. That still takes `see_all_totals`.
+- Spending works like payments: it never changes, it is voided with a reason, and an item with any spending can't be deleted.
+
 ## 2026-12-30: Original message texts live in the code, changes in the database
 
 From ticket [014](tickets/014-message-templates.md), after the owner's specification:
