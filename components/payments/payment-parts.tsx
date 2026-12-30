@@ -5,11 +5,13 @@ import { formatAmount } from "@/lib/money"
 import { cn } from "@/lib/utils"
 
 // How one payment looks, the same on the Payments page and on a contributor's own page.
+// Spending on a budget item has the same amount and "recorded by".
 
 type Payment = {
   id: string
   amount: number
-  completesPledge: boolean
+  /** Only payments have this. */
+  completesPledge?: boolean
   createdAt: Date
   recordedBy: { name: string | null } | null
   voidedAt: Date | null
