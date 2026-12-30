@@ -5,6 +5,7 @@ import { contributorsIn, payablePeople, voidablePayments, type PeopleList } from
 import { pageOfContributors } from "@/lib/contributors";
 import { formatTime } from "@/lib/dates";
 import { Prisma } from "@/lib/generated/prisma/client";
+import { paymentRecorded, paymentVoided } from "@/lib/messages/occasions";
 import { cleanSearch } from "@/lib/list-params";
 import { AMOUNT_ERROR, formatAmount, parseAmount } from "@/lib/money";
 import { pledgeStanding } from "@/lib/payment-list";
@@ -77,6 +78,7 @@ export async function recordPayment(
     );
     if (!done) return failed(CONTRIBUTOR_GONE);
     movedTo = done.movedTo;
+    await paymentRecorded(event.id, submission.submissionId);
   } catch (error) {
     if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
 
@@ -136,5 +138,6 @@ export async function voidPayment(
   if (!done || done.changed.count === 0) {
     return { status: "error", reason, formError: "This payment was already voided. The first reason was kept." };
   }
+  await paymentVoided(event.id, payment.id);
   return { status: "saved", movedTo: done.movedTo };
 }
