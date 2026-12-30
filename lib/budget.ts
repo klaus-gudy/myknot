@@ -1,4 +1,3 @@
-import { listContributors } from "@/lib/contributors";
 import { balanceOf } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 
@@ -59,10 +58,4 @@ export function coverage({ collected, owed, spent, left }: { collected: number; 
   const inHand = collected - spent;
   const short = Math.max(0, left - inHand);
   return { inHand, short, shortAfterPledges: Math.max(0, short - owed) };
-}
-
-/** What the whole event collected and is owed. Only for members with `see_all_totals`. */
-export async function collectedMoney(eventId: string) {
-  const { totalReceived, totalOwed } = await listContributors(eventId, "everyone");
-  return { collected: totalReceived, owed: totalOwed };
 }
