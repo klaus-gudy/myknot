@@ -1,3 +1,4 @@
+import { coverage, loadBudget } from "@/lib/budget";
 import { contributionsByMember } from "@/lib/collectors";
 import { visibleTotals, type ContributorScope } from "@/lib/contributor-access";
 import { listContributors } from "@/lib/contributors";
@@ -8,16 +9,30 @@ import { prisma } from "@/lib/prisma";
  * The figures on an event's dashboard. `contributions` covers only the people
  * whose totals this member may see. It is null, and never queried, if that is
  * nobody. Its `byMember`, what each member brought in, has its own permission.
- * `memberCount` and `roleCount` are null for those who may not see members or roles.
+ * `memberCount` and `roleCount` are null for those who may not see members or roles,
+ * and `budget` for those who may not see its totals, or while it has no items.
  */
 export async function getDashboardFigures(eventId: string, member: Parameters<typeof visibleTotals>[0]) {
   const scope = visibleTotals(member);
-  const [memberCount, roleCount, contributions] = await Promise.all([
+  const [memberCount, roleCount, contributions, budget] = await Promise.all([
     can(member, "see_members") ? prisma.membership.count({ where: { eventId, status: "ACTIVE" } }) : null,
     can(member, "view_roles") ? prisma.role.count({ where: { eventId } }) : null,
     scope && contributionFigures(eventId, scope, can(member, "see_member_totals")),
+    can(member, "see_budget_totals") ? budgetFigures(eventId) : null,
   ]);
-  return { memberCount, roleCount, contributions };
+  // Money in hand tells what the whole event collected, so it takes seeing that too.
+  const money =
+    budget && contributions && !contributions.onlyOwn
+      ? coverage({ ...budget, collected: contributions.totalReceived, owed: contributions.totalOwed })
+      : null;
+  return { memberCount, roleCount, contributions, budget: budget && { ...budget, money } };
+}
+
+/** Only the totals: the items have their own permission. */
+async function budgetFigures(eventId: string) {
+  const { items, planned, spent, left, over } = await loadBudget(eventId);
+  if (items.length === 0) return null;
+  return { count: items.length, overCount: items.filter((item) => item.over > 0).length, planned, spent, left, over };
 }
 
 async function contributionFigures(eventId: string, scope: ContributorScope, byMember: boolean) {
