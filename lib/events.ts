@@ -69,7 +69,7 @@ export async function getEventForMember(slug: string, userId: string) {
 
   const isOwner = event.ownerId === userId;
   return {
-    event: { id: event.id, name: event.name, slug: event.slug, ownerId: event.ownerId },
+    event: { id: event.id, name: event.name, slug: event.slug, ownerId: event.ownerId, smsLimit: event.smsLimit },
     membership,
     /** Names, for showing. */
     roleNames: roleNames(rolesOf(membership)),
