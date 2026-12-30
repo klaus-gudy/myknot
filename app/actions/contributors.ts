@@ -14,6 +14,7 @@ import {
 } from "@/lib/contributor-access";
 import { UNREACHABLE_ERROR, checkContributor, type ContributorValues } from "@/lib/contributor-input";
 import { Prisma } from "@/lib/generated/prisma/client";
+import { pledgeChanged } from "@/lib/messages/occasions";
 import type { Permission } from "@/lib/permissions";
 import { changeContributions } from "@/lib/pledge-completion";
 import { prisma } from "@/lib/prisma";
@@ -102,8 +103,9 @@ async function createPerson(
   const needed = missing(data);
   if (needed) return { status: "error", fieldErrors: needed, values };
 
+  let created: { id: string };
   try {
-    await prisma.contributor.create({
+    created = await prisma.contributor.create({
       data: {
         ...data,
         eventId: event.id,
@@ -119,6 +121,7 @@ async function createPerson(
   }
 
   contributionsChanged(event.id);
+  await pledgeChanged(event.id, created.id, 0, data.pledgeAmount);
   return { status: "saved" };
 }
 
@@ -134,6 +137,10 @@ export async function updateContributor(
   const { values, fieldErrors, data } = readContributorForm(formData);
   if (!data) return { status: "error", fieldErrors, values };
 
+  // Only the form for everything about someone asks for it.
+  const typed = formData.get("language");
+  const language = typed === null ? undefined : typed === "SW" || typed === "EN" ? typed : null;
+
   const own = { AND: [{ id }, contributorsIn(event.id, people)] };
   // Those already without both stay as they are, but nobody is made unreachable.
   if (!data.phone && data.pledgeAmount === 0) {
@@ -148,9 +155,13 @@ export async function updateContributor(
   }
 
   let movedTo: PeopleList | undefined;
+  let pledgedBefore = 0;
   try {
     const done = await prisma.$transaction((tx) =>
-      changeContributions(tx, event.id, people, id, () => tx.contributor.updateMany({ where: { id, eventId: event.id }, data })),
+      changeContributions(tx, event.id, people, id, async () => {
+        pledgedBefore = (await tx.contributor.findUniqueOrThrow({ where: { id }, select: { pledgeAmount: true } })).pledgeAmount;
+        return tx.contributor.updateMany({ where: { id, eventId: event.id }, data: { ...data, language } });
+      }),
     );
     movedTo = done?.movedTo;
     if (!done || done.changed.count === 0) {
@@ -169,6 +180,7 @@ export async function updateContributor(
   }
 
   contributionsChanged(event.id);
+  await pledgeChanged(event.id, id, pledgedBefore, data.pledgeAmount);
   return { status: "saved", movedTo };
 }
 
