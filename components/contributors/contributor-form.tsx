@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { NativeSelect } from "@/components/native-select"
 
 type SaveAction = (state: ContributorFormState, formData: FormData) => Promise<ContributorFormState>
 
@@ -34,7 +35,7 @@ export function ContributorForm({
   pendingText: string
   save: SaveAction
   fields: Fields
-  initial?: { name: string; phone: string; pledge: string }
+  initial?: { name: string; phone: string; pledge: string; language?: "SW" | "EN" | null }
   /** Shown under the pledge. */
   pledgeNote?: string
   onSaved: () => void
@@ -114,6 +115,16 @@ export function ContributorForm({
             />
             {pledgeNote && <FieldDescription>{pledgeNote}</FieldDescription>}
             {errors.pledge && <FieldError>{errors.pledge}</FieldError>}
+          </Field>
+        )}
+        {fields === "all" && (
+          <Field>
+            <FieldLabel htmlFor="contributor-language">Write to them in</FieldLabel>
+            <NativeSelect id="contributor-language" name="language" defaultValue={initial?.language ?? ""}>
+              <option value="">The event&apos;s language</option>
+              <option value="SW">Kiswahili</option>
+              <option value="EN">English</option>
+            </NativeSelect>
           </Field>
         )}
         {onlyPledge && (errors.name || errors.phone) && <FieldError>{errors.name ?? errors.phone}</FieldError>}
