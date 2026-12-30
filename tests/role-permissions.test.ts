@@ -243,7 +243,7 @@ describe("who can change roles", () => {
 
     await expect(add(event, "Member", "money.print" as Permission)).rejects.toThrow("Invalid");
     // Real, but nothing uses it yet, so it isn't offered.
-    await expect(add(event, "Member", "manage_budget")).rejects.toThrow("Invalid");
+    await expect(add(event, "Member", "manage_tasks")).rejects.toThrow("Invalid");
     const wrongId = { not: "" } as never;
     await expect(changeRolePermissions(event.slug, wrongId, { added: ["invite_members"], removed: [] })).rejects.toThrow("Invalid");
     const member = (await roleNamed(event, "Member")).id;
@@ -321,7 +321,7 @@ describe("the search", () => {
   test("shows everything for an empty search, and nothing without a match", () => {
     expect(found("")).toHaveLength(PERMISSION_CHOICES.length);
     expect(found("  ")).toHaveLength(PERMISSION_CHOICES.length);
-    expect(found("budget")).toEqual([]);
+    expect(found("tasks")).toEqual([]);
   });
 });
 
@@ -331,7 +331,7 @@ test("a role is described without what goes without saying", () => {
   expect(described("Member")).toEqual([]);
   expect(described("Committee")).not.toContain("see_own_guests");
   // On a role's own page, those that come with another are listed too.
-  expect(offeredPermissions(["void_all_payments", "manage_budget"])).toEqual([
+  expect(offeredPermissions(["void_all_payments", "manage_tasks"])).toEqual([
     "see_own_payments",
     "see_all_payments",
     "void_own_payments",
