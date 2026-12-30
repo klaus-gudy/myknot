@@ -32,7 +32,7 @@ Committee shows only the viewer without `see_members`, and other members' phones
 
 The Roles pages call `requireRoleView(slug)`, a 404 without `view_roles`. Other pages must not send what a role allows, or another member's extras (`visibleExtras`), to the browser of someone without it.
 
-Every permission is enforced except `manage_tasks` and `manage_budget`, which are defined for features that are not built. `manage_event` (Wedding details, follow-up reminders) is enforced, but not offered on the Roles page yet.
+Every permission is enforced except `manage_tasks`, which is defined for a feature that is not built.
 
 ## Sessions and invitations
 
@@ -71,6 +71,14 @@ Every permission is enforced except `manage_tasks` and `manage_budget`, which ar
 - Each opened form has a `submissionId`, unique per event, so sending it twice saves one payment.
 - The database refuses to delete a contributor who has payments, and refuses amounts below 1.
 - A payment is an amount, who recorded it and when. The form asks only for the amount; the time is `createdAt`. `formatTime` in `lib/dates.ts` shows every moment in Tanzanian time, wherever the server runs.
+
+## Budget
+
+`lib/budget.ts` reads, `app/actions/budget.ts` changes. A `BudgetItem` has a planned amount; an `Expense` is money spent on it. Spent, still to pay and over the plan are calculated, never stored.
+
+- An expense never changes. Like a payment, it is voided with a reason, and `submissionId` stops a form from saving twice.
+- "Still to pay" is added up item by item, never below 0, so one that went over doesn't hide what others need.
+- `collectedMoney` reads the whole event's contributions. Call it only for members with `see_all_totals`: `see_budget` alone doesn't show them.
 
 ## Messages
 
