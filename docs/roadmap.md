@@ -102,6 +102,8 @@ Outcome: committee work has an owner and a due date.
 
 Outcome: real events can use it safely. Includes phone verification by code (OTP), password reset, event settings, login rate limiting, limits per visitor on pledge links, backups and deployment.
 
+SMS sent by myknot is planned in [013-messages-sent-by-myknot](tickets/013-messages-sent-by-myknot.md), a draft. It uses the same provider as the codes.
+
 ## Unscheduled
 
 - Upgrading to Prisma 8, which also clears the current `npm audit` warnings.
