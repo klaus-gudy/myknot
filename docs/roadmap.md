@@ -1,6 +1,6 @@
 # Roadmap
 
-**Now:** Phases 0 to 4e are done. Phase 4f, importing from contacts, is built and waits for a try on real phones ([009](tickets/009-import-from-contacts.md)). Phase 4g, a page for guests (then called leads), is done ([010](tickets/010-people-not-pledged-yet.md)). Phase 4h, everyone sees only their own data, is done ([011](tickets/011-own-data-only.md)). Phase 4i, reminding guests to pledge: SMS is built and waits for a first real one ([013](tickets/013-messages-sent-by-myknot.md)); WhatsApp is analysed and waits for the owner's answers ([012](tickets/012-guest-reminders.md)). After it comes phase 5, Budget, which starts with `/analyze-ticket`.
+**Now:** Phases 0 to 4e are done. Phase 4f, importing from contacts, is built and waits for a try on real phones ([009](tickets/009-import-from-contacts.md)). Phase 4g, a page for guests (then called leads), is done ([010](tickets/010-people-not-pledged-yet.md)). Phase 4h, everyone sees only their own data, is done ([011](tickets/011-own-data-only.md)). Phase 4i, reminding guests to pledge: SMS is built and waits for a first real one ([013](tickets/013-messages-sent-by-myknot.md)); WhatsApp is analysed and waits for the owner's answers ([012](tickets/012-guest-reminders.md)). Being built now: phase 4j, message templates ([014](tickets/014-message-templates.md)), which the owner put first. After it comes phase 5, Budget, which starts with `/analyze-ticket`.
 
 Status words: `planned`, `in progress`, `done`. A phase is done only when every line under "Done when" has been checked in the running app or by a test. The order after phase 2 is a proposal.
 
@@ -87,6 +87,12 @@ Ticket: [011-own-data-only](tickets/011-own-data-only.md). Its acceptance checks
 Outcome: each member asks their own guests for a pledge in a few taps, and sees who was asked and when.
 
 Tickets: [013-messages-sent-by-myknot](tickets/013-messages-sent-by-myknot.md) for SMS, and [012-guest-reminders](tickets/012-guest-reminders.md) for WhatsApp, a draft. Their acceptance checks are the finish line. The pledge link in a reminder opens for guests only after phase 7 puts myknot online.
+
+## Phase 4j: Message templates (in progress)
+
+Outcome: the committee writes its own messages in English and Swahili, and myknot sends the right one at the right time.
+
+Ticket: [014-message-templates](tickets/014-message-templates.md). Its acceptance checks are the finish line, and its build order says what comes next: the goal and notices, WhatsApp, email.
 
 ## Phase 5: Budget (planned)
 
