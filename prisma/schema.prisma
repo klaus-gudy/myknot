@@ -36,6 +36,7 @@ model User {
   paymentsVoided    Payment[]     @relation("PaymentVoidedBy")
   pledgeLinks       PledgeLink[]
   imports           Import[]
+  messagesSent      Message[]
   sessions          Session[]
 }
 
@@ -46,6 +47,11 @@ model Event {
   // Ownership is a fact about the event, not a role: the owner passes every
   // permission check and can only be replaced by a transfer.
   ownerId   String
+  // How many SMS myknot may send for the event. Each costs money, so it is 0 until
+  // whoever runs myknot allows some, with `npm run sms:allow`.
+  smsLimit  Int      @default(0)
+  // Whether guests who were asked by SMS are reminded without anyone pressing Send.
+  followUps Boolean  @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -58,6 +64,7 @@ model Event {
   pledgeLinks    PledgeLink[]
   pledgeRequests PledgeRequest[]
   imports        Import[]
+  messages       Message[]
   sessions       Session[]
 
   @@index([ownerId])
@@ -162,17 +169,19 @@ model Invitation {
 // Someone supporting the event with money. Not an account: just a name, and a
 // phone if the committee has one.
 model Contributor {
-  id           String   @id @default(cuid())
-  eventId      String
-  name         String
-  phone        String? // normalized E.164
-  pledgeAmount Int      @default(0) // whole Tanzanian shillings; 0 = nothing promised yet
-  createdById  String?
+  id            String    @id @default(cuid())
+  eventId       String
+  name          String
+  phone         String? // normalized E.164
+  pledgeAmount  Int       @default(0) // whole Tanzanian shillings; 0 = nothing promised yet
+  createdById   String?
   // The member whose person this is. Others who only collect can't see them.
   // Null = not assigned: only members who see everyone's contributors do.
-  collectorId  String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  collectorId   String?
+  // Set when they don't want reminders. Null = may be reminded.
+  noRemindersAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   event          Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
   createdBy      User?           @relation("ContributorCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
@@ -180,6 +189,7 @@ model Contributor {
   payments       Payment[]
   // What was sent for them through pledge links.
   pledgeRequests PledgeRequest[]
+  messages       Message[]
 
   // Also keeps one person from being counted twice. Rows without a phone are exempt.
   @@unique([eventId, phone])
@@ -268,6 +278,51 @@ model Import {
   importedBy User? @relation(fields: [importedById], references: [id], onDelete: SetNull)
 
   @@index([eventId, createdAt])
+}
+
+enum MessageStatus {
+  WAITING // to be sent at nextAt
+  SENDING // taken by the sender, which is talking to the provider
+  SENT // the provider has it; ask at nextAt whether it arrived
+  DELIVERED
+  FAILED
+  UNSURE // the provider didn't answer. Never sent again by itself: it may have arrived
+  CANCELLED // the guest pledged, or may not be reminded any more
+}
+
+enum MessageLanguage {
+  SW
+  EN
+}
+
+// An SMS reminder for a guest, and the queue the sender works from: see
+// lib/messages. Holds no phone and no text: both are read when it is sent.
+model Message {
+  id            String          @id @default(cuid())
+  eventId       String
+  contributorId String? // null = deleted since; the row stays, as it counts towards smsLimit
+  sentById      String? // whose guest it is, and in whose name it is sent
+  step          Int // 1 = first ask, 2 = reminder, 3 = last one
+  language      MessageLanguage
+  automatic     Boolean         @default(false) // a follow-up nobody pressed Send for
+  parts         Int // a long text counts, and costs, as several SMS
+  status        MessageStatus   @default(WAITING)
+  nextAt        DateTime? // when the sender has to do something with it
+  attempts      Int             @default(0) // of what it is doing now
+  problem       String? // why it was not sent; see PROBLEMS in lib/messages/problems.ts
+  providerId    String?
+  createdAt     DateTime        @default(now())
+  claimedAt     DateTime?
+  sentAt        DateTime?
+
+  event       Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  contributor Contributor? @relation(fields: [contributorId], references: [id], onDelete: SetNull)
+  sentBy      User?        @relation(fields: [sentById], references: [id], onDelete: SetNull)
+
+  // The migration adds: one per guest and step, unless it failed or was cancelled.
+  @@index([status, nextAt])
+  @@index([eventId, status])
+  @@index([contributorId])
 }
 
 model Session {
