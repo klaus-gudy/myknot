@@ -35,6 +35,16 @@ const COMMITTEE: Member[] = [
   { phone: "+255700900010", name: "Rehema Swai", roles: ["Member"] },
 ];
 
+const BUDGET: { name: string; planned: number; spent: [number, string][] }[] = [
+  { name: "Hall", planned: 6_000_000, spent: [[3_000_000, "Deposit"], [3_000_000, "The rest"]] },
+  { name: "Food and drinks", planned: 18_000_000, spent: [[5_000_000, "Deposit"]] },
+  { name: "Decoration", planned: 5_000_000, spent: [[2_000_000, "Deposit"]] },
+  { name: "Clothes", planned: 4_000_000, spent: [[4_600_000, "Dress, suits and shoes"]] },
+  { name: "Photos and video", planned: 3_500_000, spent: [[1_000_000, "Deposit"]] },
+  { name: "Music and MC", planned: 2_500_000, spent: [] },
+  { name: "Transport", planned: 1_500_000, spent: [] },
+];
+
 const CONTRIBUTORS = 420;
 const DAYS = 60;
 
@@ -188,6 +198,24 @@ async function main() {
         ...(changed ? [{ ...sent, amount: pledgeAmount, createdAt: since(createdAt.getTime()) }] : []),
       ];
     }),
+  });
+
+  // One paid in full, one over its plan, some partly paid, and some not yet.
+  const items = await prisma.budgetItem.createManyAndReturn({
+    data: BUDGET.map(({ name, planned }, i) => ({ eventId, name, planned, createdAt: new Date(start + i * 60_000) })),
+  });
+  await prisma.expense.createMany({
+    data: BUDGET.flatMap(({ name, spent }) =>
+      spent.map(([amount, note]) => ({
+        eventId,
+        itemId: items.find((item) => item.name === name)!.id,
+        amount,
+        note,
+        submissionId: randomUUID(),
+        recordedById: idOf(treasurer),
+        createdAt: since(start),
+      })),
+    ),
   });
 
   console.log(`Created "${EVENT.name}": ${COMMITTEE.length} members, ${contributors.length} contributors, ${payments.length} payments.`);
