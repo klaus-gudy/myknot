@@ -6,6 +6,7 @@ import { PageHeading } from "@/components/event/page-heading";
 import { ListFilter } from "@/components/list-filter";
 import { ListFooter } from "@/components/list-footer";
 import { ListSearch } from "@/components/list-search";
+import { SmsNoteLine } from "@/components/messages/sms-note-line";
 import { SendSmsButton } from "@/components/messages/sms-dialog";
 import { MyLinkDialog } from "@/components/pledges/my-link-dialog";
 import { SortHeading, ariaSort } from "@/components/sort-heading";
@@ -22,7 +23,7 @@ import {
 import { coversAll, visiblePeople } from "@/lib/contributor-access";
 import { listContributors } from "@/lib/contributors";
 import { requirePeopleView } from "@/lib/event-context";
-import { smsAreStuck, smsNotes, type SmsNote } from "@/lib/messages/status";
+import { smsAreStuck, smsNotes } from "@/lib/messages/status";
 import { readPeoplePage } from "@/lib/people-page";
 import { can } from "@/lib/permissions";
 import { findOwnLinkCode } from "@/lib/pledges";
@@ -72,7 +73,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
           {can(me, "share_pledge_link") && (
             <MyLinkDialog slug={event.slug} eventName={event.name} code={await findOwnLinkCode(event.id, me.userId)} />
           )}
-          {canSend && total > 0 && <SendSmsButton slug={event.slug} />}
+          {canSend && total > 0 && <SendSmsButton slug={event.slug} list="guests" />}
           {(canAdd || canImport) && <AddGuestsMenu slug={event.slug} canAdd={canAdd} canImport={canImport} />}
         </div>
       </div>
@@ -192,9 +193,4 @@ export default async function GuestsPage({ params, searchParams }: Props) {
       )}
     </>
   );
-}
-
-function SmsNoteLine({ note }: { note?: SmsNote | null }) {
-  if (!note) return null;
-  return <p className={`text-xs font-normal ${note.failed ? "text-destructive" : "text-muted-foreground"}`}>{note.text}</p>;
 }
