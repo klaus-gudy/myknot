@@ -3,7 +3,7 @@ import { listContributors } from "@/lib/contributors";
 import { getDashboardFigures } from "@/lib/dashboard";
 import { startOfWeek } from "@/lib/dates";
 import { MAX_AMOUNT } from "@/lib/money";
-import { shareReceived } from "@/lib/payments";
+import { shareOfGoal, shareReceived } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 import { createEvent } from "./helpers";
 
@@ -108,4 +108,11 @@ test("the share received ignores extra money and never rounds up to 100", () => 
   expect(shareReceived(50_000, 40_000)).toBe(20);
   expect(shareReceived(1_000, 1)).toBe(99);
   expect(shareReceived(1_000, 0)).toBe(100);
+});
+
+test("the share of the goal can pass 100, and there is none without a goal", () => {
+  expect(shareOfGoal(5_000, null)).toBeNull();
+  expect(shareOfGoal(0, 10_000)).toBe(0);
+  expect(shareOfGoal(9_999, 10_000)).toBe(99);
+  expect(shareOfGoal(12_500, 10_000)).toBe(125);
 });
