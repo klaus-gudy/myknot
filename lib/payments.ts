@@ -107,6 +107,14 @@ export async function personFor(me: Parameters<typeof visiblePeople>[0], eventId
   };
 }
 
+const MAX_REASON = 200;
+
+/** What is wrong with the reason for voiding, or undefined if nothing is. */
+export function voidReasonError(reason: string): string | undefined {
+  if (reason.length >= 3 && reason.length <= MAX_REASON) return undefined;
+  return `Enter a reason between 3 and ${MAX_REASON} characters.`;
+}
+
 /** How much of the event's goal an amount is, in whole percent. Can pass 100. Null without a goal. */
 export function shareOfGoal(amount: number, goal: number | null) {
   return goal ? Math.floor((amount / goal) * 100) : null;
