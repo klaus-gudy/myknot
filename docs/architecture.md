@@ -32,7 +32,7 @@ Committee shows only the viewer without `see_members`, and other members' phones
 
 The Roles pages call `requireRoleView(slug)`, a 404 without `view_roles`. Other pages must not send what a role allows, or another member's extras (`visibleExtras`), to the browser of someone without it.
 
-Every permission is enforced except `manage_event`, `manage_tasks` and `manage_budget`, which are defined for features that are not built.
+Every permission is enforced except `manage_tasks` and `manage_budget`, which are defined for features that are not built. `manage_event` (Wedding details, follow-up reminders) is enforced, but not offered on the Roles page yet.
 
 ## Sessions and invitations
 
