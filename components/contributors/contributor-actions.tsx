@@ -33,6 +33,7 @@ type Contributor = {
   phone: string | null
   pledgeAmount: number
   collectorId: string | null
+  language: "SW" | "EN" | null
   /** Null for those who may not see what they paid. */
   money: { standing: string; paid: number; owed: number } | null
 }
@@ -54,7 +55,7 @@ export function ContributorActions({
   may: { edit: boolean; delete: boolean; record: boolean }
   /** The members this person can move to. Left out for those who may not move people. */
   collectors?: { userId: string; name: string }[]
-  /** Left out unless the member may send this guest an SMS. */
+  /** Left out unless the member may send this person an SMS. */
   sms?: { noReminders: boolean }
 }) {
   const isGuest = list === "guests"
@@ -138,7 +139,7 @@ export function ContributorActions({
               onClick={() => startTransition(() => setNoReminders(slug, contributor.id, !sms.noReminders))}
             >
               {sms.noReminders ? <Bell /> : <BellOff />}
-              {sms.noReminders ? "Allow reminders" : "Don't remind"}
+              {sms.noReminders ? "Allow messages" : "Don't message"}
             </DropdownMenuItem>
           )}
           {may.delete && (
@@ -172,7 +173,7 @@ export function ContributorActions({
         </DialogContent>
       </Dialog>
 
-      {sms && <SmsDialog slug={slug} guest={contributor} open={texting} onOpenChange={setTexting} />}
+      {sms && <SmsDialog slug={slug} list={list} person={contributor} open={texting} onOpenChange={setTexting} />}
 
       {payer && (
         <Dialog open={recording} onOpenChange={setRecording}>
@@ -208,6 +209,7 @@ export function ContributorActions({
               name: contributor.name,
               phone: contributor.phone ?? "",
               pledge: amountInputValue(contributor.pledgeAmount),
+              language: contributor.language,
             }}
             onSaved={() => setEditing(false)}
           />
