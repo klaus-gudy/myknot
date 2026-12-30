@@ -17,6 +17,7 @@ const ROWS = {
     phone: true,
     pledgeAmount: true,
     collectorId: true,
+    language: true,
     collector: { select: { name: true, phone: true } },
     payments: { select: { amount: true, voidedAt: true, createdAt: true } },
   },
