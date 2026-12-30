@@ -4,13 +4,14 @@
 //
 // Without SMS_PROVIDER in .env it only pretends. See .env.example.
 import "dotenv/config";
-import { queueFollowUps } from "@/lib/messages/reminders";
+import { queueDated } from "@/lib/messages/occasions";
+import { queueFollowUps } from "@/lib/messages/queue";
 import { askDelivery, giveUpStuck, sendNext } from "@/lib/messages/sender";
 import { smsProvider } from "@/lib/messages/settings";
 import { prisma } from "@/lib/prisma";
 
 const PAUSE = 5_000;
-const FOLLOW_UPS_EVERY = 60 * 60 * 1000;
+const AUTOMATIC_EVERY = 60 * 60 * 1000;
 
 const provider = smsProvider();
 let stopping = false;
@@ -18,14 +19,14 @@ let stopping = false;
 for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => void (stopping = true));
 
 console.log(`Sending SMS through: ${provider.name}. Stop with Ctrl+C.`);
-let followUpsAt = 0;
+let automaticAt = 0;
 while (!stopping) {
   try {
     await giveUpStuck();
-    if (Date.now() >= followUpsAt) {
-      const queued = await queueFollowUps();
-      if (queued > 0) console.log(`Follow-ups added: ${queued}`);
-      followUpsAt = Date.now() + FOLLOW_UPS_EVERY;
+    if (Date.now() >= automaticAt) {
+      const queued = (await queueFollowUps()) + (await queueDated());
+      if (queued > 0) console.log(`Automatic messages added: ${queued}`);
+      automaticAt = Date.now() + AUTOMATIC_EVERY;
     }
     while (!stopping) {
       const done = await sendNext(provider);
