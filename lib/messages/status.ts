@@ -20,7 +20,7 @@ export async function smsNotes(eventId: string, contributorIds: string[], now = 
   return new Map(
     guests.map(({ id, noRemindersAt, messages: [last] }) => {
       const note = ((): SmsNote | null => {
-        if (noRemindersAt) return { text: "Doesn't want reminders", failed: false };
+        if (noRemindersAt) return { text: "Doesn't want messages", failed: false };
         if (!last) return null;
         const when = daysAgo(last.sentAt ?? last.createdAt, now);
         switch (last.status) {
