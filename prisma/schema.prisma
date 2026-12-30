@@ -38,6 +38,8 @@ model User {
   imports           Import[]
   messagesSent      Message[]
   messageTexts      MessageText[]
+  expensesRecorded  Expense[]     @relation("ExpenseRecordedBy")
+  expensesVoided    Expense[]     @relation("ExpenseVoidedBy")
   sessions          Session[]
 }
 
@@ -86,6 +88,8 @@ model Event {
   messages         Message[]
   messageTemplates MessageTemplate[]
   messageRules     MessageRule[]
+  budgetItems      BudgetItem[]
+  expenses         Expense[]
   sessions         Session[]
 
   @@index([ownerId])
@@ -246,6 +250,47 @@ model Payment {
   @@unique([eventId, submissionId])
   @@index([eventId, createdAt])
   @@index([contributorId])
+}
+
+// Something the event has to pay for, such as the hall. The migration makes the
+// name unique in the event whatever its capitals, which Prisma cannot express.
+model BudgetItem {
+  id        String   @id @default(cuid())
+  eventId   String
+  name      String
+  planned   Int // whole Tanzanian shillings; the database refuses less than 1
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  event    Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  expenses Expense[]
+
+  @@index([eventId])
+}
+
+// Money spent on a budget item. Like a payment it never changes: a wrong one is voided.
+model Expense {
+  id           String    @id @default(cuid())
+  eventId      String
+  itemId       String
+  amount       Int // whole Tanzanian shillings; the database refuses less than 1
+  note         String? // what it was for, or who got it
+  submissionId String // made when the form opens, so one form saves once
+  recordedById String?
+  createdAt    DateTime  @default(now())
+  voidedAt     DateTime?
+  voidedById   String?
+  voidReason   String?
+
+  event      Event      @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  // An item with spending cannot be deleted, or the money history would go too.
+  // NoAction refuses that as well, but lets both go when their event is deleted.
+  item       BudgetItem @relation(fields: [itemId], references: [id], onDelete: NoAction)
+  recordedBy User?      @relation("ExpenseRecordedBy", fields: [recordedById], references: [id], onDelete: SetNull)
+  voidedBy   User?      @relation("ExpenseVoidedBy", fields: [voidedById], references: [id], onDelete: SetNull)
+
+  @@unique([eventId, submissionId])
+  @@index([itemId, createdAt])
 }
 
 // A member's own link, where their people pledge without an account. It opens
