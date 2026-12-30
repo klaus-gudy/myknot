@@ -9,6 +9,7 @@ import { paymentRecorded, paymentVoided } from "@/lib/messages/occasions";
 import { cleanSearch } from "@/lib/list-params";
 import { AMOUNT_ERROR, formatAmount, parseAmount } from "@/lib/money";
 import { pledgeStanding } from "@/lib/payment-list";
+import { voidReasonError } from "@/lib/payments";
 import { formatPhone } from "@/lib/phone";
 import { changeContributions } from "@/lib/pledge-completion";
 import { prisma } from "@/lib/prisma";
@@ -100,8 +101,6 @@ export type VoidFormState =
   | { status: "saved"; movedTo?: PeopleList }
   | undefined;
 
-const MAX_REASON = 200;
-
 /**
  * Marks a wrong payment as not counting. The payment itself never changes, and
  * voiding is final: the first person's name and reason are kept.
@@ -118,9 +117,8 @@ export async function voidPayment(
   const payment = { id: requireId(paymentId, "payment"), eventId: event.id };
 
   const reason = String(formData.get("reason") ?? "").trim();
-  if (reason.length < 3 || reason.length > MAX_REASON) {
-    return { status: "error", reason, reasonError: `Enter a reason between 3 and ${MAX_REASON} characters.` };
-  }
+  const reasonError = voidReasonError(reason);
+  if (reasonError) return { status: "error", reason, reasonError };
 
   const found = await prisma.payment.findFirst({ where: { ...payment, contributor: contributorsIn(event.id, scope) }, select: { contributorId: true } });
   if (!found) return { status: "error", reason, formError: "This payment could not be found." };
