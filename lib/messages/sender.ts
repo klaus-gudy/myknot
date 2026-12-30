@@ -2,8 +2,8 @@ import { isDaytime } from "@/lib/dates";
 import type { Message } from "@/lib/generated/prisma/client";
 import type { Problem } from "@/lib/messages/problems";
 import type { SmsProvider } from "@/lib/messages/provider";
-import { readReminder } from "@/lib/messages/reminders";
-import { smsParts } from "@/lib/messages/texts";
+import { smsParts } from "@/lib/messages/engine";
+import { prepare } from "@/lib/messages/prepare";
 import { prisma } from "@/lib/prisma";
 
 // Works through the queue. scripts/send-messages.ts calls these over and over.
@@ -44,23 +44,26 @@ export async function sendNext(provider: SmsProvider, now = new Date()) {
   const message = await claim(now);
   if (!message) return null;
   // Only while it is still ours: a sender that hung may have been given up on.
-  const finish = (data: Partial<Pick<Message, "status" | "nextAt" | "attempts" | "providerId" | "sentAt" | "parts">> & { problem?: Problem }) =>
+  const finish = (data: Partial<Pick<Message, "status" | "nextAt" | "attempts" | "providerId" | "sentAt">> & { problem?: Problem }) =>
     prisma.message.updateMany({ where: { id: message.id, status: "SENDING" }, data: { nextAt: null, ...data } });
 
-  const reminder = await readReminder(message);
-  if ("stop" in reminder) {
-    await finish({ status: "CANCELLED", problem: reminder.stop });
+  const ready = await prepare(message, now);
+  if (ready.stop) {
+    await finish({ status: "CANCELLED", problem: ready.stop });
     return { status: "CANCELLED" as const };
   }
 
-  const sent = await provider.send(reminder.phone, reminder.text);
-  const parts = smsParts(reminder.text);
+  // Kept before it is sent, so that whatever may have gone out is known.
+  const { phone, text, version } = ready;
+  const parts = smsParts(text);
+  await prisma.message.updateMany({ where: { id: message.id, status: "SENDING" }, data: { text, templateVersion: version, parts } });
+  const sent = await provider.send(phone, text);
   switch (sent.result) {
     case "sent":
-      await finish({ status: "SENT", providerId: sent.id, sentAt: now, attempts: 0, parts, nextAt: after(now, ASK_AFTER[0]) });
+      await finish({ status: "SENT", providerId: sent.id, sentAt: now, attempts: 0, nextAt: after(now, ASK_AFTER[0]) });
       return { status: "SENT" as const };
     case "unsure":
-      await finish({ status: "UNSURE", sentAt: now, parts });
+      await finish({ status: "UNSURE", sentAt: now });
       return { status: "UNSURE" as const };
     case "refused":
       await finish({ status: "FAILED", problem: sent.problem });
