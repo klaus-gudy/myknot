@@ -37,35 +37,56 @@ model User {
   pledgeLinks       PledgeLink[]
   imports           Import[]
   messagesSent      Message[]
+  messageTexts      MessageText[]
   sessions          Session[]
 }
 
 model Event {
-  id        String   @id @default(cuid())
+  id        String  @id @default(cuid())
   name      String
-  slug      String   @unique
+  slug      String  @unique
   // Ownership is a fact about the event, not a role: the owner passes every
   // permission check and can only be replaced by a transfer.
   ownerId   String
   // How many SMS myknot may send for the event. Each costs money, so it is 0 until
   // whoever runs myknot allows some, with `npm run sms:allow`.
-  smsLimit  Int      @default(0)
+  smsLimit  Int     @default(0)
   // Whether guests who were asked by SMS are reminded without anyone pressing Send.
-  followUps Boolean  @default(false)
+  followUps Boolean @default(false)
+
+  // The wedding itself, for messages. All optional: a text that needs a missing one isn't sent.
+  brideName            String?
+  groomName            String?
+  weddingDate          DateTime?       @db.Date
+  weddingTime          String?
+  venue                String?
+  contributionDeadline DateTime?       @db.Date
+  target               Int? // whole Tanzanian shillings
+  committeeName        String?
+  paymentInstructions  String?
+  paymentPhone         String? // as typed: it can be a till or paybill number
+  bankDetails          String?
+  // For people whose own language isn't known.
+  language             MessageLanguage @default(SW)
+  // Nothing goes out by itself once this is set.
+  cancelledAt          DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  owner          User            @relation("EventOwner", fields: [ownerId], references: [id], onDelete: Restrict)
-  roles          Role[]
-  memberships    Membership[]
-  invitations    Invitation[]
-  contributors   Contributor[]
-  payments       Payment[]
-  pledgeLinks    PledgeLink[]
-  pledgeRequests PledgeRequest[]
-  imports        Import[]
-  messages       Message[]
-  sessions       Session[]
+  owner            User              @relation("EventOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  roles            Role[]
+  memberships      Membership[]
+  invitations      Invitation[]
+  contributors     Contributor[]
+  payments         Payment[]
+  pledgeLinks      PledgeLink[]
+  pledgeRequests   PledgeRequest[]
+  imports          Import[]
+  messages         Message[]
+  messageTemplates MessageTemplate[]
+  messageRules     MessageRule[]
+  sessions         Session[]
 
   @@index([ownerId])
 }
@@ -169,19 +190,21 @@ model Invitation {
 // Someone supporting the event with money. Not an account: just a name, and a
 // phone if the committee has one.
 model Contributor {
-  id            String    @id @default(cuid())
+  id            String           @id @default(cuid())
   eventId       String
   name          String
   phone         String? // normalized E.164
-  pledgeAmount  Int       @default(0) // whole Tanzanian shillings; 0 = nothing promised yet
+  pledgeAmount  Int              @default(0) // whole Tanzanian shillings; 0 = nothing promised yet
   createdById   String?
   // The member whose person this is. Others who only collect can't see them.
   // Null = not assigned: only members who see everyone's contributors do.
   collectorId   String?
   // Set when they don't want reminders. Null = may be reminded.
   noRemindersAt DateTime?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  // The language they are written to in. Null = the event's.
+  language      MessageLanguage?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
 
   event          Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
   createdBy      User?           @relation("ContributorCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
@@ -217,6 +240,8 @@ model Payment {
   contributor Contributor @relation(fields: [contributorId], references: [id], onDelete: Restrict)
   recordedBy  User?       @relation("PaymentRecordedBy", fields: [recordedById], references: [id], onDelete: SetNull)
   voidedBy    User?       @relation("PaymentVoidedBy", fields: [voidedById], references: [id], onDelete: SetNull)
+
+  messages Message[]
 
   @@unique([eventId, submissionId])
   @@index([eventId, createdAt])
@@ -295,34 +320,103 @@ enum MessageLanguage {
   EN
 }
 
-// An SMS reminder for a guest, and the queue the sender works from: see
-// lib/messages. Holds no phone and no text: both are read when it is sent.
+// A message to one person, and the queue the sender works from: see lib/messages.
+// Holds no phone. The text is written when it is sent, and then kept as it was.
 model Message {
-  id            String          @id @default(cuid())
-  eventId       String
-  contributorId String? // null = deleted since; the row stays, as it counts towards smsLimit
-  sentById      String? // whose guest it is, and in whose name it is sent
-  step          Int // 1 = first ask, 2 = reminder, 3 = last one
-  language      MessageLanguage
-  automatic     Boolean         @default(false) // a follow-up nobody pressed Send for
-  parts         Int // a long text counts, and costs, as several SMS
-  status        MessageStatus   @default(WAITING)
-  nextAt        DateTime? // when the sender has to do something with it
-  attempts      Int             @default(0) // of what it is doing now
-  problem       String? // why it was not sent; see PROBLEMS in lib/messages/problems.ts
-  providerId    String?
-  createdAt     DateTime        @default(now())
-  claimedAt     DateTime?
-  sentAt        DateTime?
+  id              String          @id @default(cuid())
+  eventId         String
+  contributorId   String? // null = deleted since; the row stays, as it counts towards smsLimit
+  sentById        String? // whose guest it is, and in whose name it is sent
+  step            Int? // of asking a guest: 1 = first ask, 2 = reminder, 3 = last one
+  channel         MessageChannel  @default(SMS)
+  templateKey     String
+  templateVersion Int? // of the text that was sent; 0 = the original
+  text            String? // exactly what was sent
+  trigger         String? // what started it, for automatic messages; see lib/messages/triggers.ts
+  occasion        String? // the same occasion is never queued twice
+  paymentId       String? // the payment it is about
+  isTest          Boolean         @default(false) // to the member's own phone, with made-up facts
+  language        MessageLanguage
+  automatic       Boolean         @default(false) // a follow-up nobody pressed Send for
+  parts           Int // a long text counts, and costs, as several SMS
+  status          MessageStatus   @default(WAITING)
+  nextAt          DateTime? // when the sender has to do something with it
+  attempts        Int             @default(0) // of what it is doing now
+  problem         String? // why it was not sent; see PROBLEMS in lib/messages/problems.ts
+  providerId      String?
+  createdAt       DateTime        @default(now())
+  claimedAt       DateTime?
+  sentAt          DateTime?
 
   event       Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
   contributor Contributor? @relation(fields: [contributorId], references: [id], onDelete: SetNull)
+  payment     Payment?     @relation(fields: [paymentId], references: [id], onDelete: SetNull)
   sentBy      User?        @relation(fields: [sentById], references: [id], onDelete: SetNull)
 
+  @@unique([eventId, occasion])
   // The migration adds: one per guest and step, unless it failed or was cancelled.
   @@index([status, nextAt])
   @@index([eventId, status])
   @@index([contributorId])
+}
+
+enum MessageChannel {
+  SMS
+}
+
+// A message text an event changed or added. The originals are in
+// lib/messages/catalogue.ts; without a row here an event uses those.
+model MessageTemplate {
+  id         String    @id @default(cuid())
+  eventId    String
+  key        String // of the original, or made up for the event's own
+  // Only for the event's own; an original keeps these in the code.
+  name       String?
+  category   String?
+  audience   String?
+  active     Boolean   @default(true)
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  event Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  texts MessageText[]
+
+  @@unique([eventId, key])
+}
+
+// One version of a template's text in one language. Never changed or deleted: the
+// highest version is the current one.
+model MessageText {
+  id         String          @id @default(cuid())
+  templateId String
+  channel    MessageChannel  @default(SMS)
+  language   MessageLanguage
+  version    Int
+  body       String? // null = the original again
+  editedById String?
+  createdAt  DateTime        @default(now())
+
+  template MessageTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  editedBy User?           @relation(fields: [editedById], references: [id], onDelete: SetNull)
+
+  @@unique([templateId, channel, language, version])
+}
+
+// Sends a template by itself when something happens, or some days before or after a date.
+model MessageRule {
+  id          String   @id @default(cuid())
+  eventId     String
+  trigger     String // see lib/messages/triggers.ts
+  days        Int      @default(0) // before (-) or after the trigger's date
+  templateKey String
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, trigger, days, templateKey])
 }
 
 model Session {
