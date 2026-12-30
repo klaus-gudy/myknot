@@ -106,3 +106,8 @@ export async function personFor(me: Parameters<typeof visiblePeople>[0], eventId
     money: covers(visiblePayments(me), contributor) ? money : null,
   };
 }
+
+/** How much of the event's goal an amount is, in whole percent. Can pass 100. Null without a goal. */
+export function shareOfGoal(amount: number, goal: number | null) {
+  return goal ? Math.floor((amount / goal) * 100) : null;
+}
