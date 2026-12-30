@@ -110,6 +110,7 @@ describe("what a member sees", () => {
     ["see_all_payments", { payments: BOTH }, ["Payments"]],
     ["see_all_imports", { imports: 0 }, []],
     ["see_budget", {}, ["Budget"]],
+    ["see_budget_totals", {}, []],
     ["see_templates", {}, ["Messages"]],
     ["see_all_totals", { pledged: 120_000 }, []],
   ])("%s opens its own module and no other", async (permission, opened, menu) => {
