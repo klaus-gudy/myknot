@@ -1,6 +1,6 @@
 # Roadmap
 
-**Now:** Phases 0 to 4e are done. Phase 4f, importing from contacts, is built and waits for a try on real phones ([009](tickets/009-import-from-contacts.md)). Phase 4g, a page for guests (then called leads), is done ([010](tickets/010-people-not-pledged-yet.md)). Phase 4h, everyone sees only their own data, is done ([011](tickets/011-own-data-only.md)). Phase 4i, reminding guests to pledge: SMS is built and waits for a first real one ([013](tickets/013-messages-sent-by-myknot.md)); WhatsApp is analysed and waits for the owner's answers ([012](tickets/012-guest-reminders.md)). Phase 4j, message templates and automatic messages, is done ([014](tickets/014-message-templates.md)); a Swahili speaker still has to read the texts. Phase 5, Budget, is done ([015](tickets/015-budget.md)). Next is phase 6, Tasks, which starts with `/analyze-ticket`, unless the owner first wants what follows in the build order of 014.
+**Now:** Phases 0 to 4e are done. Phase 4f, importing from contacts, is built and waits for a try on real phones ([009](tickets/009-import-from-contacts.md)). Phase 4g, a page for guests (then called leads), is done ([010](tickets/010-people-not-pledged-yet.md)). Phase 4h, everyone sees only their own data, is done ([011](tickets/011-own-data-only.md)). Phase 4i, reminding guests to pledge: SMS is built and waits for a first real one ([013](tickets/013-messages-sent-by-myknot.md)); WhatsApp is analysed and waits for the owner's answers ([012](tickets/012-guest-reminders.md)). Phase 4j, message templates and automatic messages, is done ([014](tickets/014-message-templates.md)); a Swahili speaker still has to read the texts. Phase 5, Budget, is done ([015](tickets/015-budget.md)). Next is phase 7, Launch, which starts with `/analyze-ticket`, unless the owner first wants what follows in the build order of 014. There is no phase 6: it was Tasks, which the owner dropped.
 
 Status words: `planned`, `in progress`, `done`. A phase is done only when every line under "Done when" has been checked in the running app or by a test. The order after phase 2 is a proposal.
 
@@ -101,10 +101,6 @@ Outcome: the committee compares planned and actual spending.
 The contribution goal (`Event.target`) is not part of this: it is money coming in, set under Wedding details and shown on the dashboard. A budget is money going out. They meet in one question: does what was collected cover what still has to be paid?
 
 Ticket: [015-budget](tickets/015-budget.md). Its acceptance checks are the finish line.
-
-## Phase 6: Tasks (planned)
-
-Outcome: committee work has an owner and a due date.
 
 ## Phase 7: Launch (planned)
 
