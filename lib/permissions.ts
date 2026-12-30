@@ -11,6 +11,7 @@ export const PERMISSIONS = [
   "see_own_totals",
   "see_all_totals",
   "see_member_totals",
+  "see_budget_totals",
   // Guests
   "see_own_guests",
   "see_all_guests",
@@ -80,6 +81,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   see_own_totals: "See their own totals",
   see_all_totals: "See the event's totals",
   see_member_totals: "See totals by member",
+  see_budget_totals: "See the budget's totals",
   see_own_guests: "See their own guests",
   see_all_guests: "See everyone's guests",
   add_guests: "Add guests",
@@ -124,7 +126,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   manage_permission: "Change what roles allow",
   give_extra_permissions: "Give one person extra permissions",
   manage_tasks: "Manage tasks",
-  see_budget: "See the budget and spending",
+  see_budget: "See budget items and spending",
   manage_budget: "Change what is planned in the budget",
   record_spending: "Record spending",
   void_spending: "Void spending",
@@ -148,7 +150,7 @@ const OWN_PEOPLE: Permission[] = [
   "import_people",
 ];
 const OWN_MONEY: Permission[] = ["record_own_payments", "void_own_payments"];
-const BUDGET: Permission[] = ["see_budget", "manage_budget", "record_spending", "void_spending"];
+const BUDGET: Permission[] = ["see_budget_totals", "see_budget", "manage_budget", "record_spending", "void_spending"];
 
 // Created for every new event. The owner can rename, edit or delete them later.
 // Only the Treasurer sees other members' people and payments. Nobody but the
@@ -260,6 +262,7 @@ export const PERMISSION_CHOICES: Choice[] = [
     ["see_own_totals", "view figures"],
     ["see_all_totals", "view everyone's figures"],
     ["see_member_totals", "view everyone's collections"],
+    ["see_budget_totals", "view figures planned spent costs money in hand"],
   ]),
   ...inModule("Guests", [
     ["see_own_guests", "view"],
