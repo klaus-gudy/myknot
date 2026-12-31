@@ -1,5 +1,6 @@
 import { nextDaytime } from "@/lib/dates";
 import { getEventForMember } from "@/lib/events";
+import { SENDS } from "@/lib/event-status";
 import type { MessageChannel, MessageLanguage, Prisma } from "@/lib/generated/prisma/client";
 import { OWN_AUDIENCES } from "@/lib/messages/audiences";
 import { GUEST_STEPS } from "@/lib/messages/catalogue";
@@ -323,7 +324,7 @@ export async function queueFollowUps(now = new Date()) {
     where: {
       ...COUNTS,
       step: { not: null },
-      event: { followUps: true, smsLimit: { gt: 0 }, cancelledAt: null },
+      event: { followUps: true, smsLimit: { gt: 0 }, status: { in: SENDS.reminder } },
       contributor: { isNot: null },
     },
     distinct: ["eventId", "sentById"],
