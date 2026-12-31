@@ -4,6 +4,15 @@ Newest first. Add an entry when a choice would be expensive to reverse, or when 
 
 Entries dated before 2026-12-26 were reconstructed from code comments and commits.
 
+## 2026-12-31: Guests are invited by SMS, or from the member's own WhatsApp
+
+From ticket [016](tickets/016-invite-guests-to-pledge.md). The owner asked to invite one or several guests to pledge:
+
+- WhatsApp opens on the member's phone with the text written, one chat after another. myknot never sends it itself.
+- It is kept as a message like an SMS, so "not again within 7 days" and "3 times at most" count for both together. It means the chat was opened, not that anything was sent.
+- It takes `share_pledge_link`, not `send_sms`: it is the member's own link, from their own phone, and costs nothing.
+- Everyone, also the owner, invites only their own guests.
+
 ## 2026-12-30: No tasks
 
 The owner dropped the Tasks phase after seeing what it would look like. myknot is about people and money. The `manage_tasks` permission is still stored in roles; nothing checks it and no screen offers it.
