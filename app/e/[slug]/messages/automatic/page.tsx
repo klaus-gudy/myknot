@@ -4,6 +4,7 @@ import { EventLink } from "@/components/event/page-area";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { STATUSES } from "@/lib/event-status";
 import { requireView } from "@/lib/event-context";
 import { readPlaceholders } from "@/lib/messages/engine";
 import { smsUsed } from "@/lib/messages/queue";
@@ -25,7 +26,7 @@ export default async function AutomaticPage({ params }: PageProps<"/e/[slug]/mes
     loadTemplates(event.id),
     missingDetails(event.id),
     smsUsed(prisma, event.id),
-    prisma.event.findUniqueOrThrow({ where: { id: event.id }, select: { weddingDate: true, contributionDeadline: true, cancelledAt: true } }),
+    prisma.event.findUniqueOrThrow({ where: { id: event.id }, select: { weddingDate: true, contributionDeadline: true } }),
   ]);
   const order = Object.keys(TRIGGERS);
   const rules = stored
@@ -56,8 +57,8 @@ export default async function AutomaticPage({ params }: PageProps<"/e/[slug]/mes
         )}
       </MessagesHeading>
       <p className="text-sm text-muted-foreground">
-        {details.cancelledAt
-          ? "The wedding is marked as cancelled, so nothing goes out by itself."
+        {event.status !== "COLLECTING"
+          ? `${STATUSES[event.status].name}: ${STATUSES[event.status].meaning}`
           : event.smsLimit === 0
             ? "Nothing goes out until this event is allowed to send SMS."
             : `The event has ${Math.max(0, event.smsLimit - used)} SMS left. When they run out, nobody else gets one.`}
