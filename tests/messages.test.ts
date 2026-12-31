@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { previewSms, sendSms, setFollowUps, setNoReminders } from "@/app/actions/messages";
-import { createPledgeLink } from "@/app/actions/pledges";
+import { openedWhatsApp, previewSms, sendSms, setFollowUps, setNoReminders, smsChoices } from "@/app/actions/messages";
+import { createPledgeLink, ensurePledgeLink } from "@/app/actions/pledges";
 import { daysAgo, isDaytime, nextDaytime } from "@/lib/dates";
 import { notifyAfrica, onlyTo, pretendProvider, type SmsProvider } from "@/lib/messages/provider";
 import { queueFollowUps, queueMessages, smsUsed } from "@/lib/messages/queue";
@@ -122,7 +122,6 @@ describe("who may send", () => {
     for (const call of [
       () => previewSms(world.event.slug, {}),
       () => sendSms(world.event.slug, { contributorId: guest.id }),
-      () => setNoReminders(world.event.slug, guest.id, true),
       () => setFollowUps(world.event.slug, true),
     ]) {
       await expect(call()).rejects.toThrow("Not allowed");
@@ -342,6 +341,127 @@ test("has the pledge link only when guests can open it", async () => {
   expect(await sample()).toMatch(/Ahidi hapa: https:\/\/myknot\.example\/p\/[\w-]{16}$/);
   expect(publicAddress({ APP_URL: "http://localhost:4100" })).toBeNull();
   expect(publicAddress({ APP_URL: "https://localhost" })).toBeNull();
+});
+
+describe("inviting", () => {
+  const onWhatsApp = { channel: "WHATSAPP" } as const;
+  const slug = () => world.event.slug;
+  /** Committee members share their link, and may not send SMS. */
+  beforeEach(() => signInAs(world.juma));
+
+  test("only the ticked ones get an SMS, and only the member's own", async () => {
+    const [a, b] = [await addGuest(), await addGuest()];
+    await addGuest();
+    const jumas = await addGuest(world.juma.id);
+    const pledged = await addGuest(world.neema.id, { pledgeAmount: 5000 });
+    await signInAs(world.neema);
+    const contributorIds = [a.id, b.id, b.id, jumas.id, pledged.id];
+    expect(await previewSms(slug(), { contributorIds })).toMatchObject({
+      people: 2,
+      skipped: { "no longer your guests to ask": 2 },
+    });
+    expect(await sendSms(slug(), { contributorIds })).toEqual({ queued: 2 });
+    expect((await messages()).map((m) => m.contributorId).sort()).toEqual([a.id, b.id].sort());
+    expect(await sendSms(slug(), { contributorIds })).toHaveProperty("error");
+    expect(await sendSms(slug(), { contributorIds: [] })).toHaveProperty("error");
+    await expect(sendSms(slug(), { contributorIds: [{ not: "" }] as never })).rejects.toThrow("Invalid");
+  });
+
+  test("a chat is written for one guest and kept without a phone, using no SMS", async () => {
+    await prisma.event.update({ where: { id: world.event.id }, data: { smsLimit: 0 } });
+    const guest = await addGuest(world.juma.id, { phone: "+254712345678" });
+    const { chat, sample } = await previewSms(slug(), { ...onWhatsApp, contributorId: guest.id });
+    expect(chat).toEqual({ name: "Baraka", href: `https://wa.me/254712345678?text=${encodeURIComponent(sample!)}` });
+    expect(await messages()).toEqual([]);
+
+    // Two clicks are one invitation.
+    const results = await Promise.all([1, 2].map(() => openedWhatsApp(slug(), { contributorId: guest.id })));
+    expect(results).toEqual([{ opened: true }, { opened: true }]);
+    const kept = await messages();
+    expect(kept).toMatchObject([{ channel: "WHATSAPP", status: "SENT", step: 1, parts: 0, text: sample, sentById: world.juma.id }]);
+    expect(JSON.stringify(kept)).not.toContain("254712345678");
+    expect(await smsUsed(prisma, world.event.id)).toBe(0);
+    expect((await smsNotes(world.event.id, [guest.id])).get(guest.id)?.note?.text).toBe("Opened in WhatsApp today");
+    // Nothing is left for the SMS sender.
+    expect(await sendNext(pretendProvider, NOON)).toBeNull();
+    expect(await askDelivery(pretendProvider, NOON)).toBe(0);
+  });
+
+  test("the week and the three times count for SMS and WhatsApp together", async () => {
+    const guest = await addGuest();
+    await signInAs(world.neema);
+    await openedWhatsApp(slug(), { contributorId: guest.id });
+    expect(await previewSms(slug(), {})).toMatchObject({ people: 0, skipped: { "asked in the last 7 days": 1 } });
+    expect(await queue(new Date(Date.now() + 8 * DAY))).toEqual({ queued: 1 });
+    expect((await messages()).map((m) => [m.channel, m.step])).toEqual([["WHATSAPP", 1], ["SMS", 2]]);
+  });
+
+  test("several are those who are due, and each is checked again", async () => {
+    const [a, b] = [await addGuest(world.juma.id), await addGuest(world.juma.id)];
+    const no = await addGuest(world.juma.id, { noRemindersAt: new Date() });
+    const noPhone = await addGuest(world.juma.id, { phone: null });
+    const contributorIds = [a.id, b.id, no.id, noPhone.id];
+    expect(await previewSms(slug(), { ...onWhatsApp, contributorIds })).toMatchObject({
+      ids: [a.id, b.id],
+      chat: null,
+      skipped: { "without a phone number": 1, "not to be messaged": 1 },
+    });
+    await prisma.contributor.update({ where: { id: b.id }, data: { pledgeAmount: 1000 } });
+    for (const { id } of [b, no, noPhone]) {
+      expect((await previewSms(slug(), { ...onWhatsApp, contributorId: id })).chat).toBeNull();
+      expect(await openedWhatsApp(slug(), { contributorId: id })).toHaveProperty("error");
+    }
+    expect(await messages()).toEqual([]);
+  });
+
+  test("WhatsApp takes sharing a link and seeing one's guests, and is for guests only", async () => {
+    const guest = await addGuest(world.juma.id);
+    const neemas = await addGuest();
+    const other = await createEvent();
+    const elsewhere = await prisma.contributor.create({
+      data: { eventId: other.event.id, name: "B", phone: "+255712999999", collectorId: world.juma.id },
+    });
+    for (const { id } of [neemas, elsewhere]) {
+      expect((await previewSms(slug(), { ...onWhatsApp, contributorId: id })).people).toBe(0);
+      expect(await openedWhatsApp(slug(), { contributorId: id })).toHaveProperty("error");
+    }
+    await expect(openedWhatsApp(slug(), { contributorId: guest.id, templateKey: "general_announcement" })).rejects.toThrow("Not allowed");
+    await expect(previewSms(slug(), { contributorId: guest.id })).rejects.toThrow("Not allowed");
+    await expect(smsChoices(slug(), "contributors")).rejects.toThrow("Not allowed");
+    expect(await smsChoices(slug(), "guests")).not.toEqual([]);
+
+    // Saying no works for one's own guests, not for contributors.
+    const pledged = await addGuest(world.juma.id, { pledgeAmount: 1000 });
+    for (const { id } of [guest, neemas, pledged]) await setNoReminders(slug(), id, true);
+    const off = await prisma.contributor.findMany({ where: { noRemindersAt: { not: null } }, select: { id: true } });
+    expect(off).toEqual([{ id: guest.id }]);
+
+    const secretary = await addMember(world.event, "Secretary");
+    await signInAs(secretary);
+    for (const call of [
+      () => previewSms(slug(), { ...onWhatsApp, contributorId: guest.id }),
+      () => openedWhatsApp(slug(), { contributorId: guest.id }),
+      () => setNoReminders(slug(), guest.id, false),
+      () => ensurePledgeLink(slug()),
+    ]) {
+      await expect(call()).rejects.toThrow("Not allowed");
+    }
+    expect(await messages()).toEqual([]);
+  });
+
+  test("a link is made once guests can open it, and an existing one stays", async () => {
+    const guest = await addGuest(world.juma.id);
+    const links = () => prisma.pledgeLink.findMany({ where: { userId: world.juma.id } });
+    await ensurePledgeLink(slug());
+    expect(await links()).toEqual([]);
+    vi.stubEnv("APP_URL", "https://myknot.example/");
+    await Promise.all([ensurePledgeLink(slug()), ensurePledgeLink(slug())]);
+    await ensurePledgeLink(slug());
+    const [link, ...more] = await links();
+    expect(more).toEqual([]);
+    const { chat } = await previewSms(slug(), { ...onWhatsApp, contributorId: guest.id });
+    expect(decodeURIComponent(chat!.href)).toContain(`https://myknot.example/p/${link.code}`);
+  });
 });
 
 describe("Notify Africa", () => {
