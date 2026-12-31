@@ -5,11 +5,12 @@ import { contributorsIn, payablePeople, voidablePayments, type PeopleList } from
 import { pageOfContributors } from "@/lib/contributors";
 import { formatTime } from "@/lib/dates";
 import { Prisma } from "@/lib/generated/prisma/client";
+import { record } from "@/lib/history";
 import { paymentRecorded, paymentVoided } from "@/lib/messages/occasions";
 import { cleanSearch } from "@/lib/list-params";
 import { AMOUNT_ERROR, formatAmount, parseAmount } from "@/lib/money";
 import { pledgeStanding } from "@/lib/payment-list";
-import { voidReasonError } from "@/lib/payments";
+import { reasonError } from "@/lib/payments";
 import { formatPhone } from "@/lib/phone";
 import { changeContributions } from "@/lib/pledge-completion";
 import { prisma } from "@/lib/prisma";
@@ -71,11 +72,20 @@ export async function recordPayment(
   let movedTo: PeopleList | undefined;
   try {
     const done = await prisma.$transaction((tx) =>
-      changeContributions(tx, event.id, people, payerId, () =>
-        tx.payment.create({
+      changeContributions(tx, event.id, people, payerId, async () => {
+        const { contributor } = await tx.payment.create({
           data: { ...submission, amount, contributorId: payerId, recordedById: session.userId },
-        }),
-      ),
+          select: { contributor: { select: { name: true } } },
+        });
+        await record(tx, {
+          eventId: event.id,
+          actorId: session.userId,
+          kind: "payment_recorded",
+          subject: contributor.name,
+          contributorId: payerId,
+          changes: [{ what: "Amount", after: amount }],
+        });
+      }),
     );
     if (!done) return failed(CONTRIBUTOR_GONE);
     movedTo = done.movedTo;
@@ -117,19 +127,31 @@ export async function voidPayment(
   const payment = { id: requireId(paymentId, "payment"), eventId: event.id };
 
   const reason = String(formData.get("reason") ?? "").trim();
-  const reasonError = voidReasonError(reason);
-  if (reasonError) return { status: "error", reason, reasonError };
+  const wrongReason = reasonError(reason);
+  if (wrongReason) return { status: "error", reason, reasonError: wrongReason };
 
-  const found = await prisma.payment.findFirst({ where: { ...payment, contributor: contributorsIn(event.id, scope) }, select: { contributorId: true } });
+  const found = await prisma.payment.findFirst({ where: { ...payment, contributor: contributorsIn(event.id, scope) }, select: { contributorId: true, amount: true, contributor: { select: { name: true } } } });
   if (!found) return { status: "error", reason, formError: "This payment could not be found." };
   const done = await prisma.$transaction((tx) =>
-    changeContributions(tx, event.id, scope, found.contributorId, () =>
+    changeContributions(tx, event.id, scope, found.contributorId, async () => {
       // Only a payment that still counts matches, so two people can't both void it.
-      tx.payment.updateMany({
+      const { count } = await tx.payment.updateMany({
         where: { ...payment, voidedAt: null },
         data: { voidedAt: new Date(), voidedById: session.userId, voidReason: reason },
-      }),
-    ),
+      });
+      if (count > 0) {
+        await record(tx, {
+          eventId: event.id,
+          actorId: session.userId,
+          kind: "payment_voided",
+          subject: found.contributor.name,
+          contributorId: found.contributorId,
+          changes: [{ what: "Amount", before: found.amount }],
+          reason,
+        });
+      }
+      return { count };
+    }),
   );
 
   contributionsChanged(event.id);
