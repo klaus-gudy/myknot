@@ -81,7 +81,8 @@ export async function pageOfMessages(
       version: m.templateVersion,
       language: m.language === "SW" ? "Kiswahili" : "English",
       text: m.text,
-      status: STATUS_WORDS[m.status],
+      isWhatsApp: m.channel === "WHATSAPP",
+      status: m.channel === "WHATSAPP" ? "Opened in WhatsApp" : STATUS_WORDS[m.status],
       failed: m.status === "FAILED",
       problem: m.problem && m.status !== "SENT" && m.status !== "DELIVERED" ? (PROBLEMS[m.problem as Problem] ?? null) : null,
       why: m.trigger
