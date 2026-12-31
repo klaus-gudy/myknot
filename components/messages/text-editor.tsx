@@ -77,10 +77,15 @@ export function TextEditor({
       <CardHeader className="flex items-center justify-between gap-2">
         <CardTitle>{title}</CardTitle>
         {canEdit && (
-          <Button variant="outline" size="sm" onClick={() => setPicking(true)}>
-            <Braces />
-            Add a variable
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={() => setPicking(true)}>
+              <Braces />
+              Add a variable
+            </Button>
+            <Button size="sm" disabled={pending || !isChanged || problems.length > 0 || !text.trim()} onClick={() => save(text)}>
+              {pending ? "Saving…" : "Save"}
+            </Button>
+          </div>
         )}
       </CardHeader>
       <CardContent className="grid gap-4">
@@ -124,11 +129,6 @@ export function TextEditor({
         )}
         {(canEdit || canTest) && (
           <div className="flex flex-wrap gap-2">
-            {canEdit && (
-              <Button disabled={pending || !isChanged || problems.length > 0 || !text.trim()} onClick={() => save(text)}>
-                {pending ? "Saving…" : "Save"}
-              </Button>
-            )}
             {canEdit && original !== null && body !== original && (
               <Button variant="outline" disabled={pending} onClick={() => save(null)}>
                 Back to the original
