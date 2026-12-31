@@ -4,7 +4,7 @@ import { useState, useTransition } from "react"
 import { BookUser, Plus, Upload, UserPlus } from "lucide-react"
 import { previewImport } from "@/app/actions/contributor-import"
 import { createGuest } from "@/app/actions/contributors"
-import { ContributorForm } from "@/components/contributors/contributor-form"
+import { ContributorForm, type GroupChoice } from "@/components/contributors/contributor-form"
 import { ImportSteps, type StartingList } from "@/components/contributors/import-steps"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent } from "@/components/ui/dialog"
@@ -17,7 +17,17 @@ import {
 import { canPickContacts, contactsToList, pickContacts, type PickedContact } from "@/lib/contacts"
 
 /** One button for every way of adding people who haven't pledged yet: one by one, from the phone's contacts, or a whole list. */
-export function AddGuestsMenu({ slug, canAdd, canImport }: { slug: string; canAdd: boolean; canImport: boolean }) {
+export function AddGuestsMenu({
+  slug,
+  canAdd,
+  canImport,
+  groups,
+}: {
+  slug: string
+  canAdd: boolean
+  canImport: boolean
+  groups: GroupChoice[]
+}) {
   const [adding, setAdding] = useState(false)
   const [importing, setImporting] = useState(false)
   // A fresh form (and action state) every time a dialog opens.
@@ -88,6 +98,7 @@ export function AddGuestsMenu({ slug, canAdd, canImport }: { slug: string; canAd
           <ContributorForm
             key={formKey}
             fields="guest"
+            groups={groups}
             title="Add a guest"
             description="Someone who hasn't pledged yet. They don't need a myknot account."
             submitText="Add guest"
