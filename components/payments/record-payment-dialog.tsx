@@ -5,6 +5,7 @@ import { Plus } from "lucide-react"
 import { recordPayment, type Payer, type PaymentFormState } from "@/app/actions/payments"
 import { tellMoved } from "@/components/moved-messages"
 import { PayerDetails, PersonPicker } from "@/components/payments/person-picker"
+import { AmountInput } from "@/components/amount-input"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -16,7 +17,6 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
 import { newSubmissionId } from "@/lib/submission-id"
 
 /** The "Record payment" button and its dialog. Without a person, that is chosen first. */
@@ -117,10 +117,9 @@ function PaymentForm({
       <FieldGroup className="my-6">
         <Field data-invalid={failed?.amountError ? true : undefined}>
           <FieldLabel htmlFor="payment-amount">Amount in shillings (TZS)</FieldLabel>
-          <Input
+          <AmountInput
             id="payment-amount"
             name="amount"
-            inputMode="numeric"
             placeholder="50,000"
             defaultValue={failed?.amount}
             aria-invalid={failed?.amountError ? true : undefined}
