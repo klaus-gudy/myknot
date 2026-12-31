@@ -3,6 +3,7 @@
 import { useActionState } from "react"
 import type { ContributorFormState } from "@/app/actions/contributors"
 import { tellMoved } from "@/components/moved-messages"
+import { AmountInput } from "@/components/amount-input"
 import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -103,10 +104,9 @@ export function ContributorForm({
         {fields !== "guest" && (
           <Field data-invalid={errors.pledge ? true : undefined}>
             <FieldLabel htmlFor="contributor-pledge">Pledge in shillings (TZS)</FieldLabel>
-            <Input
+            <AmountInput
               id="contributor-pledge"
               name="pledge"
-              inputMode="numeric"
               placeholder="50,000"
               defaultValue={values?.pledge}
               aria-invalid={errors.pledge ? true : undefined}
