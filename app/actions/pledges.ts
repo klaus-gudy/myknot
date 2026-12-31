@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { contributionsChanged, requirePermission } from "@/lib/action-context";
 import { Prisma } from "@/lib/generated/prisma/client";
+import { differences, record } from "@/lib/history";
 import { pledgeChanged } from "@/lib/messages/occasions";
 import { publicAddress } from "@/lib/messages/settings";
 import { AMOUNT_ERROR, parseAmount } from "@/lib/money";
@@ -130,9 +131,9 @@ export async function submitPledge(
     if (added.count === 0) {
       await tx.contributor.updateMany({ where: person, data: { pledgeAmount: data.amount } });
     }
-    const { id, pledgeRequests } = await tx.contributor.findUniqueOrThrow({
+    const { id, name, pledgeRequests } = await tx.contributor.findUniqueOrThrow({
       where: { eventId_phone: person },
-      select: { id: true, pledgeRequests: { orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1 } },
+      select: { id: true, name: true, pledgeRequests: { orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1 } },
     });
     changed = { id, before: before?.pledgeAmount ?? 0 };
     if (added.count === 0) await markCompletingPayments(tx, eventId, [id]);
@@ -140,6 +141,17 @@ export async function submitPledge(
     const last = pledgeRequests[0];
     if (last?.linkId !== link.id || last.amount !== data.amount || last.name !== data.name) {
       await tx.pledgeRequest.create({ data: { ...data, eventId, linkId: link.id, contributorId: id } });
+      await record(tx, {
+        eventId,
+        actorId: null,
+        kind: "pledge_by_link",
+        subject: name,
+        contributorId: id,
+        changes: [
+          { what: "Pledge", before: before?.pledgeAmount ?? 0, after: data.amount },
+          ...differences([{ what: "Name typed", after: data.name === name ? null : data.name }]),
+        ],
+      });
     }
   });
   if (refused) return refused;
