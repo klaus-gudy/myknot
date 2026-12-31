@@ -56,6 +56,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
   // With nobody left to ask, either everyone pledged or nobody was added yet. Said only to those who may see who pledged.
   const allPledged =
     total === 0 &&
+    !view.narrowed &&
     coversAll(visiblePeople(me).contributors, scope) &&
     (await listContributors(event.id, scope)).contributors.length > 0;
 
@@ -63,7 +64,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
   const ways = waysToInvite(me, event.smsLimit);
   const canInvite = ways.length > 0;
   // Everyone invites only their own guests, in their own name.
-  const mine = canInvite ? guests.filter((c) => c.collectorId === me.userId).map((c) => c.id) : [];
+  const mine = canInvite ? guests.filter((c) => c.collectorId === me.userId && !c.inactiveAt).map((c) => c.id) : [];
   const [sms, stuck] = await Promise.all([
     smsNotes(event.id, guests.map((c) => c.id)),
     ways.includes("SMS") && smsAreStuck(event.id, me.userId),
@@ -78,7 +79,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
             <MyLinkDialog slug={event.slug} eventName={event.name} code={await findOwnLinkCode(event.id, me.userId)} />
           )}
           {canInvite && total > 0 && <InviteButton slug={event.slug} ways={ways} seesOthers={visible === "everyone"} />}
-          {(canAdd || canImport) && <AddGuestsMenu slug={event.slug} canAdd={canAdd} canImport={canImport} />}
+          {(canAdd || canImport) && <AddGuestsMenu slug={event.slug} canAdd={canAdd} canImport={canImport} groups={view.groups} />}
         </div>
       </div>
 
@@ -88,7 +89,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
         </p>
       )}
 
-      {total === 0 && (!filter || isMine) ? (
+      {total === 0 && !view.narrowed && (!filter || isMine) ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
             <div className="flex size-12 items-center justify-center rounded-full bg-muted">
@@ -117,12 +118,14 @@ export default async function GuestsPage({ params, searchParams }: Props) {
             <div>
               <CardTitle className="wrap-anywhere">{isMine ? "Your people" : (filter?.title ?? "All guests")}</CardTitle>
               <CardDescription aria-live="polite">
-                {search && `${matches} of `}
+                {(search || view.narrowed) && `${matches} of `}
                 {total} {total === 1 ? "person" : "people"}
               </CardDescription>
             </div>
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+            <div className="flex w-full flex-wrap gap-2 lg:w-auto">
               {collectedBy && <ListFilter label="Collected by" {...collectedBy} />}
+              {view.byGroup && <ListFilter label="Group" {...view.byGroup} />}
+              <ListFilter label="Status" {...view.byState} />
               <ListSearch key={view.unsortedPath} path={listPath} search={search} pageSize={pageSize} label="Search name or phone" />
             </div>
           </CardHeader>
@@ -151,7 +154,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
                 {guests.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={5} className="py-10 text-center wrap-anywhere whitespace-normal text-muted-foreground">
-                      {search ? `No one matches “${search}”.` : "Nobody here right now."}
+                      {search ? `No one matches “${search}”${view.narrowed ? " here" : ""}.` : "Nobody here right now."}
                     </TableCell>
                   </TableRow>
                 )}
@@ -180,6 +183,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
                           contributor={c}
                           may={c.may}
                           collectors={moveTo}
+                          groups={view.groups}
                           messaging={
                             mine.includes(c.id)
                               ? { ways, noReminders: sms.get(c.id)?.noReminders ?? false }
