@@ -2,14 +2,15 @@
 
 import { revalidatePath } from "next/cache";
 import { contributionsChanged, requirePermission } from "@/lib/action-context";
-import { Prisma } from "@/lib/generated/prisma/client";
+import { takesPledges } from "@/lib/event-status";
+import { Prisma, type EventStatus } from "@/lib/generated/prisma/client";
 import { differences, record } from "@/lib/history";
 import { pledgeChanged } from "@/lib/messages/occasions";
 import { publicAddress } from "@/lib/messages/settings";
 import { AMOUNT_ERROR, parseAmount } from "@/lib/money";
 import { PHONE_ERROR, normalizePhone } from "@/lib/phone";
 import { markCompletingPayments } from "@/lib/pledge-completion";
-import { MAX_PER_HOUR, findOwnLinkCode, findWorkingLink, generateLinkCode } from "@/lib/pledges";
+import { MAX_PER_HOUR, findLink, findOwnLinkCode, generateLinkCode } from "@/lib/pledges";
 import { prisma } from "@/lib/prisma";
 
 const requireCollector = (slug: string) => requirePermission(slug, "share_pledge_link", "share a pledge link");
@@ -101,8 +102,11 @@ export async function submitPledge(
   const failed = (formError: string): PledgeFormState => ({ status: "error", fieldErrors: {}, formError, values });
   const linkOff = failed("This link isn't working. Ask the person who sent it.");
 
-  const link = await findWorkingLink(code);
+  const closed = failed("This wedding isn't collecting pledges any more. Thank you for wanting to help.");
+
+  const link = await findLink(code);
   if (!link) return linkOff;
+  if (!link.open) return closed;
   // People can't see this field. Simple bots fill it in; let them think it worked.
   if (formData.get("extra")) return { status: "sent" };
   if (!data) return { status: "error", fieldErrors, values };
@@ -116,6 +120,9 @@ export async function submitPledge(
     const working = await tx.$queryRaw<unknown[]>`
       SELECT 1 FROM "PledgeLink" WHERE "id" = ${link.id} AND "offAt" IS NULL FOR UPDATE`;
     if (working.length === 0) return linkOff;
+    // Waits for someone who is closing it right now.
+    const [{ status }] = await tx.$queryRaw<{ status: EventStatus }[]>`SELECT "status" FROM "Event" WHERE "id" = ${eventId} FOR SHARE`;
+    if (!takesPledges(status)) return closed;
 
     const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
     if ((await tx.pledgeRequest.count({ where: { linkId: link.id, createdAt: { gt: hourAgo } } })) >= MAX_PER_HOUR) {
