@@ -1,6 +1,6 @@
 import { nextDaytime } from "@/lib/dates";
 import { getEventForMember } from "@/lib/events";
-import type { MessageLanguage, Prisma } from "@/lib/generated/prisma/client";
+import type { MessageChannel, MessageLanguage, Prisma } from "@/lib/generated/prisma/client";
 import { OWN_AUDIENCES } from "@/lib/messages/audiences";
 import { GUEST_STEPS } from "@/lib/messages/catalogue";
 import { exampleValues } from "@/lib/messages/variables";
@@ -47,16 +47,23 @@ export async function smsUsed(db: Db, eventId: string) {
 }
 
 type Request = {
+  /** SMS if left out. */
+  channel?: MessageChannel;
   /** Without a template, guests get the next of the three reminders. */
   templateKey?: string;
+  /** One person, who can also be asked again within a week. */
   contributorId?: string;
+  /** Only these. Without either it is for everyone the message fits. */
+  contributorIds?: string[];
   /** Left out, everyone gets their own language. */
   language?: MessageLanguage;
   now: Date;
 };
 
 /** What each of the member's own people the message is for would get, and whether they can get it now. */
-async function plan(db: Db, event: EventRef, userId: string, { templateKey, contributorId, language, now }: Request) {
+async function plan(db: Db, event: EventRef, userId: string, request: Request) {
+  const { channel = "SMS", templateKey, contributorId, contributorIds, language, now } = request;
+  const canReach = channel === "SMS" ? canGetSms : (phone: string | null) => phone !== null;
   const templates = await loadTemplates(event.id, templateKey, db);
   const steps = GUEST_STEPS.map((key) => templates.find((t) => t.key === key));
   const chosen = templateKey ? templates[0] : undefined;
@@ -64,7 +71,7 @@ async function plan(db: Db, event: EventRef, userId: string, { templateKey, cont
   if (templateKey && (!chosen || !OWN_AUDIENCES.some((a) => a === chosen.audience))) return [];
 
   const people = await db.contributor.findMany({
-    where: { eventId: event.id, collectorId: userId, id: contributorId },
+    where: { eventId: event.id, collectorId: userId, id: contributorId ?? (contributorIds && { in: contributorIds }) },
     select: {
       ...PERSON,
       messages: {
@@ -91,7 +98,7 @@ async function plan(db: Db, event: EventRef, userId: string, { templateKey, cont
     const written = await write(template, person, language ?? person.language ?? (chosen ? null : last?.language));
     const standing = ((): Standing => {
       if (person.noRemindersAt) return "no reminders";
-      if (!canGetSms(person.phone)) return "no phone";
+      if (!canReach(person.phone)) return "no phone";
       if (last?.status === "WAITING" || last?.status === "SENDING") return "waiting";
       if (step && step > steps.length) return "asked enough";
       if (!isUsable(template)) return "off";
@@ -112,6 +119,9 @@ async function plan(db: Db, event: EventRef, userId: string, { templateKey, cont
   return planned;
 }
 
+/** Opens WhatsApp on the member's own phone or computer. They still press send themselves. */
+const whatsAppChat = (phone: string, text: string) => `https://wa.me/${phone.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`;
+
 /** What pressing Send would do, for the member to see first. With an id it is about that person only. */
 export async function previewMessages(event: EventRef, userId: string, request: Omit<Request, "now">, now = new Date()) {
   const [people, { smsLimit, followUps }, used] = await Promise.all([
@@ -120,9 +130,17 @@ export async function previewMessages(event: EventRef, userId: string, request: 
     smsUsed(prisma, event.id),
   ]);
   const chosen = people.filter((p) => p.standing === "due" || (request.contributorId && p.standing === "recent"));
+  const isWhatsApp = request.channel === "WHATSAPP";
+  const [one] = request.contributorId ? chosen : [];
   const count = (standing: Standing) => people.filter((p) => p.standing === standing).length;
   return {
     people: chosen.length,
+    ids: chosen.map((p) => p.person.id),
+    /** The chat with the text written in it, when it is about one person on WhatsApp. */
+    chat:
+      isWhatsApp && one?.person.phone && one.written.text !== null
+        ? { name: one.person.name, href: whatsAppChat(one.person.phone, one.written.text) }
+        : null,
     /** Whether they got it less than a week ago. Only when it is about one person. */
     askedLately: chosen.some((p) => p.standing === "recent"),
     sample: chosen[0]?.written.text ?? null,
@@ -135,10 +153,12 @@ export async function previewMessages(event: EventRef, userId: string, request: 
       "asked in the last 7 days": count("recent"),
       "waiting to be sent": count("waiting"),
       "asked 3 times": count("asked enough"),
-      "without a Tanzanian phone number": count("no phone"),
+      [isWhatsApp ? "without a phone number" : "without a Tanzanian phone number"]: count("no phone"),
       "not to be messaged": count("no reminders"),
       "missing something the text needs": count("incomplete"),
       "left out, as this message is turned off": count("off"),
+      // They pledged, moved or were deleted after they were chosen.
+      "no longer your guests to ask": request.contributorIds ? request.contributorIds.length - people.length : 0,
     },
   };
 }
@@ -196,6 +216,44 @@ export async function queueMessages(
     },
     { timeout: 20_000 },
   );
+}
+
+/**
+ * Keeps that a member opened the chat with one of their guests, so that nobody
+ * is asked too often, by SMS or WhatsApp. First check `mayUseWhatsApp`.
+ */
+export async function keepWhatsApp(
+  event: EventRef,
+  userId: string,
+  { now = new Date(), ...request }: { contributorId: string; templateKey?: string; language?: MessageLanguage; now?: Date },
+): Promise<{ opened: true } | { error: string }> {
+  return prisma.$transaction(async (tx) => {
+    await lockEvent(tx, event.id);
+    const [found] = await plan(tx, event, userId, { ...request, channel: "WHATSAPP", now });
+    if (!found) return { error: "They are no longer your guest to ask." };
+    const { person, template, step, written, standing } = found;
+    // A second click on the same chat. Without this it would count as the next reminder.
+    const justNow = { contributorId: person.id, channel: "WHATSAPP", sentAt: { gt: new Date(now.getTime() - 60_000) } } as const;
+    if ((await tx.message.count({ where: { eventId: event.id, ...justNow } })) > 0) return { opened: true };
+    if ((standing !== "due" && standing !== "recent") || written.text === null) return { error: "They can't be asked right now." };
+    await tx.message.create({
+      data: {
+        eventId: event.id,
+        contributorId: person.id,
+        sentById: userId,
+        channel: "WHATSAPP",
+        templateKey: template.key,
+        templateVersion: written.version,
+        text: written.text,
+        step,
+        language: written.language,
+        parts: 0,
+        status: "SENT",
+        sentAt: now,
+      },
+    });
+    return { opened: true };
+  });
 }
 
 /** Sends the member themself a template with made-up facts, to see it on a phone. */
