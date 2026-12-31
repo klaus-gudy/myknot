@@ -1,12 +1,13 @@
 import { CircleCheck, Circle } from "lucide-react";
 import { BudgetFigures } from "@/components/budget/budget-figures";
-import { CollectionsByMember } from "@/components/contributors/collections-by-member";
+import { CollectionsTable } from "@/components/contributors/collections-table";
 import { Figure } from "@/components/contributors/figure";
 import { EventLink } from "@/components/event/page-area";
 import { PageHeading } from "@/components/event/page-heading";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { visiblePayments } from "@/lib/contributor-access";
+import { NOT_ASSIGNED, contributorsHref } from "@/lib/contributor-views";
 import { getDashboardFigures } from "@/lib/dashboard";
 import { daysUntil, formatDay } from "@/lib/dates";
 import { STATUSES } from "@/lib/event-status";
@@ -16,6 +17,13 @@ import { shareOfGoal, shareReceived } from "@/lib/payments";
 import { can } from "@/lib/permissions";
 
 type Contributions = NonNullable<Awaited<ReturnType<typeof getDashboardFigures>>["contributions"]>;
+
+const totals = ({ count, totalPledged, totalReceived, totalOwed }: Contributions) => ({
+  people: count,
+  pledged: totalPledged,
+  received: totalReceived,
+  owed: totalOwed,
+});
 
 const people = (count: number) => `${count} ${count === 1 ? "person" : "people"}`;
 
@@ -28,6 +36,7 @@ export default async function DashboardPage({ params }: PageProps<"/e/[slug]">) 
 
   const { memberCount, roleCount, contributions, budget } = await getDashboardFigures(event.id, me);
 
+  const peoplePath = can(me, "see_all_contributors") ? `/e/${event.slug}/contributors` : undefined;
   const steps: { label: string; done: boolean; href?: string }[] = [
     { label: "Create your event", done: true },
   ];
@@ -97,15 +106,29 @@ export default async function DashboardPage({ params }: PageProps<"/e/[slug]">) 
       )}
 
       {contributions?.byMember && (
-        <CollectionsByMember
-          path={can(me, "see_all_contributors") ? `/e/${event.slug}/contributors` : undefined}
-          rows={contributions.byMember}
-          totals={{
-            people: contributions.count,
-            pledged: contributions.totalPledged,
-            received: contributions.totalReceived,
-            owed: contributions.totalOwed,
-          }}
+        <CollectionsTable
+          title="Collections by member"
+          description="What each member's people pledged, and how much of it has been collected."
+          heading="Member"
+          rows={contributions.byMember.map(({ collects, ...row }) => ({
+            ...row,
+            href: peoplePath && contributorsHref(peoplePath, row.id),
+            badge: collects || row.id === NOT_ASSIGNED ? undefined : "No longer collects",
+          }))}
+          totals={totals(contributions)}
+        />
+      )}
+
+      {contributions?.byGroup && (
+        <CollectionsTable
+          title="Collections by group"
+          description="What each group pledged, and how much of it has been collected."
+          heading="Group"
+          rows={contributions.byGroup.map((row) => ({
+            ...row,
+            href: peoplePath && contributorsHref(peoplePath, undefined, { group: row.id }),
+          }))}
+          totals={totals(contributions)}
         />
       )}
 
