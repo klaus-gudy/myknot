@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { requireId, requirePermission } from "@/lib/action-context";
 import { formatTime } from "@/lib/dates";
 import { Prisma } from "@/lib/generated/prisma/client";
+import { differences, record } from "@/lib/history";
 import { AMOUNT_ERROR, formatAmount, parseAmount } from "@/lib/money";
-import { voidReasonError } from "@/lib/payments";
+import { reasonError } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 import type { VoidFormState } from "@/app/actions/payments";
 
@@ -55,11 +56,20 @@ async function saveItem(
 }
 
 export async function createBudgetItem(slug: string, _state: ItemFormState, formData: FormData): Promise<ItemFormState> {
-  const { event } = await requirePermission(slug, "manage_budget", "change the budget");
-  return saveItem(slug, formData, async (item) => {
-    await prisma.budgetItem.create({ data: { ...item, eventId: event.id } });
-    return true;
-  });
+  const { session, event } = await requirePermission(slug, "manage_budget", "change the budget");
+  return saveItem(slug, formData, (item) =>
+    prisma.$transaction(async (tx) => {
+      await tx.budgetItem.create({ data: { ...item, eventId: event.id } });
+      await record(tx, {
+        eventId: event.id,
+        actorId: session.userId,
+        kind: "item_added",
+        subject: item.name,
+        changes: [{ what: "Planned", after: item.planned }],
+      });
+      return true;
+    }),
+  );
 }
 
 export async function updateBudgetItem(
@@ -68,16 +78,42 @@ export async function updateBudgetItem(
   _state: ItemFormState,
   formData: FormData,
 ): Promise<ItemFormState> {
-  const { event } = await requirePermission(slug, "manage_budget", "change the budget");
+  const { session, event } = await requirePermission(slug, "manage_budget", "change the budget");
   const where = { id: requireId(itemId, "item"), eventId: event.id };
-  return saveItem(slug, formData, async (item) => (await prisma.budgetItem.updateMany({ where, data: item })).count > 0);
+  return saveItem(slug, formData, (item) =>
+    prisma.$transaction(async (tx) => {
+      const before = await tx.budgetItem.findFirst({ where });
+      const { count } = await tx.budgetItem.updateMany({ where, data: item });
+      if (!before || count === 0) return false;
+      const changes = differences([
+        { what: "Name", before: before.name, after: item.name },
+        { what: "Planned", before: before.planned, after: item.planned },
+      ]);
+      if (changes.length > 0) {
+        await record(tx, { eventId: event.id, actorId: session.userId, kind: "item_changed", subject: item.name, changes });
+      }
+      return true;
+    }),
+  );
 }
 
 /** Deletes an item nothing was ever recorded for. Returns why not, or nothing when it is gone. */
 export async function deleteBudgetItem(slug: string, itemId: string): Promise<{ error: string } | undefined> {
-  const { event } = await requirePermission(slug, "manage_budget", "change the budget");
+  const { session, event } = await requirePermission(slug, "manage_budget", "change the budget");
+  const where = { id: requireId(itemId, "item"), eventId: event.id };
   try {
-    await prisma.budgetItem.deleteMany({ where: { id: requireId(itemId, "item"), eventId: event.id } });
+    await prisma.$transaction(async (tx) => {
+      const item = await tx.budgetItem.findFirst({ where });
+      const { count } = await tx.budgetItem.deleteMany({ where });
+      if (!item || count === 0) return;
+      await record(tx, {
+        eventId: event.id,
+        actorId: session.userId,
+        kind: "item_deleted",
+        subject: item.name,
+        changes: [{ what: "Planned", before: item.planned }],
+      });
+    });
   } catch (error) {
     if (!failedWith(error, "P2003")) throw error;
     return { error: "Spending was recorded for this item, so it has to stay." };
@@ -134,8 +170,18 @@ export async function recordExpense(
     return failed({ formError: ITEM_GONE });
   }
   try {
-    await prisma.expense.create({
-      data: { ...submission, itemId, amount, note: note || null, recordedById: session.userId },
+    await prisma.$transaction(async (tx) => {
+      const { item } = await tx.expense.create({
+        data: { ...submission, itemId, amount, note: note || null, recordedById: session.userId },
+        select: { item: { select: { name: true } } },
+      });
+      await record(tx, {
+        eventId: event.id,
+        actorId: session.userId,
+        kind: "spending_recorded",
+        subject: item.name,
+        changes: differences([{ what: "Amount", after: amount }, { what: "For", after: note }]),
+      });
     });
   } catch (error) {
     if (failedWith(error, "P2003")) return failed({ formError: ITEM_GONE });
@@ -163,13 +209,27 @@ export async function voidExpense(
   const { session, event } = await requirePermission(slug, "void_spending", "void spending");
   const expense = { id: requireId(expenseId, "expense"), eventId: event.id };
   const reason = String(formData.get("reason") ?? "").trim();
-  const reasonError = voidReasonError(reason);
-  if (reasonError) return { status: "error", reason, reasonError };
+  const wrongReason = reasonError(reason);
+  if (wrongReason) return { status: "error", reason, reasonError: wrongReason };
 
   // Only spending that still counts matches, so two people can't both void it.
-  const { count } = await prisma.expense.updateMany({
-    where: { ...expense, voidedAt: null },
-    data: { voidedAt: new Date(), voidedById: session.userId, voidReason: reason },
+  const count = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.expense.updateMany({
+      where: { ...expense, voidedAt: null },
+      data: { voidedAt: new Date(), voidedById: session.userId, voidReason: reason },
+    });
+    if (count > 0) {
+      const { amount, item } = await tx.expense.findFirstOrThrow({ where: expense, include: { item: true } });
+      await record(tx, {
+        eventId: event.id,
+        actorId: session.userId,
+        kind: "spending_voided",
+        subject: item.name,
+        changes: [{ what: "Amount", before: amount }],
+        reason,
+      });
+    }
+    return count;
   });
   budgetChanged(slug);
   if (count > 0) return { status: "saved" };
