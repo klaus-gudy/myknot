@@ -30,6 +30,10 @@ export function today(now: Date): Date {
   return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()));
 }
 
+/** "Neema 0713 222 333", or whichever of the two is known. */
+const contactOf = ({ contactName, contactPhone }: { contactName: string | null; contactPhone: string | null }) =>
+  [contactName, contactPhone && formatPhone(contactPhone)].filter(Boolean).join(" ") || null;
+
 export const PERSON = {
   id: true,
   name: true,
@@ -124,6 +128,8 @@ export async function valueReader(eventId: string, { totals: needsTotals }: { to
       wedding_date: formatDay(event.weddingDate, language),
       wedding_time: event.weddingTime,
       wedding_venue: event.venue,
+      wedding_location: event.location,
+      wedding_contact: contactOf(event),
       contribution_deadline: formatDay(event.contributionDeadline, language),
       committee_name: event.committeeName,
       organizer_name: event.owner.name ?? formatPhone(event.owner.phone),
@@ -164,6 +170,7 @@ export async function valueReader(eventId: string, { totals: needsTotals }: { to
       payment_instructions: event.paymentInstructions,
       payment_phone_number: event.paymentPhone,
       bank_account_details: event.bankDetails,
+      payment_ways: event.paymentWays.join(", "),
       contribution_link: link,
       wedding_invitation_link: null,
       committee_contact: collector.name ? `${collector.name} ${phone}` : phone,
@@ -187,6 +194,8 @@ export async function missingDetails(eventId: string): Promise<string[]> {
     wedding_date: event.weddingDate,
     wedding_time: event.weddingTime,
     wedding_venue: event.venue,
+    wedding_location: event.location,
+    wedding_contact: contactOf(event),
     contribution_deadline: event.contributionDeadline,
     pledge_due_date: event.contributionDeadline,
     days_remaining: event.contributionDeadline,
@@ -197,6 +206,7 @@ export async function missingDetails(eventId: string): Promise<string[]> {
     payment_instructions: event.paymentInstructions,
     payment_phone_number: event.paymentPhone,
     bank_account_details: event.bankDetails,
+    payment_ways: event.paymentWays.join(", "),
   };
   return Object.keys(filled).filter((key) => !filled[key]);
 }
