@@ -1,6 +1,7 @@
 import { coverage, loadBudget } from "@/lib/budget";
 import { contributionsByMember } from "@/lib/collectors";
 import { visibleTotals, type ContributorScope } from "@/lib/contributor-access";
+import { contributionsByGroup } from "@/lib/groups";
 import { listContributors } from "@/lib/contributors";
 import { can } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
@@ -8,18 +9,20 @@ import { prisma } from "@/lib/prisma";
 /**
  * The figures on an event's dashboard. `contributions` covers only the people
  * whose totals this member may see. It is null, and never queried, if that is
- * nobody. Its `byMember`, what each member brought in, has its own permission.
+ * nobody. Its `byMember` and `byGroup` have their own permissions.
  * `memberCount` and `roleCount` are null for those who may not see members or roles,
  * and `budget` for those who may not see its totals, or while it has no items.
  */
 export async function getDashboardFigures(eventId: string, member: Parameters<typeof visibleTotals>[0]) {
   const scope = visibleTotals(member);
-  const [memberCount, roleCount, contributions, budget] = await Promise.all([
+  const [memberCount, roleCount, figures, budget, byGroup] = await Promise.all([
     can(member, "see_members") ? prisma.membership.count({ where: { eventId, status: "ACTIVE" } }) : null,
     can(member, "view_roles") ? prisma.role.count({ where: { eventId } }) : null,
     scope && contributionFigures(eventId, scope, can(member, "see_member_totals")),
     can(member, "see_budget_totals") ? budgetFigures(eventId) : null,
+    scope === "everyone" && can(member, "see_group_totals") ? contributionsByGroup(eventId) : null,
   ]);
+  const contributions = figures && { ...figures, byGroup };
   // Money in hand tells what the whole event collected, so it takes seeing that too.
   const money =
     budget && contributions && !contributions.onlyOwn
