@@ -64,6 +64,8 @@ export async function getContributorWithPayments(
       phone: true,
       pledgeAmount: true,
       collectorId: true,
+      inactiveAt: true,
+      group: { select: { name: true } },
       collector: { select: { name: true, phone: true } },
       payments: {
         select: {
