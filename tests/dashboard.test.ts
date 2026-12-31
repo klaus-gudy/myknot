@@ -40,6 +40,7 @@ describe("dashboard figures", () => {
         pledgedBy: 2,
         owedBy: 2,
         byMember: expect.any(Array),
+        byGroup: null,
       },
       budget: null,
     });
@@ -58,6 +59,7 @@ describe("dashboard figures", () => {
       pledgedBy: 0,
       owedBy: 0,
       byMember: expect.any(Array),
+      byGroup: null,
     });
   });
 
