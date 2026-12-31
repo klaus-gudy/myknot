@@ -108,7 +108,7 @@ The contribution goal (`Event.target`) is not part of this: it is money coming i
 
 Ticket: [015-budget](tickets/015-budget.md). Its acceptance checks are the finish line.
 
-## Refinement (planned)
+## Refinement (in progress)
 
 Outcome: what the owner ticked from the requirements document is built.
 
