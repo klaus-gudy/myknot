@@ -53,3 +53,16 @@ export function daysAgo(moment: Date, now: Date): string {
   const days = day(now) - day(moment);
   return days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
 }
+
+const dayFormat = new Intl.DateTimeFormat("en", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
+
+/** Shows a day without a time, which is stored as midnight UTC, as "Dec 27, 2026". */
+export const formatDay = (day: Date) => dayFormat.format(day);
+
+/** How far away such a day is, by the calendar in Tanzania: "today", "in 5 days" or "5 days ago". */
+export function daysUntil(day: Date, now: Date): string {
+  const days = Math.round(day.getTime() / (24 * HOUR)) - Math.floor((now.getTime() + TANZANIA_OFFSET) / (24 * HOUR));
+  if (days === 0) return "today";
+  const count = `${Math.abs(days)} ${Math.abs(days) === 1 ? "day" : "days"}`;
+  return days > 0 ? `in ${count}` : `${count} ago`;
+}
