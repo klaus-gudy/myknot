@@ -1,3 +1,4 @@
+import { SENDS, sendsWhen } from "@/lib/event-status";
 import { queueOccasion } from "@/lib/messages/queue";
 import { loadTemplates } from "@/lib/messages/templates";
 import type { Trigger } from "@/lib/messages/triggers";
@@ -12,7 +13,7 @@ const DAY = 24 * 60 * 60 * 1000;
 
 async function happened(eventId: string, trigger: Trigger, contributorId: string, about: string, paymentId: string | null, now: Date) {
   const rules = await prisma.messageRule.findMany({
-    where: { eventId, trigger, active: true, event: { smsLimit: { gt: 0 }, cancelledAt: null } },
+    where: { eventId, trigger, active: true, event: { smsLimit: { gt: 0 }, status: { in: SENDS.happened } } },
   });
   if (rules.length === 0) return 0;
   const [templates, person] = await Promise.all([
@@ -71,7 +72,13 @@ export const paymentVoided = (eventId: string, paymentId: string, now = new Date
  */
 export async function queueDated(now = new Date()) {
   const rules = await prisma.messageRule.findMany({
-    where: { trigger: { in: ["deadline", "wedding"] }, active: true, event: { smsLimit: { gt: 0 }, cancelledAt: null } },
+    where: {
+      active: true,
+      OR: (["deadline", "wedding"] as const).map((trigger) => ({
+        trigger,
+        event: { smsLimit: { gt: 0 }, status: { in: sendsWhen(trigger) } },
+      })),
+    },
     include: { event: { select: { weddingDate: true, contributionDeadline: true } } },
   });
   let queued = 0;
