@@ -1,3 +1,8 @@
+import type { EventStatus } from "@/lib/generated/prisma/client";
+
+/** How people can pay. */
+export const PAYMENT_WAYS = ["M-Pesa", "Mixx by Yas", "Airtel Money", "HaloPesa", "Bank", "Cash", "Cheque"] as const;
+
 /** The wedding details as typed in the form. Short, as they go into an SMS. */
 export type DetailValues = {
   brideName: string;
@@ -11,8 +16,14 @@ export type DetailValues = {
   paymentInstructions: string;
   paymentPhone: string;
   bankDetails: string;
+  location: string;
+  description: string;
+  contactName: string;
+  contactPhone: string;
+  /** Joined with ", ". */
+  paymentWays: string;
   language: "SW" | "EN";
-  cancelled: string;
+  status: EventStatus;
 };
 
 export const DETAIL_LIMITS = {
@@ -24,4 +35,7 @@ export const DETAIL_LIMITS = {
   paymentInstructions: 200,
   paymentPhone: 30,
   bankDetails: 100,
+  location: 200,
+  description: 500,
+  contactName: 60,
 } as const satisfies Partial<Record<keyof DetailValues, number>>;
