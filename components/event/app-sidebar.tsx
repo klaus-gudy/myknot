@@ -45,7 +45,7 @@ export function AppSidebar({
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupLabel>Event</SidebarGroupLabel>
-          <SidebarMenu>
+          <SidebarMenu className="gap-1">
             {visibleNav(member).map((item) => (
               <SidebarMenuItem key={item.title}>
                 <SidebarMenuButton
@@ -87,7 +87,7 @@ export function AppSidebarSkeleton() {
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupLabel>Event</SidebarGroupLabel>
-          <SidebarMenu>
+          <SidebarMenu className="gap-1">
             {/* The role isn't known yet, so show only what every member can see. */}
             {EVENT_NAV.filter((item) => !item.anyOf).map((item) => (
               <SidebarMenuItem key={item.title}>
