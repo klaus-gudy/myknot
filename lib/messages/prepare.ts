@@ -1,3 +1,4 @@
+import { sendsWhen } from "@/lib/event-status";
 import type { Message } from "@/lib/generated/prisma/client";
 import { render } from "@/lib/messages/engine";
 import type { Problem } from "@/lib/messages/problems";
@@ -31,7 +32,7 @@ export async function prepare(message: Message, now: Date): Promise<Ready> {
   }
 
   if (!contributorId || (!sentById && !trigger)) return { stop: "not_allowed" };
-  if (message.automatic && event.cancelledAt) return { stop: "event_cancelled" };
+  if (message.automatic && !sendsWhen(trigger).includes(event.status)) return { stop: "event_cancelled" };
   if (!isUsable(template)) return { stop: "turned_off" };
   if (trigger && (await prisma.messageRule.count({ where: { eventId, trigger, templateKey, active: true } })) === 0) {
     return { stop: "turned_off" };
