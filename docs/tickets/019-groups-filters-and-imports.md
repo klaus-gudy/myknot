@@ -1,6 +1,6 @@
 # 019: Groups, filters, imports and deactivating
 
-- **Status:** in progress (no owner review)
+- **Status:** done (no owner review)
 - **Phase:** Refinement: R5, R8, R9, R10, R11
 - **Created:** 2027-01-01
 
@@ -52,7 +52,12 @@ Several groups for one person. Family pledges (020). Importing old .xls files.
 - [x] Contributors can be narrowed by group and payment status, guests by group and invitation
 - [x] Payment status can't be used by those who may not see payments
 - [x] Someone inactive is off the lists, gets no message, still counts, and can come back
-- [ ] An Excel file is read, and the columns can be chosen
-- [ ] Duplicates are skipped, updated or added as chosen, and only with people the member may change
+- [x] An Excel file is read, and the columns can be chosen
+- [x] Duplicates are skipped, updated or added as chosen, and only with people the member may change
 
 ## Build notes
+
+- Excel files are read in the browser with `read-excel-file`. Only the cells are sent, as text, and the server reads that again.
+- A missing pledge is filled in without asking only when the phone is the same. By name alone nothing happens until someone chooses.
+- What the list leaves empty is never taken away from someone.
+- Groups page, the group totals and the group filter all open for someone in an archived event too, to read.
