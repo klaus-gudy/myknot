@@ -1,6 +1,7 @@
 import { DetailsForm } from "@/components/event/details-form";
 import { requireView } from "@/lib/event-context";
 import { amountInputValue } from "@/lib/money";
+import { formatPhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 
 // The page before stays until this one is ready: see components/event/page-area.tsx.
@@ -27,7 +28,12 @@ export default async function DetailsPage({ params }: PageProps<"/e/[slug]/detai
         paymentPhone: e.paymentPhone ?? "",
         bankDetails: e.bankDetails ?? "",
         language: e.language,
-        cancelled: e.cancelledAt ? "yes" : "",
+        location: e.location ?? "",
+        description: e.description ?? "",
+        contactName: e.contactName ?? "",
+        contactPhone: e.contactPhone ? formatPhone(e.contactPhone) : "",
+        paymentWays: e.paymentWays.join(", "),
+        status: e.status,
       }}
     />
   );
