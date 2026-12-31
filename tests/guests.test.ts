@@ -55,7 +55,7 @@ async function pages() {
   return { contributors, guests };
 }
 const edit = (person: { id: string }, values: Record<string, string>) =>
-  updateContributor(world.event.slug, person.id, undefined, form(values));
+  updateContributor(world.event.slug, person.id, undefined, form({ reason: "Changed", ...values }));
 const pay = (person: { id: string }, amount = "1,000") =>
   recordPayment(world.event.slug, person.id, crypto.randomUUID(), undefined, form({ amount }));
 const guest = (values: Record<string, string>) => createGuest(world.event.slug, undefined, form(values));
