@@ -1,11 +1,11 @@
 "use client"
 
 import { useState, useTransition } from "react"
-import { ArrowRightLeft, Bell, BellOff, HandCoins, HandHeart, MessageSquareText, MoreHorizontal, Pencil, Send, Trash2 } from "lucide-react"
-import { deleteContributor, updateContributor } from "@/app/actions/contributors"
+import { ArrowRightLeft, Bell, BellOff, HandCoins, HandHeart, MessageSquareText, MoreHorizontal, Pencil, Send, Trash2, UserRoundCheck, UserRoundX } from "lucide-react"
+import { deleteContributor, setInactive, updateContributor } from "@/app/actions/contributors"
 import { setNoReminders } from "@/app/actions/messages"
 import { MoveContributorForm } from "@/components/contributors/move-contributor-form"
-import { ContributorForm } from "@/components/contributors/contributor-form"
+import { ContributorForm, type GroupChoice } from "@/components/contributors/contributor-form"
 import { MessageDialog } from "@/components/messages/message-dialog"
 import { RecordPaymentSteps } from "@/components/payments/record-payment-dialog"
 import { Button } from "@/components/ui/button"
@@ -35,6 +35,8 @@ type Contributor = {
   pledgeAmount: number
   collectorId: string | null
   language: "SW" | "EN" | null
+  groupId: string | null
+  inactiveAt: Date | null
   /** Null for those who may not see what they paid. */
   money: { standing: string; paid: number; owed: number } | null
 }
@@ -46,6 +48,7 @@ export function ContributorActions({
   contributor,
   may,
   collectors,
+  groups,
   messaging,
 }: {
   slug: string
@@ -56,6 +59,7 @@ export function ContributorActions({
   may: { edit: boolean; delete: boolean; record: boolean }
   /** The members this person can move to. Left out for those who may not move people. */
   collectors?: { userId: string; name: string }[]
+  groups: GroupChoice[]
   /** How the member may write to this person. Left out if they may not. */
   messaging?: { ways: MessageChannel[]; noReminders: boolean }
 }) {
@@ -143,6 +147,15 @@ export function ContributorActions({
               {messaging.noReminders ? "Allow messages" : "Don't message"}
             </DropdownMenuItem>
           )}
+          {may.edit && (
+            <DropdownMenuItem
+              disabled={pending}
+              onClick={() => startTransition(() => setInactive(slug, contributor.id, !contributor.inactiveAt))}
+            >
+              {contributor.inactiveAt ? <UserRoundCheck /> : <UserRoundX />}
+              {contributor.inactiveAt ? "Make active" : "Make inactive"}
+            </DropdownMenuItem>
+          )}
           {may.delete && (
             <DropdownMenuItem
               variant="destructive"
@@ -203,6 +216,7 @@ export function ContributorActions({
           <ContributorForm
             key={formKey}
             fields="all"
+            groups={groups}
             title={isGuest ? "Edit guest" : "Edit contributor"}
             pledgeNote={
               isGuest
@@ -220,6 +234,7 @@ export function ContributorActions({
               phone: contributor.phone ?? "",
               pledge: amountInputValue(contributor.pledgeAmount),
               language: contributor.language,
+              groupId: contributor.groupId,
             }}
             onSaved={() => setEditing(false)}
           />
