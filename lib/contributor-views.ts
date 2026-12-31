@@ -8,7 +8,25 @@ export function readCollector({ member }: Record<string, string | string[] | und
   return typeof member === "string" && member ? member : undefined;
 }
 
-/** The address of one member's people, or without a member of everyone. */
-export function contributorsHref(path: string, member?: string): string {
-  return member ? `${path}?${new URLSearchParams({ member })}` : path;
+export const NO_GROUP = "none";
+
+/** What a list can be narrowed to besides the collector and the group. Inactive people show nowhere else. */
+export const STATES = {
+  contributors: { unpaid: "Not paid", partial: "Partly paid", paid: "Paid", inactive: "Inactive" },
+  guests: { uninvited: "Not invited yet", invited: "Invited", quiet: "Don't want messages", inactive: "Inactive" },
+} as const;
+
+export type PeopleState = { [List in keyof typeof STATES]: keyof (typeof STATES)[List] }[keyof typeof STATES];
+/** `group` is an id, or NO_GROUP. */
+export type Narrowing = { group?: string; state?: PeopleState };
+
+/** The state asked for in the address, if it is one of this list's. */
+export function readState({ status }: Record<string, string | string[] | undefined>, list: keyof typeof STATES) {
+  return typeof status === "string" && Object.hasOwn(STATES[list], status) ? (status as PeopleState) : undefined;
+}
+
+/** The address of one member's people, or without a member of everyone, narrowed or not. */
+export function contributorsHref(path: string, member?: string, { group, state }: Narrowing = {}): string {
+  const query = new URLSearchParams(Object.entries({ member, group, status: state }).flatMap(([k, v]) => (v ? [[k, v]] : [])));
+  return query.size > 0 ? `${path}?${query}` : path;
 }
