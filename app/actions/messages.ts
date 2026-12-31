@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireId, requireIds, requireMember, requirePermission } from "@/lib/action-context";
 import { onList, visiblePayments } from "@/lib/contributor-access";
+import { record } from "@/lib/history";
 import { OWN_AUDIENCES } from "@/lib/messages/audiences";
 import { GUEST_STEPS } from "@/lib/messages/catalogue";
 import { mayUseWhatsApp } from "@/lib/messages/channels";
@@ -125,15 +126,23 @@ export async function sendTestSms(slug: string, templateKey: string, language: "
 /** Remembers that someone doesn't want messages, or takes that back. Nothing waiting for them goes out. */
 export async function setNoReminders(slug: string, contributorId: string, off: boolean) {
   const { event, me } = await requireMessenger(slug);
-  await prisma.contributor.updateMany({
-    where: {
-      id: requireId(contributorId, "contributor"),
-      eventId: event.id,
-      collectorId: me.userId,
-      // Those who only invite on WhatsApp decide it for guests only.
-      ...(!can(me, "send_sms") && onList("guests")),
-    },
-    data: { noRemindersAt: off === true ? new Date() : null },
+  const id = requireId(contributorId, "contributor");
+  await prisma.$transaction(async (tx) => {
+    const { count } = await tx.contributor.updateMany({
+      where: {
+        id,
+        eventId: event.id,
+        collectorId: me.userId,
+        // Those who only invite on WhatsApp decide it for guests only.
+        ...(!can(me, "send_sms") && onList("guests")),
+        noRemindersAt: off === true ? null : { not: null },
+      },
+      data: { noRemindersAt: off === true ? new Date() : null },
+    });
+    if (count === 0) return;
+    const { name } = await tx.contributor.findUniqueOrThrow({ where: { id } });
+    const kind = off === true ? "messages_off" : "messages_on";
+    await record(tx, { eventId: event.id, actorId: me.userId, kind, subject: name, contributorId: id });
   });
   revalidatePath(`/e/${slug}/guests`);
   revalidatePath(`/e/${slug}/contributors`);
@@ -143,5 +152,10 @@ export async function setNoReminders(slug: string, contributorId: string, off: b
 export async function setFollowUps(slug: string, on: boolean) {
   const { event, me } = await requireSender(slug);
   if (!can(me, "manage_event")) throw new Error("Not allowed to change the event");
-  await prisma.event.update({ where: { id: event.id }, data: { followUps: on === true } });
+  await prisma.$transaction(async (tx) => {
+    const { count } = await tx.event.updateMany({ where: { id: event.id, followUps: on !== true }, data: { followUps: on === true } });
+    const onOff = (value: boolean) => (value ? "on" : "off");
+    const changes = [{ what: "Automatic reminders", before: onOff(on !== true), after: onOff(on === true) }];
+    if (count > 0) await record(tx, { eventId: event.id, actorId: me.userId, kind: "follow_ups", changes });
+  });
 }
