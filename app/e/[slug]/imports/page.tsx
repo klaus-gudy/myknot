@@ -56,6 +56,7 @@ export default async function ImportsPage({ params }: PageProps<"/e/[slug]/impor
                   {seesAll && <TableHead className="hidden sm:table-cell">By</TableHead>}
                   <TableHead className="text-right">Added</TableHead>
                   <TableHead className="hidden text-right sm:table-cell">Pledges filled in</TableHead>
+                  <TableHead className="hidden text-right sm:table-cell">Updated</TableHead>
                   <TableHead className="text-right">Left out</TableHead>
                 </TableRow>
               </TableHeader>
@@ -66,12 +67,13 @@ export default async function ImportsPage({ params }: PageProps<"/e/[slug]/impor
                       {formatTime(i.createdAt)}
                       {/* Without room for every column, the rest sits under the time. */}
                       <span className="block wrap-anywhere text-muted-foreground sm:hidden">
-                        {[seesAll && `By ${i.by}`, i.filled > 0 && `${i.filled} pledges filled in`].filter(Boolean).join(" · ")}
+                        {[seesAll && `By ${i.by}`, i.filled > 0 && `${i.filled} pledges filled in`, i.updated > 0 && `${i.updated} updated`].filter(Boolean).join(" · ")}
                       </span>
                     </TableCell>
                     {seesAll && <TableCell className="hidden wrap-anywhere whitespace-normal sm:table-cell">{i.by}</TableCell>}
                     <TableCell className="text-right tabular-nums">{i.added}</TableCell>
                     <TableCell className="hidden text-right tabular-nums sm:table-cell">{i.filled}</TableCell>
+                    <TableCell className="hidden text-right tabular-nums sm:table-cell">{i.updated}</TableCell>
                     <TableCell className="text-right text-muted-foreground tabular-nums">{i.left}</TableCell>
                   </TableRow>
                 ))}
