@@ -23,6 +23,7 @@ Read the file that answers the question; don't load them all.
 - `docs/product.md`: who it is for, the terms we use, what is out of scope.
 - `docs/architecture.md`: tenancy, access checks, sessions, invitations.
 - `docs/decisions.md`: choices already made and why. Check it before proposing a different approach.
+- `docs/refinement.md`: what the requirements document asks for and is still missing. Only ticked lines are built.
 - `docs/tickets/`: one file per feature, with its analysis, slices and status.
 
 ## How work happens
