@@ -4,10 +4,13 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireChoices, requireId, requirePermission } from "@/lib/action-context";
 import type { Prisma } from "@/lib/generated/prisma/client";
+import { differences, listChange, record } from "@/lib/history";
 import { WITH_ROLES, onlyWayToManage } from "@/lib/member-roles";
-import { PERMISSIONS, PERMISSION_LABELS, broughtBy, canChange, combinePermissions } from "@/lib/permissions";
+import { PERMISSIONS, PERMISSION_LABELS, broughtBy, canChange, combinePermissions, offeredPermissions } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { checkDelete, checkRoleName } from "@/lib/roles";
+
+const permissionNames = (permissions: string[]) => offeredPermissions(permissions).map((p) => PERMISSION_LABELS[p]);
 
 type Refused = { error: string } | undefined;
 export type RoleNameState = { status: "error"; error: string; name: string } | { status: "saved" } | undefined;
@@ -20,12 +23,13 @@ async function lockRoleNames(tx: Prisma.TransactionClient, eventId: string) {
 
 /** Adds a role that allows no more than seeing the event, and opens its page. */
 export async function createRole(slug: string, _state: RoleNameState, formData: FormData): Promise<RoleNameState> {
-  const { event } = await requirePermission(slug, "create_roles", "create roles");
+  const { session, event } = await requirePermission(slug, "create_roles", "create roles");
   const result = await prisma.$transaction(async (tx) => {
     const roles = await lockRoleNames(tx, event.id);
     const { name, error } = checkRoleName(String(formData.get("name") ?? ""), roles.map((r) => r.name));
     if (error) return { status: "error" as const, error, name };
     const role = await tx.role.create({ data: { eventId: event.id, name, permissions: ["view_event"] } });
+    await record(tx, { eventId: event.id, actorId: session.userId, kind: "role_created", subject: name });
     return { status: "created" as const, id: role.id };
   });
   if (result.status === "error") return result;
@@ -40,7 +44,7 @@ export async function renameRole(
   _state: RoleNameState,
   formData: FormData,
 ): Promise<RoleNameState> {
-  const { event } = await requirePermission(slug, "rename_roles", "rename roles");
+  const { session, event } = await requirePermission(slug, "rename_roles", "rename roles");
   const id = requireId(roleId, "role");
   const refused = await prisma.$transaction(async (tx) => {
     const roles = await lockRoleNames(tx, event.id);
@@ -49,6 +53,8 @@ export async function renameRole(
     if (error) return { status: "error" as const, error, name };
     const { count } = await tx.role.updateMany({ where: { id, eventId: event.id }, data: { name } });
     if (count === 0) return { status: "error" as const, error: "This role no longer exists.", name };
+    const changes = differences([{ what: "Name", before: roles.find((r) => r.id === id)?.name, after: name }]);
+    if (changes.length > 0) await record(tx, { eventId: event.id, actorId: session.userId, kind: "role_renamed", subject: name, changes });
   });
   if (refused) return refused;
 
@@ -62,7 +68,7 @@ export async function renameRole(
  * the default role instead.
  */
 export async function deleteRole(slug: string, roleId: string): Promise<Refused> {
-  const { event, me } = await requirePermission(slug, "delete_roles", "delete roles");
+  const { session, event, me } = await requirePermission(slug, "delete_roles", "delete roles");
   const id = requireId(roleId, "role");
   const refused = await prisma.$transaction(async (tx): Promise<Refused> => {
     // Locked, so nobody can get the role between this check and the delete. The
@@ -74,7 +80,8 @@ export async function deleteRole(slug: string, roleId: string): Promise<Refused>
 
     // What is left belongs to people who left. They get a new role if they are invited back.
     await tx.membershipRole.deleteMany({ where: { roleId: id, eventId: event.id } });
-    await tx.role.delete({ where: { id, eventId: event.id } });
+    const { name } = await tx.role.delete({ where: { id, eventId: event.id } });
+    await record(tx, { eventId: event.id, actorId: session.userId, kind: "role_deleted", subject: name });
   });
   if (refused) return refused;
 
@@ -93,7 +100,7 @@ export async function changeRolePermissions(
   roleId: string,
   changes: { added: string[]; removed: string[] },
 ): Promise<Refused> {
-  const { event, membership, me } = await requirePermission(slug, "manage_permission", "change roles");
+  const { session, event, membership, me } = await requirePermission(slug, "manage_permission", "change roles");
   const id = requireId(roleId, "role");
   const added = requireChoices(changes?.added);
   const removed = requireChoices(changes?.removed);
@@ -125,6 +132,8 @@ export async function changeRolePermissions(
       }
     }
     await tx.role.update({ where: { id, eventId: event.id }, data: { permissions: after } });
+    const changes = listChange(permissionNames(before), permissionNames(after));
+    if (changes.length > 0) await record(tx, { eventId: event.id, actorId: session.userId, kind: "role_changed", subject: role.name, changes });
   });
   if (refused) return refused;
 
