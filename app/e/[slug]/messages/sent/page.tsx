@@ -40,15 +40,15 @@ export default async function SentPage({ params, searchParams }: PageProps<"/e/[
         slug={event.slug}
         me={me}
         current="Sent"
-        description={seesAll ? "Every SMS of this event." : "SMS to your people."}
+        description={seesAll ? "Every message of this event." : "Messages to your people."}
       />
       <Card>
         <CardHeader className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <CardTitle>{filter ? SENT_FILTERS[filter].label : "All SMS"}</CardTitle>
+            <CardTitle>{filter ? SENT_FILTERS[filter].label : "All messages"}</CardTitle>
             <CardDescription aria-live="polite">
               {(search || filter) && `${matches} of `}
-              {total} SMS
+              {total} {total === 1 ? "message" : "messages"}
             </CardDescription>
           </div>
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
@@ -56,7 +56,7 @@ export default async function SentPage({ params, searchParams }: PageProps<"/e/[
               label="Show"
               value={filter ?? "all"}
               choices={[
-                choice("all", "All SMS"),
+                choice("all", "All messages"),
                 ...Object.entries(SENT_FILTERS).map(([value, { label }]) => choice(value, label, value)),
               ]}
             />
@@ -94,10 +94,10 @@ export default async function SentPage({ params, searchParams }: PageProps<"/e/[
                         <Fact name="Started">{m.why}</Fact>
                         <Fact name="Asked for">{m.asked}</Fact>
                         {m.planned && <Fact name="Planned">{m.planned}</Fact>}
-                        {m.sent && <Fact name="Sent">{m.sent}</Fact>}
+                        {m.sent && <Fact name={m.isWhatsApp ? "Opened" : "Sent"}>{m.sent}</Fact>}
                         <Fact name="Language">{m.language}</Fact>
                         {m.version !== null && <Fact name="Text">{m.version === 0 ? "The original" : `Version ${m.version}`}</Fact>}
-                        <Fact name="Uses">{m.parts} SMS</Fact>
+                        {!m.isWhatsApp && <Fact name="Uses">{m.parts} SMS</Fact>}
                         {m.tries > 1 && <Fact name="Tries">{m.tries}</Fact>}
                         {m.reference && <Fact name="Reference">{m.reference}</Fact>}
                       </dl>
