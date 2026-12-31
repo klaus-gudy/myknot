@@ -15,29 +15,46 @@ What the requirements document (Wedding Contribution Platform FRD 1.0, 31 Decemb
 - ⭐ is what Claude would build first: required by the document, useful in real use, and not against an earlier decision.
 - ⚠️ reverses something the owner decided before. The line says what.
 
+## Build order
+
+The owner ticked 19 lines on 2026-12-31. A tick means chosen, not built; this table says what is built.
+
+| Ticket | Lines | Status |
+|---|---|---|
+| 017 History, pledge reasons, removing members | R12, R28, R30 | planned |
+| 018 Wedding status, details and dashboard | R1, R2, R3 | planned |
+| 019 Groups, filters, imports, deactivating | R5, R8, R9, R10, R11 | planned |
+| 020 Family and group pledges | R15 | planned |
+| 021 Notices, milestones, what needs attention | R4, R24 | planned |
+| 022 Reports, downloads, statements | R32, R33, R34 | planned |
+| 023 Email | R26 | planned |
+| 024 Safe login | R41 | planned |
+
+History comes first, because the others write to it. Reports come after everything they report on.
+
 ## The wedding and the dashboard
 
-- [ ] **R1. Wedding status and closing the collection** ⭐ (M). Active, closed, postponed, cancelled, archived. When closed, pledge links take no more pledges and everything stays readable. Today there is only "cancelled", which stops automatic messages. `WED-5, 8–10 PUB-7`
-- [ ] **R2. More wedding details** (S). Location, a description, a contact person and the accepted ways to pay. `WED-1, 3`
-- [ ] **R3. Date, deadline and status on the dashboard** ⭐ (S). They are only under Wedding details now. `DASH-1`
-- [ ] **R4. What needs attention, and what happened lately** ⭐ (M). On the dashboard: failed messages, who still has to be asked, overdue pledges, and the latest pledges, payments and messages. `DASH-5, 6`
+- [x] **R1. Wedding status and closing the collection** ⭐ (M). Active, closed, postponed, cancelled, archived. When closed, pledge links take no more pledges and everything stays readable. Today there is only "cancelled", which stops automatic messages. `WED-5, 8–10 PUB-7`
+- [x] **R2. More wedding details** (S). Location, a description, a contact person and the accepted ways to pay. `WED-1, 3`
+- [x] **R3. Date, deadline and status on the dashboard** ⭐ (S). They are only under Wedding details now. `DASH-1`
+- [x] **R4. What needs attention, and what happened lately** ⭐ (M). On the dashboard: failed messages, who still has to be asked, overdue pledges, and the latest pledges, payments and messages. `DASH-5, 6`
 
 ## People
 
-- [ ] **R5. Groups** ⭐ (M). Family, friends, colleagues or your own, to filter by and with totals per group. `CON-2, 3, 11`
+- [x] **R5. Groups** ⭐ (M). Family, friends, colleagues or your own, to filter by and with totals per group. `CON-2, 3, 11`
 - [ ] **R6. Email, notes and a reference for a person** (S). Today: name, phone, language and collector. `CON-2`
 - [ ] **R7. Invitation status** ⭐ (M). Not invited, invited, responded, declined, no answer. Someone who declines stays on record and isn't asked again. `CON-7`
-- [ ] **R8. Filters on the lists** ⭐ (S). By payment status on Contributors, and by invitation status on Guests. Today: search, sorting and collector. `CON-10`
-- [ ] **R9. Import Excel files, and choose which column is what** (M). Today: paste from Excel, or a CSV or contacts file, with titles recognised by themselves. `CON-4`
-- [ ] **R10. Choose what happens to duplicates in an import** (M). Update, skip or add anyway. Today they are always skipped, except that a missing pledge is filled in. `CON-5, 6`
-- [ ] **R11. Deactivate a person instead of deleting** (S). Today someone without payments is deleted for good. `CON-1`
+- [x] **R8. Filters on the lists** ⭐ (S). By payment status on Contributors, and by invitation status on Guests. Today: search, sorting and collector. `CON-10`
+- [x] **R9. Import Excel files, and choose which column is what** (M). Today: paste from Excel, or a CSV or contacts file, with titles recognised by themselves. `CON-4`
+- [x] **R10. Choose what happens to duplicates in an import** (M). Update, skip or add anyway. Today they are always skipped, except that a missing pledge is filled in. `CON-5, 6`
+- [x] **R11. Deactivate a person instead of deleting** (S). Today someone without payments is deleted for good. `CON-1`
 
 ## Pledges
 
-- [ ] **R12. Reason and history when a pledge changes** ⭐ (S). Who changed it, from what to what, and why. `PLG-6`
+- [x] **R12. Reason and history when a pledge changes** ⭐ (S). Who changed it, from what to what, and why. `PLG-6`
 - [ ] **R13. Cancel or waive a pledge** ⭐ (M). With a reason. The rest is no longer owed and reminders stop. The messages for it are already written. `PLG-7, 9 NTF-14`
 - [ ] **R14. Due date for a pledge, and overdue** ⭐ (M). Optional for each pledge, else the wedding's deadline. Shows who is late. `PLG-1, 9`
-- [ ] **R15. Family and group pledges** (L). One pledge for a group, split over its people, never counted twice. Needs R5. `PLG-13, 14`
+- [x] **R15. Family and group pledges** (L). One pledge for a group, split over its people, never counted twice. Needs R5. `PLG-13, 14`
 - [ ] **R16. Goods and services** (M). Someone who gives a cow or the music, kept apart from the money. `PLG-15`
 - [ ] **R17. Several pledges for one person** ⚠️ (L). Decided 2026-12-26: each person has one pledge, which can be changed. `PLG-12`
 
@@ -52,23 +69,23 @@ What the requirements document (Wedding Contribution Platform FRD 1.0, 31 Decemb
 
 ## Messages
 
-- [ ] **R24. Notices inside myknot, and goal milestones** (M). For the committee: new pledge, new payment, 25, 50, 75 and 100% of the goal. `NTF-1, 11, 23`
+- [x] **R24. Notices inside myknot, and goal milestones** (M). For the committee: new pledge, new payment, 25, 50, 75 and 100% of the goal. `NTF-1, 11, 23`
 - [ ] **R25. Own quiet hours, limits and conditions** (S). Today fixed: 9:00 to 19:00, not the same message twice in 7 days, three reminders. `NTF-12, 22`
-- [ ] **R26. Email** (M). With its own subject and text. Needs an email account from you. `NTF-1, 10, 11`
+- [x] **R26. Email** (M). With its own subject and text. Needs an email account from you. `NTF-1, 10, 11`
 - [ ] **R27. WhatsApp sent by myknot** (L). Today it opens in the member's own WhatsApp. Needs a business account, and texts approved by Meta. `NTF-1, 10, 24`
 
 ## Committee and history
 
-- [ ] **R28. Remove a member** ⭐ (S). They lose access at once, and their people go to someone else. Today a member's roles can be changed, but they can't be removed. `ACL-4`
+- [x] **R28. Remove a member** ⭐ (S). They lose access at once, and their people go to someone else. Today a member's roles can be changed, but they can't be removed. `ACL-4`
 - [ ] **R29. Hand the wedding to another owner** (S). Today the owner can't be changed. `ACL-8`
-- [ ] **R30. History of important changes** ⭐ (L). Who changed what and when: pledges, payments, access, roles and wedding details, with the old value. `ACL-7 WED-6, 7 NFR-SEC-10 NFR-OBS-4, 5`
+- [x] **R30. History of important changes** ⭐ (L). Who changed what and when: pledges, payments, access, roles and wedding details, with the old value. `ACL-7 WED-6, 7 NFR-SEC-10 NFR-OBS-4, 5`
 - [ ] **R31. Warn when two people change the same thing** (S). Today the last one to save wins, except for message texts and access. `ACL-9`
 
 ## Reports
 
-- [ ] **R32. Reports** ⭐ (L). Contributors, pledges, payments and who still owes, by date, group and status, and a final summary. `REP-2–5, 8, 10–12`
-- [ ] **R33. Download as Excel, CSV or PDF** ⭐ (M). With its own permission. Best after R32. `REP-9 CON-13 NFR-COMP-2 NFR-PER-7`
-- [ ] **R34. Statement for one person** (S). Their pledge, payments, changes and balance on one page to print or send. Today a page inside myknot shows most of it. `REP-6`
+- [x] **R32. Reports** ⭐ (L). Contributors, pledges, payments and who still owes, by date, group and status, and a final summary. `REP-2–5, 8, 10–12`
+- [x] **R33. Download as Excel, CSV or PDF** ⭐ (M). With its own permission. Best after R32. `REP-9 CON-13 NFR-COMP-2 NFR-PER-7`
+- [x] **R34. Statement for one person** (S). Their pledge, payments, changes and balance on one page to print or send. Today a page inside myknot shows most of it. `REP-6`
 
 ## What supporters see
 
@@ -84,7 +101,7 @@ What the requirements document (Wedding Contribution Platform FRD 1.0, 31 Decemb
 
 ## Going online (already planned as phase 7, Launch)
 
-- [ ] **R41. Safe login** (M). Codes by SMS, a forgotten password, and limits on login attempts and public forms. Needs real SMS. `NFR-SEC-8 PUB-9`
+- [x] **R41. Safe login** (M). Codes by SMS, a forgotten password, and limits on login attempts and public forms. Needs real SMS. `NFR-SEC-8 PUB-9`
 - [ ] **R42. Hosting, backups and alarms** (L). HTTPS, protected storage, a tested backup, logs, and a warning when something fails. Needs a server and web address. `NFR-SEC-4, 5 NFR-REL-1, 4–6 NFR-OBS-1, 2, 6`
 - [ ] **R43. How long data is kept** (M). When contacts and messages are deleted, and deleting a person's data when they ask. `NFR-SEC-11`
 
