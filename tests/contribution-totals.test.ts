@@ -80,6 +80,7 @@ test("the dashboard shows the same totals, without another event's money", async
     pledgedBy: 1,
     owedBy: 1,
     byMember: expect.any(Array),
+    byGroup: null,
   });
 });
 
