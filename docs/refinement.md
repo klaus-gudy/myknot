@@ -23,7 +23,7 @@ The owner ticked 19 lines on 2026-12-31. A tick means chosen, not built; this ta
 |---|---|---|
 | [017](tickets/017-history-and-removing-members.md) History, pledge reasons, removing members | R12, R28, R30 | done |
 | [018](tickets/018-wedding-status-and-details.md) Wedding status, details and dashboard | R1, R2, R3 | done |
-| 019 Groups, filters, imports, deactivating | R5, R8, R9, R10, R11 | planned |
+| [019](tickets/019-groups-filters-and-imports.md) Groups, filters, imports, deactivating | R5, R8, R9, R10, R11 | done |
 | 020 Family and group pledges | R15 | planned |
 | 021 Notices, milestones, what needs attention | R4, R24 | planned |
 | 022 Reports, downloads, statements | R32, R33, R34 | planned |
