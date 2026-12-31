@@ -72,6 +72,11 @@ Every permission is enforced except `manage_tasks`, which is defined for a featu
 - The database refuses to delete a contributor who has payments, and refuses amounts below 1.
 - A payment is an amount, who recorded it and when. The form asks only for the amount; the time is `createdAt`. `formatTime` in `lib/dates.ts` shows every moment in Tanzanian time, wherever the server runs.
 
+## Forms
+
+- Every field for shillings is an `AmountInput`, or a `FormField` with `amount`. It puts the commas in while someone types; the server still checks with `parseAmount`.
+- A form that fills a page has Save at the top, off until something differs from what is saved. In a dialog the button stays at the bottom.
+
 ## Budget
 
 `lib/budget.ts` reads, `app/actions/budget.ts` changes. A `BudgetItem` has a planned amount; an `Expense` is money spent on it. Spent, still to pay and over the plan are calculated, never stored.
