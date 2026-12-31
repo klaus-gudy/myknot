@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AuthShell } from "@/components/auth-shell";
 import { PledgeForm } from "@/components/pledges/pledge-form";
-import { findWorkingLink } from "@/lib/pledges";
+import { findLink } from "@/lib/pledges";
 
 export const metadata: Metadata = {
   title: "Make a pledge",
@@ -29,11 +29,20 @@ export default function PledgePage({ params }: Props) {
 
 async function Pledge({ params }: Pick<Props, "params">) {
   const { code } = await params;
-  const link = await findWorkingLink(code);
+  const link = await findLink(code);
   if (!link) {
     return (
       <AuthShell title="This link isn't working">
         <p className="text-sm text-muted-foreground">Ask the person who sent it for a new one.</p>
+      </AuthShell>
+    );
+  }
+  if (!link.open) {
+    return (
+      <AuthShell eyebrow="Make a pledge" title={link.eventName}>
+        <p className="text-sm text-muted-foreground">
+          This wedding isn&apos;t collecting pledges any more. Thank you for wanting to help.
+        </p>
       </AuthShell>
     );
   }
