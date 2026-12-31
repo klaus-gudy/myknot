@@ -75,7 +75,7 @@ function form(values: Record<string, string>) {
 const add = (values: Record<string, string>) =>
   createContributor(world.event.slug, undefined, form({ name: "New Person", pledge: "1,000", ...values }));
 const edit = (id: string, values: Record<string, string>) =>
-  updateContributor(world.event.slug, id, undefined, form({ name: "Changed", ...values }));
+  updateContributor(world.event.slug, id, undefined, form({ name: "Changed", reason: "Changed", ...values }));
 const stored = (id: string) => prisma.contributor.findUnique({ where: { id } });
 const giveExtra = (user: User, ...extraPermissions: Permission[]) =>
   prisma.membership.updateMany({ where: { userId: user.id }, data: { extraPermissions } });
