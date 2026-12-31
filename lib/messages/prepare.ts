@@ -43,6 +43,7 @@ export async function prepare(message: Message, now: Date): Promise<Ready> {
     select: PERSON,
   });
   if (!person) return { stop: "not_allowed" };
+  if (person.inactiveAt) return { stop: "inactive" };
   if (person.noRemindersAt) return { stop: "no_reminders" };
   if (!canGetSms(person.phone)) return { stop: "number" };
   if (!fits(template, person, message.paymentId)) return { stop: "outdated" };
