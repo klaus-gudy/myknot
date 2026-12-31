@@ -54,7 +54,7 @@ export function PledgeForm({ code, collector }: { code: string; collector: strin
       <FormField
         id="amount"
         label="Amount in shillings (TZS)"
-        inputMode="numeric"
+        amount
         placeholder="50,000"
         defaultValue={state?.values.amount}
         error={errors.amount}
