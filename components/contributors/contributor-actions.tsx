@@ -1,12 +1,12 @@
 "use client"
 
 import { useState, useTransition } from "react"
-import { ArrowRightLeft, Bell, BellOff, HandCoins, HandHeart, MessageSquareText, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
+import { ArrowRightLeft, Bell, BellOff, HandCoins, HandHeart, MessageSquareText, MoreHorizontal, Pencil, Send, Trash2 } from "lucide-react"
 import { deleteContributor, updateContributor } from "@/app/actions/contributors"
 import { setNoReminders } from "@/app/actions/messages"
 import { MoveContributorForm } from "@/components/contributors/move-contributor-form"
 import { ContributorForm } from "@/components/contributors/contributor-form"
-import { SmsDialog } from "@/components/messages/sms-dialog"
+import { MessageDialog } from "@/components/messages/message-dialog"
 import { RecordPaymentSteps } from "@/components/payments/record-payment-dialog"
 import { Button } from "@/components/ui/button"
 import {
@@ -24,6 +24,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import type { MessageChannel } from "@/lib/generated/prisma/client"
 import type { PeopleList } from "@/lib/contributor-access"
 import { amountInputValue, formatAmount } from "@/lib/money"
 
@@ -45,7 +46,7 @@ export function ContributorActions({
   contributor,
   may,
   collectors,
-  sms,
+  messaging,
 }: {
   slug: string
   /** The page they are on. */
@@ -55,8 +56,8 @@ export function ContributorActions({
   may: { edit: boolean; delete: boolean; record: boolean }
   /** The members this person can move to. Left out for those who may not move people. */
   collectors?: { userId: string; name: string }[]
-  /** Left out unless the member may send this person an SMS. */
-  sms?: { noReminders: boolean }
+  /** How the member may write to this person. Left out if they may not. */
+  messaging?: { ways: MessageChannel[]; noReminders: boolean }
 }) {
   const isGuest = list === "guests"
   const { money } = contributor
@@ -73,7 +74,7 @@ export function ContributorActions({
   const [deleteError, setDeleteError] = useState<string>()
   const [pending, startTransition] = useTransition()
 
-  if (!may.edit && !may.delete && !payer && !collectors && !sms) return null
+  if (!may.edit && !may.delete && !payer && !collectors && !messaging) return null
   return (
     <>
       <DropdownMenu>
@@ -83,6 +84,12 @@ export function ContributorActions({
           <MoreHorizontal />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-auto">
+          {messaging && !messaging.noReminders && (
+            <DropdownMenuItem onClick={() => setTexting(true)}>
+              {isGuest ? <Send /> : <MessageSquareText />}
+              {isGuest ? "Invite to pledge" : "Send SMS"}
+            </DropdownMenuItem>
+          )}
           {isGuest && may.edit && (
             <DropdownMenuItem
               onClick={() => {
@@ -92,12 +99,6 @@ export function ContributorActions({
             >
               <HandHeart />
               Add pledge
-            </DropdownMenuItem>
-          )}
-          {sms && !sms.noReminders && (
-            <DropdownMenuItem onClick={() => setTexting(true)}>
-              <MessageSquareText />
-              Send SMS
             </DropdownMenuItem>
           )}
           {payer && (
@@ -133,13 +134,13 @@ export function ContributorActions({
               Move
             </DropdownMenuItem>
           )}
-          {sms && (
+          {messaging && (
             <DropdownMenuItem
               disabled={pending}
-              onClick={() => startTransition(() => setNoReminders(slug, contributor.id, !sms.noReminders))}
+              onClick={() => startTransition(() => setNoReminders(slug, contributor.id, !messaging.noReminders))}
             >
-              {sms.noReminders ? <Bell /> : <BellOff />}
-              {sms.noReminders ? "Allow messages" : "Don't message"}
+              {messaging.noReminders ? <Bell /> : <BellOff />}
+              {messaging.noReminders ? "Allow messages" : "Don't message"}
             </DropdownMenuItem>
           )}
           {may.delete && (
@@ -173,7 +174,16 @@ export function ContributorActions({
         </DialogContent>
       </Dialog>
 
-      {sms && <SmsDialog slug={slug} list={list} person={contributor} open={texting} onOpenChange={setTexting} />}
+      {messaging && (
+        <MessageDialog
+          slug={slug}
+          list={list}
+          ways={messaging.ways}
+          person={contributor}
+          open={texting}
+          onOpenChange={setTexting}
+        />
+      )}
 
       {payer && (
         <Dialog open={recording} onOpenChange={setRecording}>
