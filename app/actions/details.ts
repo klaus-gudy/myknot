@@ -2,9 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/action-context";
+import { STATUSES, isStatus } from "@/lib/event-status";
 import { differences, record } from "@/lib/history";
-import { DETAIL_LIMITS, type DetailValues } from "@/lib/messages/details";
+import { DETAIL_LIMITS, PAYMENT_WAYS, type DetailValues } from "@/lib/messages/details";
 import { AMOUNT_ERROR, parseAmount } from "@/lib/money";
+import { PHONE_ERROR, formatPhone, normalizePhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 
 export type DetailsState =
@@ -24,6 +26,11 @@ function readDay(text: string): Date | null | undefined {
 export async function saveDetails(slug: string, _state: DetailsState, formData: FormData): Promise<DetailsState> {
   const { session, event } = await requirePermission(slug, "manage_event", "change the event");
   const text = (name: string) => String(formData.get(name) ?? "").trim();
+  const chosen = formData.getAll("paymentWays");
+  const paymentWays = PAYMENT_WAYS.filter((way) => chosen.includes(way));
+  // Left out, it stays as it is.
+  const status = formData.get("status") ?? event.status;
+  if (!isStatus(status)) throw new Error("Invalid status");
   const values: DetailValues = {
     brideName: text("brideName"),
     groomName: text("groomName"),
@@ -37,7 +44,12 @@ export async function saveDetails(slug: string, _state: DetailsState, formData: 
     paymentPhone: text("paymentPhone"),
     bankDetails: text("bankDetails"),
     language: text("language") === "EN" ? "EN" : "SW",
-    cancelled: formData.get("cancelled") ? "yes" : "",
+    location: text("location"),
+    description: text("description"),
+    contactName: text("contactName"),
+    contactPhone: text("contactPhone"),
+    paymentWays: paymentWays.join(", "),
+    status,
   };
   const errors: Partial<Record<keyof DetailValues, string>> = {};
   for (const [name, limit] of Object.entries(DETAIL_LIMITS) as [keyof typeof DETAIL_LIMITS, number][]) {
@@ -49,6 +61,8 @@ export async function saveDetails(slug: string, _state: DetailsState, formData: 
   if (contributionDeadline === undefined) errors.contributionDeadline = "Choose a date.";
   const target = values.target ? parseAmount(values.target) : null;
   if (values.target && !target) errors.target = AMOUNT_ERROR;
+  const contactPhone = values.contactPhone ? normalizePhone(values.contactPhone) : null;
+  if (values.contactPhone && !contactPhone) errors.contactPhone = PHONE_ERROR;
   if (Object.keys(errors).length > 0) return { status: "error", errors, values };
 
   const orNull = (name: keyof typeof DETAIL_LIMITS) => values[name] || null;
@@ -71,7 +85,12 @@ export async function saveDetails(slug: string, _state: DetailsState, formData: 
         paymentPhone: orNull("paymentPhone"),
         bankDetails: orNull("bankDetails"),
         language: values.language,
-        cancelledAt: values.cancelled ? (before.cancelledAt ?? new Date()) : null,
+        location: orNull("location"),
+        description: orNull("description"),
+        contactName: orNull("contactName"),
+        contactPhone,
+        paymentWays,
+        status,
       },
     });
     const day = (date: Date | null) => date?.toISOString().slice(0, 10) ?? null;
@@ -89,10 +108,15 @@ export async function saveDetails(slug: string, _state: DetailsState, formData: 
       change("Payment number", (e) => e.paymentPhone),
       change("Bank account", (e) => e.bankDetails),
       change("Language", (e) => (e.language === "EN" ? "English" : "Kiswahili")),
-      change("Cancelled", (e) => (e.cancelledAt ? "yes" : "no")),
+      change("Where the place is", (e) => e.location),
+      change("About the wedding", (e) => e.description),
+      change("Contact person", (e) => e.contactName),
+      change("Contact's phone", (e) => e.contactPhone && formatPhone(e.contactPhone)),
+      change("Ways to pay", (e) => e.paymentWays.join(", ")),
+      change("Status", (e) => STATUSES[e.status].name),
     ]);
     if (changes.length > 0) await record(tx, { eventId: event.id, actorId: session.userId, kind: "wedding_changed", changes });
   });
   revalidatePath(`/e/${slug}`, "layout");
-  return { status: "saved", values };
+  return { status: "saved", values: { ...values, contactPhone: contactPhone ? formatPhone(contactPhone) : "" } };
 }
