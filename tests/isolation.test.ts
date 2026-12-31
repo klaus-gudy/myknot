@@ -113,6 +113,8 @@ describe("what a member sees", () => {
     ["see_budget_totals", {}, []],
     ["see_templates", {}, ["Messages"]],
     ["see_all_totals", { pledged: 120_000 }, []],
+    ["see_group_totals", { pledged: 120_000 }, ["Groups"]],
+    ["manage_groups", { contributors: BOTH, guests: ["Juma Guest", "Neema Guest"] }, ["Guests", "Contributors", "Groups"]],
     ["remove_members", {}, []],
   ])("%s opens its own module and no other", async (permission, opened, menu) => {
     await give(world.viewer, permission);
