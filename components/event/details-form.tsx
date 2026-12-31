@@ -10,20 +10,29 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { FieldError } from "@/components/ui/field"
 import { Label } from "@/components/ui/label"
-import { DETAIL_LIMITS, type DetailValues } from "@/lib/messages/details"
+import { Textarea } from "@/components/ui/textarea"
+import { STATUSES } from "@/lib/event-status"
+import { DETAIL_LIMITS, PAYMENT_WAYS, type DetailValues } from "@/lib/messages/details"
+
+/** The message that tells people about it. */
+const TELL: Partial<Record<DetailValues["status"], string>> = {
+  CLOSED: "Collection closed",
+  POSTPONED: "Wedding postponed",
+  CANCELLED: "Wedding cancelled",
+}
 
 /** Whether anything in the form differs from what is saved. */
 function differs(form: HTMLFormElement, saved: DetailValues) {
   const typed = new FormData(form)
-  return Object.entries(saved).some(([name, value]) =>
-    name === "cancelled" ? typed.has(name) !== (value !== "") : String(typed.get(name) ?? "").trim() !== value
-  )
+  // Only ways to pay has several values.
+  return Object.entries(saved).some(([name, value]) => typed.getAll(name).join(", ").trim() !== value)
 }
 
 /** The page's title with Save beside it, and what messages can tell about the wedding. */
 export function DetailsForm({ slug, initial }: { slug: string; initial: DetailValues }) {
   const [saved, setSaved] = useState(initial)
   const [changed, setChanged] = useState(false)
+  const [status, setStatus] = useState(initial.status)
   const [state, action, pending] = useActionState<DetailsState, FormData>(async (previous, formData) => {
     const next = await saveDetails(slug, previous, formData)
     if (next?.status === "saved") {
@@ -60,6 +69,36 @@ export function DetailsForm({ slug, initial }: { slug: string; initial: DetailVa
       {!pending && state?.status === "error" && <FieldError>Not saved. Something below needs another look.</FieldError>}
       <Card>
         <CardHeader>
+          <CardTitle>Status</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-2">
+          <NativeSelect
+            key={values.status}
+            name="status"
+            aria-label="Status"
+            aria-describedby="status-meaning"
+            defaultValue={values.status}
+            onChange={(event) => setStatus(event.target.value as DetailValues["status"])}
+            className="sm:max-w-xs"
+          >
+            {Object.entries(STATUSES).map(([value, { name }]) => (
+              <option key={value} value={value}>
+                {name}
+              </option>
+            ))}
+          </NativeSelect>
+          <p id="status-meaning" className="text-sm text-muted-foreground">
+            {STATUSES[status].meaning}
+          </p>
+          {!changed && TELL[saved.status] && (
+            <p className="text-sm">
+              Nobody was told yet. On Contributors, choose Send SMS and then “{TELL[saved.status]}”.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
           <CardTitle>The wedding</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
@@ -68,7 +107,21 @@ export function DetailsForm({ slug, initial }: { slug: string; initial: DetailVa
           <FormField label="Date" type="date" {...field("weddingDate")} />
           <FormField label="Time" placeholder="14:00" {...field("weddingTime")} />
           <FormField label="Place" {...field("venue")} />
+          <FormField label="Where the place is" placeholder="Sam Nujoma Road, or a map link" {...field("location")} />
+          <FormField label="Contact person" {...field("contactName")} />
+          <FormField label="Contact's phone" type="tel" placeholder="0712 345 678" {...field("contactPhone")} />
           <FormField label="Committee name" {...field("committeeName")} />
+          <div className="grid gap-2 sm:col-span-2">
+            <Label htmlFor="description">About the wedding</Label>
+            <Textarea
+              id="description"
+              name="description"
+              defaultValue={values.description}
+              maxLength={DETAIL_LIMITS.description}
+              rows={3}
+            />
+            {errors.description && <p className="text-sm text-destructive">{errors.description}</p>}
+          </div>
         </CardContent>
       </Card>
       <Card>
@@ -78,6 +131,17 @@ export function DetailsForm({ slug, initial }: { slug: string; initial: DetailVa
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <FormField label="Last day to contribute" type="date" {...field("contributionDeadline")} />
           <FormField label="Goal in shillings (TZS)" amount placeholder="20,000,000" {...field("target")} />
+          <fieldset className="grid gap-3 sm:col-span-2">
+            <legend className="mb-3 text-sm font-medium">Ways to pay</legend>
+            <div className="flex flex-wrap gap-x-6 gap-y-3">
+              {PAYMENT_WAYS.map((way) => (
+                <Label key={`${way}-${values.paymentWays}`} className="gap-2 font-normal">
+                  <Checkbox name="paymentWays" value={way} defaultChecked={values.paymentWays.split(", ").includes(way)} />
+                  {way}
+                </Label>
+              ))}
+            </div>
+          </fieldset>
           <FormField label="Payment number" placeholder="0712 345 678 or till number" {...field("paymentPhone")} />
           <FormField label="Bank account" {...field("bankDetails")} />
           <div className="sm:col-span-2">
@@ -99,10 +163,6 @@ export function DetailsForm({ slug, initial }: { slug: string; initial: DetailVa
             </NativeSelect>
             <p className="text-xs text-muted-foreground">For people whose own language isn&apos;t set.</p>
           </div>
-          <Label className="items-start gap-2 font-normal">
-            <Checkbox key={values.cancelled} name="cancelled" defaultChecked={values.cancelled !== ""} />
-            The wedding is cancelled. No message goes out by itself.
-          </Label>
         </CardContent>
       </Card>
     </form>
