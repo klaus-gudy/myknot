@@ -1,6 +1,6 @@
 # 012: Remind guests to pledge
 
-- **Status:** draft (the owner asked for an analysis first)
+- **Status:** closed. Its texts and dates are built in [014](014-message-templates.md), and WhatsApp from the member's own phone in [016](016-invite-guests-to-pledge.md)
 - **Phase:** 4i
 - **Created:** 2026-12-29
 
