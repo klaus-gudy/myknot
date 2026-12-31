@@ -1,13 +1,14 @@
 import { UserRoundSearch } from "lucide-react";
 import { AddGuestsMenu } from "@/components/contributors/add-guests-menu";
 import { ContributorActions } from "@/components/contributors/contributor-actions";
+import { ChosenGuestsBar, GuestCheckbox, PageOfGuestsCheckbox } from "@/components/contributors/guest-selection";
 import { EventLink } from "@/components/event/page-area";
 import { PageHeading } from "@/components/event/page-heading";
 import { ListFilter } from "@/components/list-filter";
 import { ListFooter } from "@/components/list-footer";
 import { ListSearch } from "@/components/list-search";
 import { SmsNoteLine } from "@/components/messages/sms-note-line";
-import { SendSmsButton } from "@/components/messages/sms-dialog";
+import { InviteButton } from "@/components/messages/message-dialog";
 import { MyLinkDialog } from "@/components/pledges/my-link-dialog";
 import { SortHeading, ariaSort } from "@/components/sort-heading";
 import { buttonVariants } from "@/components/ui/button";
@@ -23,6 +24,7 @@ import {
 import { coversAll, visiblePeople } from "@/lib/contributor-access";
 import { listContributors } from "@/lib/contributors";
 import { requirePeopleView } from "@/lib/event-context";
+import { waysToInvite } from "@/lib/messages/channels";
 import { smsAreStuck, smsNotes } from "@/lib/messages/status";
 import { readPeoplePage } from "@/lib/people-page";
 import { can } from "@/lib/permissions";
@@ -57,12 +59,14 @@ export default async function GuestsPage({ params, searchParams }: Props) {
     coversAll(visiblePeople(me).contributors, scope) &&
     (await listContributors(event.id, scope)).contributors.length > 0;
 
-  // Nothing about SMS shows until whoever runs myknot allows the event some.
-  const hasSms = event.smsLimit > 0;
-  const canSend = hasSms && can(me, "send_sms");
+  // SMS is one of them only once whoever runs myknot allows the event some.
+  const ways = waysToInvite(me, event.smsLimit);
+  const canInvite = ways.length > 0;
+  // Everyone invites only their own guests, in their own name.
+  const mine = canInvite ? guests.filter((c) => c.collectorId === me.userId).map((c) => c.id) : [];
   const [sms, stuck] = await Promise.all([
-    hasSms ? smsNotes(event.id, guests.map((c) => c.id)) : null,
-    canSend && smsAreStuck(event.id, me.userId),
+    smsNotes(event.id, guests.map((c) => c.id)),
+    ways.includes("SMS") && smsAreStuck(event.id, me.userId),
   ]);
 
   return (
@@ -73,7 +77,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
           {can(me, "share_pledge_link") && (
             <MyLinkDialog slug={event.slug} eventName={event.name} code={await findOwnLinkCode(event.id, me.userId)} />
           )}
-          {canSend && total > 0 && <SendSmsButton slug={event.slug} list="guests" />}
+          {canInvite && total > 0 && <InviteButton slug={event.slug} ways={ways} seesOthers={visible === "everyone"} />}
           {(canAdd || canImport) && <AddGuestsMenu slug={event.slug} canAdd={canAdd} canImport={canImport} />}
         </div>
       </div>
@@ -126,12 +130,17 @@ export default async function GuestsPage({ params, searchParams }: Props) {
             <Table>
               <TableHeader>
                 <TableRow>
+                  {mine.length > 0 && (
+                    <TableHead className="w-0">
+                      <PageOfGuestsCheckbox ids={mine} />
+                    </TableHead>
+                  )}
                   <TableHead aria-sort={ariaSort(sort, "name")}>
                     <SortHeading {...sorting} by="name" title="Name" />
                   </TableHead>
                   <TableHead>Phone</TableHead>
                   {collectedBy && <TableHead className="hidden sm:table-cell">Collected by</TableHead>}
-                  {(hasActions || canSend) && (
+                  {(hasActions || canInvite) && (
                     <TableHead className="w-0">
                       <span className="sr-only">Actions</span>
                     </TableHead>
@@ -141,18 +150,21 @@ export default async function GuestsPage({ params, searchParams }: Props) {
               <TableBody>
                 {guests.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={4} className="py-10 text-center wrap-anywhere whitespace-normal text-muted-foreground">
+                    <TableCell colSpan={5} className="py-10 text-center wrap-anywhere whitespace-normal text-muted-foreground">
                       {search ? `No one matches “${search}”.` : "Nobody here right now."}
                     </TableCell>
                   </TableRow>
                 )}
                 {guests.map((c) => (
                   <TableRow key={c.id}>
+                    {mine.length > 0 && (
+                      <TableCell>{mine.includes(c.id) && <GuestCheckbox id={c.id} name={c.name} />}</TableCell>
+                    )}
                     <TableCell className="font-medium wrap-anywhere whitespace-normal">
                       <EventLink href={`/e/${event.slug}/contributors/${c.id}`} className="underline-offset-4 hover:underline">
                         {c.name}
                       </EventLink>
-                      <SmsNoteLine note={sms?.get(c.id)?.note} />
+                      <SmsNoteLine note={sms.get(c.id)?.note} />
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">{c.phone ?? "—"}</TableCell>
                     {collectedBy && (
@@ -160,7 +172,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
                         {c.collectorName}
                       </TableCell>
                     )}
-                    {(hasActions || canSend) && (
+                    {(hasActions || canInvite) && (
                       <TableCell>
                         <ContributorActions
                           slug={event.slug}
@@ -168,9 +180,9 @@ export default async function GuestsPage({ params, searchParams }: Props) {
                           contributor={c}
                           may={c.may}
                           collectors={moveTo}
-                          sms={
-                            canSend && c.collectorId === me.userId
-                              ? { noReminders: sms?.get(c.id)?.noReminders ?? false }
+                          messaging={
+                            mine.includes(c.id)
+                              ? { ways, noReminders: sms.get(c.id)?.noReminders ?? false }
                               : undefined
                           }
                         />
@@ -191,6 +203,8 @@ export default async function GuestsPage({ params, searchParams }: Props) {
           </CardContent>
         </Card>
       )}
+
+      {canInvite && <ChosenGuestsBar slug={event.slug} ways={ways} />}
     </>
   );
 }
