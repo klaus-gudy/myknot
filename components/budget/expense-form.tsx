@@ -55,7 +55,7 @@ export function ExpenseForm({ slug, items, onSaved }: { slug: string; items: Ite
         <FormField
           id="amount"
           label="Amount in shillings (TZS)"
-          inputMode="numeric"
+          amount
           placeholder="500,000"
           defaultValue={failed?.amount}
           error={failed?.amountError}
