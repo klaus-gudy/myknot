@@ -1,4 +1,4 @@
-import { AccessDialog } from "@/components/committee/access-dialog";
+import { MemberMenu } from "@/components/committee/member-menu";
 import { InviteDialog } from "@/components/committee/invite-dialog";
 import { RevokeInviteButton } from "@/components/committee/revoke-invite-button";
 import { PageHeading } from "@/components/event/page-heading";
@@ -19,10 +19,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { listCollectors } from "@/lib/collectors";
 import { formatTime } from "@/lib/dates";
 import { getEventContext } from "@/lib/event-context";
 import { listPendingInvitations } from "@/lib/invitations";
-import { WITH_ROLES, roleNames, rolesOf, visibleExtras } from "@/lib/member-roles";
+import { WITH_ROLES, memberPermissions, roleNames, rolesOf, visibleExtras } from "@/lib/member-roles";
 import { formatPhone } from "@/lib/phone";
 import {
   PERMISSIONS,
@@ -48,10 +49,12 @@ export default async function CommitteePage({ params }: PageProps<"/e/[slug]/com
   const phoneOf = (m: { userId: string; user: { phone: string } }) =>
     m.userId === session.userId || can(me, "see_member_phones") ? formatPhone(m.user.phone) : null;
   const canManageRoles = can(me, "manage_member_roles");
-  const canChangeAccess = canManagePermissions || canManageRoles;
+  const canRemove = can(me, "remove_members");
+  const canAct = canManagePermissions || canManageRoles || canRemove;
+  const canMove = can(me, "move_guests") && can(me, "move_contributors");
   const mine = PERMISSIONS.filter((p) => can(me, p));
 
-  const [members, roles] = await Promise.all([
+  const [members, roles, collected, collectors] = await Promise.all([
     prisma.membership.findMany({
       // Without the permission, only the member themselves is read.
       where: { eventId: event.id, status: "ACTIVE", ...(!seesMembers && { userId: session.userId }) },
@@ -62,7 +65,11 @@ export default async function CommitteePage({ params }: PageProps<"/e/[slug]/com
       orderBy: { joinedAt: "asc" },
     }),
     prisma.role.findMany({ where: { eventId: event.id } }),
+    canRemove ? prisma.contributor.groupBy({ by: ["collectorId"], where: { eventId: event.id }, _count: true }) : [],
+    canRemove && canMove ? Promise.all([listCollectors(event.id, "guests"), listCollectors(event.id)]) : null,
   ]);
+  // Those who can have anyone, whichever list they are on.
+  const receivers = collectors && collectors[0].filter((a) => collectors[1].some((b) => a.userId === b.userId));
   roles.sort(compareRoles);
   const invitations = seesInvites
     ? await listPendingInvitations(event.id, can(me, "see_all_invitations") ? undefined : session.userId)
@@ -134,7 +141,7 @@ export default async function CommitteePage({ params }: PageProps<"/e/[slug]/com
                     <TableHead className="hidden lg:table-cell">Phone</TableHead>
                     <TableHead>Roles</TableHead>
                     <TableHead className="hidden text-right lg:table-cell">Joined</TableHead>
-                    {canChangeAccess && <TableHead className="w-0"><span className="sr-only">Access</span></TableHead>}
+                    {canAct && <TableHead className="w-0"><span className="sr-only">Actions</span></TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -165,16 +172,24 @@ export default async function CommitteePage({ params }: PageProps<"/e/[slug]/com
                       <TableCell className="hidden text-right text-muted-foreground lg:table-cell">
                         {formatTime(m.joinedAt)}
                       </TableCell>
-                      {canChangeAccess && (
+                      {canAct && (
                         <TableCell className="text-right">
                           {m.userId !== event.ownerId && m.userId !== session.userId && (
-                            <AccessDialog
+                            <MemberMenu
                               slug={event.slug}
                               member={{
                                 id: m.id,
                                 name: m.user.name ?? phoneOf(m) ?? "this member",
                                 roleIds: m.roles.map(({ role }) => role.id),
                               }}
+                              remove={
+                                canRemove && canAssignRole(me, memberPermissions(m))
+                                  ? {
+                                      people: collected.find((c) => c.collectorId === m.userId)?._count ?? 0,
+                                      receivers: receivers?.filter((r) => r.userId !== m.userId) ?? null,
+                                    }
+                                  : null
+                              }
                               roles={canManageRoles ? roleChoices : null}
                               extras={
                                 canManagePermissions
