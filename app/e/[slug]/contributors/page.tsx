@@ -9,7 +9,7 @@ import { PageHeading } from "@/components/event/page-heading";
 import { ListFilter } from "@/components/list-filter";
 import { ListFooter } from "@/components/list-footer";
 import { ListSearch } from "@/components/list-search";
-import { SendSmsButton } from "@/components/messages/sms-dialog";
+import { SendSmsButton } from "@/components/messages/message-dialog";
 import { SmsNoteLine } from "@/components/messages/sms-note-line";
 import { SortHeading, ariaSort } from "@/components/sort-heading";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -55,7 +55,7 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
         {can(me, "share_pledge_link") && (
           <MyLinkDialog slug={event.slug} eventName={event.name} code={await findOwnLinkCode(event.id, me.userId)} />
         )}
-        {canSend && <SendSmsButton slug={event.slug} list="contributors" />}
+        {canSend && <SendSmsButton slug={event.slug} />}
         {canAdd && <AddContributorButton slug={event.slug} />}
       </div>
     </div>
@@ -205,9 +205,9 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
                           contributor={c}
                           may={c.may}
                           collectors={moveTo}
-                          sms={
+                          messaging={
                             canSend && c.collectorId === me.userId
-                              ? { noReminders: sms?.get(c.id)?.noReminders ?? false }
+                              ? { ways: ["SMS"], noReminders: sms?.get(c.id)?.noReminders ?? false }
                               : undefined
                           }
                         />
