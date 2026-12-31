@@ -114,6 +114,7 @@ describe("a collector", () => {
       pledgedBy: 1,
       owedBy: 1,
       byMember: null,
+      byGroup: null,
     });
   });
 
