@@ -30,7 +30,7 @@ test("every change to contributions clears what is kept about that event, and on
   const changes: Record<string, () => Promise<unknown>> = {
     adding: () => createContributor(event.slug, undefined, form(person)),
     addingGuest: () => createGuest(event.slug, undefined, form({ name: "Juma", phone: "0712 000 004" })),
-    editing: () => updateContributor(event.slug, asha.id, undefined, form({ ...person, phone: "" })),
+    editing: () => updateContributor(event.slug, asha.id, undefined, form({ ...person, phone: "", reason: "Changed" })),
     moving: () => moveContributor(event.slug, asha.id, owner.id),
     deleting: () => deleteContributor(event.slug, spare.id),
     importing: () => importContributors(event.slug, "Name,Phone\nZawadi,0712000003"),
