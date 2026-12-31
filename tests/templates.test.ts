@@ -510,7 +510,7 @@ describe("by itself", () => {
 
   test.each([
     ["the rule is turned off", async () => prisma.messageRule.updateMany({ data: { active: false } }), "turned_off"],
-    ["the wedding is cancelled", async () => prisma.event.updateMany({ data: { cancelledAt: new Date() } }), "event_cancelled"],
+    ["the wedding is cancelled", async () => prisma.event.updateMany({ data: { status: "CANCELLED" } }), "event_cancelled"],
     ["they said no", async () => prisma.contributor.updateMany({ data: { noRemindersAt: new Date() } }), "no_reminders"],
   ])("what is waiting stops when %s", async (_, change, problem) => {
     await rule("payment_recorded");
@@ -570,7 +570,7 @@ describe("wedding details", () => {
       weddingDate: new Date("2030-06-12"),
       target: 20_000_000,
       language: "EN",
-      cancelledAt: null,
+      status: "COLLECTING",
     });
     const bad = { weddingDate: "2030-02-31", target: "lots", venue: "a".repeat(81) };
     expect(await saveDetails(world.slug, undefined, form(bad))).toMatchObject({
