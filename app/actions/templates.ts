@@ -5,10 +5,13 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireId, requirePermission } from "@/lib/action-context";
 import { Prisma } from "@/lib/generated/prisma/client";
+import { differences, record } from "@/lib/history";
 import { OWN_AUDIENCES } from "@/lib/messages/audiences";
 import { isUsable, loadTemplate, saveText, templateRow } from "@/lib/messages/templates";
-import { MAX_DAYS, TRIGGERS, audiencesFor, isTrigger } from "@/lib/messages/triggers";
+import { MAX_DAYS, TRIGGERS, audiencesFor, isTrigger, ruleTime } from "@/lib/messages/triggers";
 import { prisma } from "@/lib/prisma";
+
+const templateName = async (eventId: string, key: string) => (await loadTemplate(eventId, key))?.name;
 
 const requireEditor = (slug: string) => requirePermission(slug, "edit_templates", "edit message templates");
 
@@ -24,6 +27,10 @@ export async function saveTemplateText(
   if (language !== "SW" && language !== "EN") throw new Error("Invalid language");
   if ((body !== null && typeof body !== "string") || !Number.isInteger(from)) throw new Error("Invalid text");
   const refused = await saveText(event.id, me.userId, requireId(key, "template"), language, body, from);
+  if (!refused) {
+    const changes = [{ what: language === "SW" ? "Kiswahili" : "English", after: body === null ? "the original again" : "a new text" }];
+    await record(prisma, { eventId: event.id, actorId: me.userId, kind: "text_changed", subject: await templateName(event.id, key), changes });
+  }
   revalidatePath(`/e/${slug}/messages`, "layout");
   return refused ?? undefined;
 }
@@ -58,13 +65,14 @@ export async function createTemplate(slug: string, _state: NewTemplateState, for
       },
     },
   });
+  await record(prisma, { eventId: event.id, actorId: me.userId, kind: "template_added", subject: name });
   revalidatePath(`/e/${slug}/messages`, "layout");
   redirect(`/e/${event.slug}/messages/templates/${key}`);
 }
 
 /** Turns a template on or off, or archives one of the event's own. Rules that use it then send nothing. */
 export async function setTemplateState(slug: string, key: string, change: "on" | "off" | "archive" | "unarchive") {
-  const { event } = await requireEditor(slug);
+  const { event, me } = await requireEditor(slug);
   const template = await loadTemplate(event.id, requireId(key, "template"));
   if (!template) throw new Error("No such template");
   if (!["on", "off", "archive", "unarchive"].includes(change)) throw new Error("Invalid change");
@@ -74,16 +82,20 @@ export async function setTemplateState(slug: string, key: string, change: "on" |
     where: { id: row!.id, eventId: event.id },
     data: change === "on" || change === "off" ? { active: change === "on" } : { archivedAt: change === "archive" ? new Date() : null },
   });
+  const now = { on: "turned on", off: "turned off", archive: "archived", unarchive: "brought back" }[change];
+  await record(prisma, { eventId: event.id, actorId: me.userId, kind: "template_state", subject: template.name, changes: [{ what: "Now", after: now }] });
   revalidatePath(`/e/${slug}/messages`, "layout");
 }
 
 const requireRules = (slug: string) => requirePermission(slug, "manage_message_rules", "change automatic messages");
 
+const ruleText = ({ trigger, days }: { trigger: string; days: number }) => (isTrigger(trigger) ? ruleTime(trigger, days) : trigger);
+
 export type RuleState = { status: "error"; error: string } | { status: "saved" } | undefined;
 
 /** Adds a message that is sent by itself. */
 export async function addRule(slug: string, _state: RuleState, formData: FormData): Promise<RuleState> {
-  const { event } = await requireRules(slug);
+  const { event, me } = await requireRules(slug);
   const failed = (error: string): RuleState => ({ status: "error", error });
   const trigger = formData.get("trigger");
   if (!isTrigger(trigger)) return failed("Choose when it is sent.");
@@ -103,18 +115,34 @@ export async function addRule(slug: string, _state: RuleState, formData: FormDat
     if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
     return failed("This one is already there.");
   }
+  const changes = [{ what: "Sent", after: ruleTime(trigger, days) }];
+  await record(prisma, { eventId: event.id, actorId: me.userId, kind: "rule_added", subject: template.name, changes });
   revalidatePath(`/e/${slug}/messages/automatic`);
   return { status: "saved" };
 }
 
 export async function setRuleActive(slug: string, ruleId: string, active: boolean) {
-  const { event } = await requireRules(slug);
-  await prisma.messageRule.updateMany({ where: { id: requireId(ruleId, "rule"), eventId: event.id }, data: { active: active === true } });
+  const { event, me } = await requireRules(slug);
+  const where = { id: requireId(ruleId, "rule"), eventId: event.id };
+  const rule = await prisma.messageRule.findFirst({ where });
+  if (rule) {
+    await prisma.messageRule.updateMany({ where, data: { active: active === true } });
+    const onOff = (on: boolean) => (on ? "on" : "off");
+    const changes = differences([{ what: ruleText(rule), before: onOff(rule.active), after: onOff(active === true) }]);
+    const subject = await templateName(event.id, rule.templateKey);
+    if (changes.length > 0) await record(prisma, { eventId: event.id, actorId: me.userId, kind: "rule_changed", subject, changes });
+  }
   revalidatePath(`/e/${slug}/messages/automatic`);
 }
 
 export async function deleteRule(slug: string, ruleId: string) {
-  const { event } = await requireRules(slug);
-  await prisma.messageRule.deleteMany({ where: { id: requireId(ruleId, "rule"), eventId: event.id } });
+  const { event, me } = await requireRules(slug);
+  const where = { id: requireId(ruleId, "rule"), eventId: event.id };
+  const rule = await prisma.messageRule.findFirst({ where });
+  if (rule && (await prisma.messageRule.deleteMany({ where })).count > 0) {
+    const subject = await templateName(event.id, rule.templateKey);
+    const changes = [{ what: "Sent", before: ruleText(rule) }];
+    await record(prisma, { eventId: event.id, actorId: me.userId, kind: "rule_deleted", subject, changes });
+  }
   revalidatePath(`/e/${slug}/messages/automatic`);
 }
