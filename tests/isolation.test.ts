@@ -113,6 +113,7 @@ describe("what a member sees", () => {
     ["see_budget_totals", {}, []],
     ["see_templates", {}, ["Messages"]],
     ["see_all_totals", { pledged: 120_000 }, []],
+    ["remove_members", {}, []],
   ])("%s opens its own module and no other", async (permission, opened, menu) => {
     await give(world.viewer, permission);
     expect(await everything(world.viewer)).toEqual({ ...NOTHING, ...opened });
@@ -163,6 +164,18 @@ test("messages: nobody at first, then to their own people, then to everyone", as
   expect(await seen(world.neema)).toEqual(BOTH);
 });
 
+test("the history has no page without its permission, and then tells about everyone", async () => {
+  const opens = async (user: User) => {
+    await signInAs(user);
+    return (await orNone(requireView(world.event.slug, "see_history"))) !== null;
+  };
+  for (const user of [world.neema, world.juma, world.viewer]) expect(await opens(user)).toBe(false);
+  expect(await opens(world.owner)).toBe(true);
+  await give(world.viewer, "see_history");
+  expect(await opens(world.viewer)).toBe(true);
+  expect(await everything(world.viewer)).toMatchObject({ contributors: BOTH, payments: BOTH });
+});
+
 describe("one module without the other", () => {
   test("contributors without payments tell nothing about what was paid, not even by their order", async () => {
     await give(world.viewer, "see_all_contributors");
@@ -205,7 +218,7 @@ describe("one module without the other", () => {
 });
 
 describe("called directly, for someone else's person", () => {
-  const edit = (id: string) => updateContributor(world.event.slug, id, undefined, form({ name: "Changed", phone: "0719 000 000" }));
+  const edit = (id: string) => updateContributor(world.event.slug, id, undefined, form({ name: "Changed", phone: "0719 000 000", reason: "Changed" }));
   const record = (id: string) => recordPayment(world.event.slug, id, crypto.randomUUID(), undefined, form({ amount: "5,000" }));
   const cancel = (id: string) => voidPayment(world.event.slug, id, undefined, form({ reason: "Not mine" }));
   const snapshot = async () => ({
