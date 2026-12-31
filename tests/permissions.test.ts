@@ -124,6 +124,7 @@ test("what comes with a permission stays in its module, except where someone has
   ).map((c) => c.permission);
   expect(crossing).toEqual([
     "see_history",
+    "manage_groups",
     "record_own_payments",
     "record_all_payments",
     "send_sms",
