@@ -24,6 +24,11 @@ export const KINDS = {
     pledge_by_link: (s) => `${s} pledged through a link`,
     messages_off: (s) => `Stopped messages to ${s}`,
     messages_on: (s) => `Allowed messages to ${s} again`,
+    person_off: (s) => `Made ${s} inactive`,
+    person_on: (s) => `Made ${s} active again`,
+    group_added: (s) => `Added the group ${s}`,
+    group_renamed: (s) => `Renamed the group ${s}`,
+    group_deleted: (s) => `Deleted the group ${s}`,
     people_imported: () => "Imported people",
   }),
   ...area("Payments", {
