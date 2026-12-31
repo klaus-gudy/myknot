@@ -42,6 +42,17 @@ function readContributorForm(formData: FormData) {
   return { values, ...checkContributor(values) };
 }
 
+const GROUP_GONE = "This group is gone. Choose another.";
+
+/** The group chosen in the form: null for none, undefined if the form didn't ask. An error if this event has no such group. */
+async function readGroup(eventId: string, formData: FormData) {
+  const typed = formData.get("group");
+  if (typed === null) return { group: undefined };
+  if (!typed) return { group: null };
+  const group = await prisma.group.findFirst({ where: { id: requireId(typed, "group"), eventId }, select: { id: true, name: true } });
+  return group ? { group } : { error: GROUP_GONE };
+}
+
 /**
  * Whether saving failed because the event already has this phone. The database
  * decides, so two people saving the same number at once can't both succeed.
@@ -105,6 +116,8 @@ async function createPerson(
   if (!data) return { status: "error", fieldErrors, values };
   const needed = missing(data);
   if (needed) return { status: "error", fieldErrors: needed, values };
+  const { group, error: groupError } = await readGroup(event.id, formData);
+  if (groupError) return { status: "error", fieldErrors: {}, formError: groupError, values };
 
   let created: { id: string };
   try {
@@ -112,6 +125,7 @@ async function createPerson(
       const person = await tx.contributor.create({
         data: {
           ...data,
+          groupId: group?.id,
           eventId: event.id,
           createdById: session.userId,
           collectorId: session.userId,
@@ -123,7 +137,7 @@ async function createPerson(
         kind: "person_added",
         subject: person.name,
         contributorId: person.id,
-        changes: differences([{ what: "Pledge", after: data.pledgeAmount }]),
+        changes: differences([{ what: "Pledge", after: data.pledgeAmount }, { what: "Group", after: group?.name }]),
       });
       return person;
     });
@@ -157,6 +171,9 @@ export async function updateContributor(
   const typed = formData.get("language");
   const language = typed === null ? undefined : typed === "SW" || typed === "EN" ? typed : null;
 
+  const { group, error: groupError } = await readGroup(event.id, formData);
+  if (groupError) return { status: "error", fieldErrors: {}, formError: groupError, values };
+
   const own = { AND: [{ id }, contributorsIn(event.id, people)] };
   // Those already without both stay as they are, but nobody is made unreachable.
   if (!data.phone && data.pledgeAmount === 0) {
@@ -175,14 +192,17 @@ export async function updateContributor(
   try {
     const done = await prisma.$transaction((tx) =>
       changeContributions(tx, event.id, people, id, async () => {
-        const before = await tx.contributor.findUniqueOrThrow({ where: { id } });
+        const before = await tx.contributor.findUniqueOrThrow({ where: { id }, include: { group: true } });
         pledgedBefore = before.pledgeAmount;
         const newPledge = before.pledgeAmount !== data.pledgeAmount;
         // Only a pledge that was there needs a reason to change.
         const wrongReason = newPledge && pledgedBefore > 0 ? reasonError(reason) : undefined;
         if (wrongReason) return { wrongReason, count: 0 };
 
-        const { count } = await tx.contributor.updateMany({ where: { id, eventId: event.id }, data: { ...data, language } });
+        const { count } = await tx.contributor.updateMany({
+          where: { id, eventId: event.id },
+          data: { ...data, language, groupId: group === undefined ? undefined : (group?.id ?? null) },
+        });
         const about = { eventId: event.id, actorId: session.userId, subject: data.name, contributorId: id };
         const edited = differences([
           { what: "Name", before: before.name, after: data.name },
@@ -191,6 +211,7 @@ export async function updateContributor(
             ? [{ what: "Phone number", after: !data.phone ? "removed" : before.phone ? "changed" : "added" }]
             : []),
           ...(language !== undefined ? [{ what: "Language", before: before.language, after: language }] : []),
+          ...(group !== undefined ? [{ what: "Group", before: before.group?.name, after: group?.name }] : []),
         ]);
         if (edited.length > 0) await record(tx, { ...about, kind: "person_edited", changes: edited });
         if (newPledge) {
@@ -257,6 +278,24 @@ export async function deleteContributor(
     }
     throw error;
   }
+  contributionsChanged(event.id);
+}
+
+/** Takes someone off the lists and out of messages, or puts them back. What they pledged and paid still counts. */
+export async function setInactive(slug: string, contributorId: string, off: boolean) {
+  const { session, event, people } = await requirePeople(slug, editablePeople, "change this person");
+  const id = requireId(contributorId, "contributor");
+  const inactive = off === true;
+  await prisma.$transaction(async (tx) => {
+    const { count } = await tx.contributor.updateMany({
+      where: { AND: [{ id, inactiveAt: inactive ? null : { not: null } }, contributorsIn(event.id, people)] },
+      data: { inactiveAt: inactive ? new Date() : null },
+    });
+    if (count === 0) return;
+    const { name } = await tx.contributor.findUniqueOrThrow({ where: { id } });
+    const kind = inactive ? "person_off" : "person_on";
+    await record(tx, { eventId: event.id, actorId: session.userId, kind, subject: name, contributorId: id });
+  });
   contributionsChanged(event.id);
 }
 
