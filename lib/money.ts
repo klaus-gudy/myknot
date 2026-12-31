@@ -14,6 +14,16 @@ export function parseAmount(input: string): number | null {
   return amount <= MAX_AMOUNT ? amount : null;
 }
 
+/**
+ * Puts commas into an amount while it is typed: "50000" → "50,000". Leaves
+ * anything with other characters alone, as "1.5" without its dot would be 15.
+ */
+export function groupThousands(typed: string): string {
+  if (!/^[\d,\s]*$/.test(typed)) return typed;
+  const digits = typed.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+  return digits.replace(/\B(?=(\d{3})+$)/g, ",");
+}
+
 const amountFormat = new Intl.NumberFormat("en");
 
 /** 50000 → "TZS 50,000" */
