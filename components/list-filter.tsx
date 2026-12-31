@@ -27,7 +27,7 @@ export function ListFilter({
         if (choice) startTransition(() => router.push(choice.href, { scroll: false }))
       }}
     >
-      <SelectTrigger aria-label={label} aria-busy={pending} className="w-full sm:w-52">
+      <SelectTrigger aria-label={label} aria-busy={pending} className="min-w-36 flex-1 sm:w-44 sm:flex-none">
         <SelectValue />
       </SelectTrigger>
       <SelectContent align="start">
