@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { WITH_ROLES, memberPermissions, roleNames, rolesOf } from "@/lib/member-roles";
-import { DEFAULT_ROLES, OWNER_ROLE_NAME } from "@/lib/permissions";
+import { permissionsWhenArchived } from "@/lib/event-status";
+import { DEFAULT_ROLES, OWNER_ROLE_NAME, PERMISSIONS } from "@/lib/permissions";
 
 function slugify(name: string): string {
   const base = name
@@ -52,7 +53,8 @@ export async function createEventWithOwner(ownerId: string, name: string) {
  * Loads an event by slug together with the user's membership in it. Returns
  * null unless the user is an active member, so callers cannot read events
  * they do not belong to. `me` is what they may do: check it with `can`, never
- * one role's own list, which leaves out their other roles and their extras.
+ * one role's own list, which leaves out their other roles and their extras. Nobody
+ * may change anything in an archived event.
  */
 export async function getEventForMember(slug: string, userId: string) {
   const event = await prisma.event.findUnique({
@@ -68,6 +70,8 @@ export async function getEventForMember(slug: string, userId: string) {
   if (!event || !membership) return null;
 
   const isOwner = event.ownerId === userId;
+  const archived = event.status === "ARCHIVED";
+  const permissions = memberPermissions(membership);
   return {
     event: {
       id: event.id,
@@ -76,12 +80,18 @@ export async function getEventForMember(slug: string, userId: string) {
       ownerId: event.ownerId,
       smsLimit: event.smsLimit,
       target: event.target,
+      status: event.status,
+      weddingDate: event.weddingDate,
+      contributionDeadline: event.contributionDeadline,
     },
     membership,
     /** Names, for showing. */
     roleNames: roleNames(rolesOf(membership)),
     isOwner,
-    me: { userId, isOwner, permissions: memberPermissions(membership) },
+    // The owner passes every check, so in an archived event they count as someone who may see everything.
+    me: archived
+      ? { userId, isOwner: false, permissions: permissionsWhenArchived(isOwner ? PERMISSIONS : permissions) }
+      : { userId, isOwner, permissions },
   };
 }
 
