@@ -136,7 +136,8 @@ export async function submitPledge(
     });
     const before = added.count === 0 ? await tx.contributor.findUnique({ where: { eventId_phone: person } }) : null;
     if (added.count === 0) {
-      await tx.contributor.updateMany({ where: person, data: { pledgeAmount: data.amount } });
+      // Whoever pledges takes part again.
+      await tx.contributor.updateMany({ where: person, data: { pledgeAmount: data.amount, inactiveAt: null } });
     }
     const { id, name, pledgeRequests } = await tx.contributor.findUniqueOrThrow({
       where: { eventId_phone: person },
