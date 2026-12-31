@@ -1,6 +1,6 @@
 # 016: Invite guests to pledge
 
-- **Status:** approved (no owner review)
+- **Status:** done
 - **Phase:** 4k
 - **Created:** 2026-12-31
 
@@ -36,13 +36,14 @@ Verified in the code:
 | 7 | Asking someone again within 7 days? | Possible one by one. Several at once leaves them out and says how many | As SMS do now | As recommended (chosen by Claude) |
 | 8 | What counts as invited in WhatsApp? | That the chat was opened. The page says "Opened in WhatsApp" | WhatsApp doesn't tell whether it was sent | As recommended (chosen by Claude) |
 | 9 | "Send SMS" on Guests? | Becomes "Invite to pledge". Contributors keeps "Send SMS" | Two buttons for the same thing would confuse | As recommended (chosen by Claude) |
+| 10 | Who may mark a guest "Don't message"? | Also those who only invite on WhatsApp, for their own guests | Whoever asks people must be able to respect a no. Before, it took `send_sms` | As recommended (chosen by Claude) |
 
 ## Proposed change
 
 - **Data:** `MessageChannel` gets `WHATSAPP`. Opening a chat adds a `Message` with the exact text, without a phone, that uses 0 SMS.
 - **Permissions:** none new; see decision 5.
 - **Screens:**
-  - Guests: "Invite to pledge" at the top for everyone who is due, first in the menu of one's own guests, and in a bar at the bottom once someone is ticked.
+  - Guests: "Invite all" at the top for everyone who is due ("Invite all mine" for those who also see others' guests), first in the menu of one's own guests, and in a bar at the bottom once someone is ticked.
   - The dialog has the way to send, the message, the language and a preview. For several people on WhatsApp it goes through them one by one, with "Skip".
   - Under a guest's name: "Opened in WhatsApp today".
   - Messages → Sent shows these too.
@@ -64,15 +65,15 @@ WhatsApp sent by myknot itself, inviting other members' guests, a link that alre
 
 ## Acceptance checks
 
-- [ ] 1. "Invite to pledge" in a guest's menu opens WhatsApp with the right number and text, and the guest shows that
-- [ ] 2. Several ticked guests are invited together, by SMS at once or on WhatsApp one by one; the ticks stay while paging and searching
-- [ ] 3. The button at the top does it for everyone who is due
-- [ ] 4. Guests asked in the last 7 days, without a phone, or who said no are left out of several, and counted
-- [ ] 5. Someone who pledged meanwhile is skipped
-- [ ] 6. The text has the member's own link once myknot has a public address; a member without a link gets one
-- [ ] 7. WhatsApp uses no SMS and works in an event without any
-- [ ] 8. SMS take `send_sms`, WhatsApp takes `share_pledge_link`; nobody reaches another member's or another event's guests
-- [ ] 9. It works at 375px
+- [x] 1. "Invite to pledge" in a guest's menu opens WhatsApp with the right number and text, and the guest shows that
+- [x] 2. Several ticked guests are invited together, by SMS at once or on WhatsApp one by one; the ticks stay while paging and searching
+- [x] 3. The button at the top does it for everyone who is due
+- [x] 4. Guests asked in the last 7 days, without a phone, or who said no are left out of several, and counted
+- [x] 5. Someone who pledged meanwhile is skipped
+- [x] 6. The text has the member's own link once myknot has a public address; a member without a link gets one
+- [x] 7. WhatsApp uses no SMS and works in an event without any
+- [x] 8. SMS take `send_sms`, WhatsApp takes `share_pledge_link`; nobody reaches another member's or another event's guests
+- [x] 9. It works at 375px
 
 ## Slices
 
@@ -81,8 +82,13 @@ WhatsApp sent by myknot itself, inviting other members' guests, a link that alre
 - **Result:** a member invites one, several or all of their guests, by SMS or from their own WhatsApp.
 - **Touches:** schema, `lib/messages/`, `app/actions/{messages,pledges}.ts`, the Guests page, the SMS dialog, Messages → Sent
 - **Checks:** all
-- **Status:** planned
+- **Status:** done
 
 ## Build notes
 
-Filled in while building: surprises, and changes from the plan.
+- `share_pledge_link` brings seeing one's own contributors but not one's guests, so WhatsApp also takes seeing one's guests (`mayUseWhatsApp`).
+- The link is made only once `APP_URL` is a public address. Before that no text would use it.
+- A second click on the same chat within a minute isn't kept, as it would count as the next reminder.
+- The ticks are remembered in `guests/layout.tsx`, because a page is made anew for each search and page number.
+- Check 6 is confirmed by tests with a made-up public address. It can't be tried for real before Launch.
+- In the browser the WhatsApp link was stopped before it opened, so its address and text were checked and WhatsApp itself was not.
