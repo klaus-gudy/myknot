@@ -22,7 +22,7 @@ export default async function ImportsPage({ params }: PageProps<"/e/[slug]/impor
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <PageHeading title="Imports" description={seesAll ? "Lists that members imported." : "Lists you imported."} />
-        {canImport && <AddGuestsMenu slug={event.slug} canAdd={false} canImport />}
+        {canImport && <AddGuestsMenu slug={event.slug} canAdd={false} groups={[]} canImport />}
       </div>
 
       {total === 0 ? (
