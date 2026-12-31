@@ -1,6 +1,6 @@
 # Roadmap
 
-**Now:** Phases 0 to 4e are done. Phase 4f, importing from contacts, is built and waits for a try on real phones ([009](tickets/009-import-from-contacts.md)). Phase 4g, a page for guests (then called leads), is done ([010](tickets/010-people-not-pledged-yet.md)). Phase 4h, everyone sees only their own data, is done ([011](tickets/011-own-data-only.md)). Phase 4i, reminding guests to pledge: SMS is built and waits for a first real one ([013](tickets/013-messages-sent-by-myknot.md)); WhatsApp from the member's own phone is part of phase 4k. Phase 4j, message templates and automatic messages, is done ([014](tickets/014-message-templates.md)); a Swahili speaker still has to read the texts. Phase 5, Budget, is done ([015](tickets/015-budget.md)). Phase 4k, inviting guests to pledge, is being built ([016](tickets/016-invite-guests-to-pledge.md)). Next is phase 7, Launch, which starts with `/analyze-ticket`, unless the owner first wants what follows in the build order of 014. There is no phase 6: it was Tasks, which the owner dropped.
+**Now:** Phases 0 to 4e are done. Phase 4f, importing from contacts, is built and waits for a try on real phones ([009](tickets/009-import-from-contacts.md)). Phase 4g, a page for guests (then called leads), is done ([010](tickets/010-people-not-pledged-yet.md)). Phase 4h, everyone sees only their own data, is done ([011](tickets/011-own-data-only.md)). Phase 4i, reminding guests to pledge: SMS is built and waits for a first real one ([013](tickets/013-messages-sent-by-myknot.md)); WhatsApp from the member's own phone is part of phase 4k. Phase 4j, message templates and automatic messages, is done ([014](tickets/014-message-templates.md)); a Swahili speaker still has to read the texts. Phase 5, Budget, is done ([015](tickets/015-budget.md)). Phase 4k, inviting guests to pledge, is built ([016](tickets/016-invite-guests-to-pledge.md)). Next is phase 7, Launch, which starts with `/analyze-ticket`, unless the owner first wants what follows in the build order of 014. There is no phase 6: it was Tasks, which the owner dropped.
 
 Status words: `planned`, `in progress`, `done`. A phase is done only when every line under "Done when" has been checked in the running app or by a test. The order after phase 2 is a proposal.
 
@@ -86,7 +86,7 @@ Ticket: [011-own-data-only](tickets/011-own-data-only.md). Its acceptance checks
 
 Outcome: each member asks their own guests for a pledge in a few taps, and sees who was asked and when.
 
-Tickets: [013-messages-sent-by-myknot](tickets/013-messages-sent-by-myknot.md) for SMS, and [012-guest-reminders](tickets/012-guest-reminders.md) for WhatsApp, a draft. Their acceptance checks are the finish line. The pledge link in a reminder opens for guests only after phase 7 puts myknot online.
+Tickets: [013-messages-sent-by-myknot](tickets/013-messages-sent-by-myknot.md) for SMS, and [012-guest-reminders](tickets/012-guest-reminders.md) for WhatsApp, closed in favour of phase 4k. Their acceptance checks are the finish line. The pledge link in a reminder opens for guests only after phase 7 puts myknot online.
 
 ## Phase 4j: Message templates (done)
 
@@ -94,7 +94,7 @@ Outcome: the committee writes its own messages in English and Swahili, and mykno
 
 Ticket: [014-message-templates](tickets/014-message-templates.md). Its acceptance checks are the finish line, and its build order says what comes next: the goal and notices, WhatsApp, email.
 
-## Phase 4k: Invite guests to pledge (in progress)
+## Phase 4k: Invite guests to pledge (done)
 
 Outcome: a member invites one, several or all of their guests in one go, with their own pledge link.
 
