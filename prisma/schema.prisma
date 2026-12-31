@@ -87,6 +87,7 @@ model Event {
   memberships      Membership[]
   invitations      Invitation[]
   contributors     Contributor[]
+  groups           Group[]
   payments         Payment[]
   pledgeLinks      PledgeLink[]
   pledgeRequests   PledgeRequest[]
@@ -222,6 +223,9 @@ model Contributor {
   noRemindersAt DateTime?
   // The language they are written to in. Null = the event's.
   language      MessageLanguage?
+  groupId       String?
+  // Set when they no longer take part. They leave the lists and get no messages; their money still counts.
+  inactiveAt    DateTime?
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 
@@ -229,6 +233,7 @@ model Contributor {
   createdBy      User?           @relation("ContributorCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   collector      User?           @relation("ContributorCollector", fields: [collectorId], references: [id], onDelete: SetNull)
   payments       Payment[]
+  group          Group?          @relation(fields: [groupId], references: [id], onDelete: SetNull)
   // What was sent for them through pledge links.
   pledgeRequests PledgeRequest[]
   messages       Message[]
@@ -237,6 +242,20 @@ model Contributor {
   // Also keeps one person from being counted twice. Rows without a phone are exempt.
   @@unique([eventId, phone])
   @@index([eventId, collectorId])
+  @@index([groupId])
+}
+
+// People who belong together: family, friends, colleagues. Someone is in one at most.
+model Group {
+  id        String   @id @default(cuid())
+  eventId   String
+  name      String
+  createdAt DateTime @default(now())
+
+  event  Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  people Contributor[]
+
+  @@unique([eventId, name])
 }
 
 // Money received from a contributor. Never edited or deleted: a wrong payment
