@@ -324,10 +324,10 @@ test("a Treasurer sees everyone's people and payments, and records for them, but
 test("an import is kept without names, and one that changed nothing isn't", async () => {
   await signInAs(world.neema);
   const list = "New One\t0713000001\t\nNeema Guest\t0712000002\t9000\nJuma Payer\t0712000003\t1";
-  expect(await importContributors(world.event.slug, list)).toEqual({ added: 1, filled: 1, left: 1 });
-  expect(await importContributors(world.event.slug, list)).toEqual({ added: 0, filled: 0, left: 3 });
+  expect(await importContributors(world.event.slug, list)).toEqual({ added: 1, filled: 1, updated: 0, left: 1 });
+  expect(await importContributors(world.event.slug, list)).toEqual({ added: 0, filled: 0, updated: 0, left: 3 });
   expect(await prisma.import.findMany()).toMatchObject([
-    { eventId: world.event.id, importedById: world.neema.id, added: 1, filled: 1, left: 1 },
+    { eventId: world.event.id, importedById: world.neema.id, added: 1, filled: 1, updated: 0, left: 1 },
   ]);
   expect((await listImports((await createEvent("Other")).event.id, undefined)).total).toBe(0);
 });
