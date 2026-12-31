@@ -123,6 +123,7 @@ test("what comes with a permission stays in its module, except where someone has
     combinePermissions([permission]).some((p) => moduleOf(p) !== module),
   ).map((c) => c.permission);
   expect(crossing).toEqual([
+    "see_history",
     "record_own_payments",
     "record_all_payments",
     "send_sms",
