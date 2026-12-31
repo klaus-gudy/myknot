@@ -9,6 +9,7 @@ export const PROBLEMS = {
   turned_off: "The message was turned off",
   event_cancelled: "The wedding was closed, postponed or cancelled",
   no_reminders: "They don't want messages",
+  inactive: "They are no longer active",
   not_allowed: "The member may no longer send to them",
   test_only: "Only test numbers get SMS here",
 } as const;
