@@ -376,6 +376,7 @@ model Import {
   importedById String?
   added        Int
   filled       Int // already there, and got the pledge they lacked
+  updated      Int      @default(0) // already there, and changed to what the list says
   left         Int // rows left out
   createdAt    DateTime @default(now())
 
