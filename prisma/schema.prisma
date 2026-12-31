@@ -71,8 +71,13 @@ model Event {
   bankDetails          String?
   // For people whose own language isn't known.
   language             MessageLanguage @default(SW)
-  // Nothing goes out by itself once this is set.
-  cancelledAt          DateTime?
+  location             String? // where the place is: a street, or a link to a map
+  description          String?
+  contactName          String?
+  contactPhone         String? // normalized E.164
+  paymentWays          String[]        @default([]) // see PAYMENT_WAYS in lib/messages/details.ts
+  // What it stops is in lib/event-status.ts.
+  status               EventStatus     @default(COLLECTING)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -95,6 +100,14 @@ model Event {
   sessions         Session[]
 
   @@index([ownerId])
+}
+
+enum EventStatus {
+  COLLECTING
+  CLOSED // no more pledges through links
+  POSTPONED
+  CANCELLED
+  ARCHIVED // can only be read
 }
 
 // Per-event roles (Chairperson, Secretary, Treasurer, ...). Defaults are
