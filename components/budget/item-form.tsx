@@ -51,7 +51,7 @@ export function ItemForm({
         <FormField
           id="planned"
           label="Planned amount in shillings (TZS)"
-          inputMode="numeric"
+          amount
           placeholder="3,000,000"
           defaultValue={values?.planned}
           error={failed?.plannedError}
