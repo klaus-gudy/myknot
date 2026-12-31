@@ -166,9 +166,9 @@ describe("pledging through a link", () => {
     const found = await getContributorWithPayments(world.event.id, { collectorId: world.juma.id }, id);
     expect(found).toMatchObject({
       contributor: { pledgeAmount: 20_000 },
-      pledgeRequests: [
-        { name: "Somebody Else", amount: 20_000 },
-        { name: "Somebody Else", amount: 50_000 },
+      pledgeHistory: [
+        { changes: [{ after: "TZS 20,000" }, { what: "Name typed", after: "Somebody Else" }] },
+        { changes: [{ after: "TZS 50,000" }, { what: "Name typed", after: "Somebody Else" }] },
       ],
     });
     // It reached Juma's person through Neema's link. That doesn't show them to Neema.
