@@ -1,6 +1,6 @@
 "use client"
 
-import { useActionState } from "react"
+import { useActionState, useState } from "react"
 import type { ContributorFormState } from "@/app/actions/contributors"
 import { tellMoved } from "@/components/moved-messages"
 import { AmountInput } from "@/components/amount-input"
@@ -9,6 +9,7 @@ import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/co
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/native-select"
+import type { ContributorValues } from "@/lib/contributor-input"
 
 type SaveAction = (state: ContributorFormState, formData: FormData) => Promise<ContributorFormState>
 
@@ -53,14 +54,22 @@ export function ContributorForm({
     undefined
   )
   const errors = state?.status === "error" ? state.fieldErrors : {}
-  const values = state?.status === "error" ? state.values : initial
+  // Why, once a pledge that was there becomes another.
+  const [newPledge, setNewPledge] = useState(false)
+  const values: (ContributorValues & { reason?: string }) | undefined = state?.status === "error" ? state.values : initial
   const formError = state?.status === "error" ? state.formError : undefined
   const onlyPledge = fields === "pledge"
   const needsPhone = fields === "guest"
   const needsPledge = fields === "pledged" || onlyPledge
 
   return (
-    <form action={action}>
+    <form
+      action={action}
+      onChange={(event) => {
+        const pledge = String(new FormData(event.currentTarget).get("pledge") ?? "").trim()
+        setNewPledge(!!initial?.pledge && pledge !== initial.pledge)
+      }}
+    >
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{description}</DialogDescription>
@@ -115,6 +124,21 @@ export function ContributorForm({
             />
             {pledgeNote && <FieldDescription>{pledgeNote}</FieldDescription>}
             {errors.pledge && <FieldError>{errors.pledge}</FieldError>}
+          </Field>
+        )}
+        {(newPledge || errors.reason) && (
+          <Field data-invalid={errors.reason ? true : undefined}>
+            <FieldLabel htmlFor="contributor-reason">Why does the pledge change?</FieldLabel>
+            <Input
+              id="contributor-reason"
+              name="reason"
+              placeholder="They called to add more"
+              defaultValue={values?.reason}
+              aria-invalid={errors.reason ? true : undefined}
+              autoComplete="off"
+              required
+            />
+            {errors.reason && <FieldError>{errors.reason}</FieldError>}
           </Field>
         )}
         {fields === "all" && (
