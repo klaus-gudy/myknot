@@ -16,6 +16,7 @@ export async function listImports(eventId: string, importedById: string | undefi
         id: true,
         added: true,
         filled: true,
+        updated: true,
         left: true,
         createdAt: true,
         importedBy: { select: { name: true, phone: true } },
