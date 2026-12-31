@@ -39,7 +39,13 @@ async function EventSidebar({ params }: { params: LayoutProps<"/e/[slug]">["para
 
   return (
     <AppSidebar
-      current={{ id: event.id, name: event.name, slug: event.slug, roleNames }}
+      current={{
+        id: event.id,
+        name: event.name,
+        slug: event.slug,
+        // Otherwise nobody would know why the buttons are gone.
+        roleNames: event.status === "ARCHIVED" ? "Archived, can only be read" : roleNames,
+      }}
       events={events}
       user={{ name: session.user.name, phone: formatPhone(session.user.phone) }}
       member={me}
