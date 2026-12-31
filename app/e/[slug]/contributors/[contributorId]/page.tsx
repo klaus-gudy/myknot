@@ -1,6 +1,7 @@
 import { ArrowLeft } from "lucide-react";
 import { notFound } from "next/navigation";
 import { Figure } from "@/components/contributors/figure";
+import { ActivityList } from "@/components/event/activity-list";
 import { EventLink } from "@/components/event/page-area";
 import { PageHeading } from "@/components/event/page-heading";
 import { PaymentActions, PaymentAmount, RecordedBy } from "@/components/payments/payment-parts";
@@ -15,7 +16,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { memberName } from "@/lib/collectors";
-import { formatTime } from "@/lib/dates";
 import { requirePersonView } from "@/lib/event-context";
 import { formatAmount } from "@/lib/money";
 import { pledgeStanding } from "@/lib/payment-list";
@@ -33,7 +33,7 @@ export default async function ContributorPage({ params }: Props) {
   const { event, me } = await requirePersonView(slug);
   const found = await personFor(me, event.id, contributorId);
   if (!found) notFound();
-  const { contributor, pledgeRequests, list, money } = found;
+  const { contributor, pledgeHistory, list, money } = found;
   const showsCollector = visiblePeople(me)[list] === "everyone";
   const canRecord = covers(payablePeople(me)[list], contributor);
   const canVoid = covers(voidablePayments(me), contributor);
@@ -143,31 +143,13 @@ export default async function ContributorPage({ params }: Props) {
         )}
       </Card>}
 
-      {pledgeRequests.length > 0 && (
+      {pledgeHistory.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>Pledges sent through a link</CardTitle>
-            <CardDescription>Each one replaced the pledge they had. If one is wrong, edit their pledge on {listTitle}.</CardDescription>
+            <CardTitle>Pledge history</CardTitle>
           </CardHeader>
           <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Sent</TableHead>
-                  <TableHead>Name typed</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {pledgeRequests.map((p) => (
-                  <TableRow key={p.id}>
-                    <TableCell className="whitespace-normal text-muted-foreground">{formatTime(p.createdAt)}</TableCell>
-                    <TableCell className="wrap-anywhere whitespace-normal">{p.name}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatAmount(p.amount)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <ActivityList entries={pledgeHistory} />
           </CardContent>
         </Card>
       )}
