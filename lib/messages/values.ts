@@ -42,6 +42,8 @@ export const PERSON = {
   collectorId: true,
   language: true,
   noRemindersAt: true,
+  inactiveAt: true,
+  group: { select: { name: true } },
   collector: { select: { id: true, name: true, phone: true } },
   payments: { select: { id: true, amount: true, voidedAt: true, createdAt: true } },
 } satisfies Prisma.ContributorSelect;
@@ -118,7 +120,7 @@ export async function valueReader(eventId: string, { totals: needsTotals }: { to
       guest_full_name: person.name,
       guest_phone: person.phone && formatPhone(person.phone),
       guest_email: null,
-      contributor_group: null,
+      contributor_group: person.group?.name,
       contributor_reference: null,
       preferred_language: sw ? "Kiswahili" : "English",
 
