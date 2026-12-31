@@ -13,6 +13,8 @@ import type { ContributorValues } from "@/lib/contributor-input"
 
 type SaveAction = (state: ContributorFormState, formData: FormData) => Promise<ContributorFormState>
 
+export type GroupChoice = { id: string; name: string }
+
 /**
  * What the form asks for: someone who pledged, a guest (whose phone connects them
  * to their pledge later), everything about someone, or only their pledge.
@@ -27,6 +29,7 @@ export function ContributorForm({
   pendingText,
   save,
   fields,
+  groups = [],
   initial,
   pledgeNote,
   onSaved,
@@ -37,7 +40,9 @@ export function ContributorForm({
   pendingText: string
   save: SaveAction
   fields: Fields
-  initial?: { name: string; phone: string; pledge: string; language?: "SW" | "EN" | null }
+  /** The event's groups, to choose one from. */
+  groups?: GroupChoice[]
+  initial?: { name: string; phone: string; pledge: string; groupId?: string | null; language?: "SW" | "EN" | null }
   /** Shown under the pledge. */
   pledgeNote?: string
   onSaved: () => void
@@ -139,6 +144,19 @@ export function ContributorForm({
               required
             />
             {errors.reason && <FieldError>{errors.reason}</FieldError>}
+          </Field>
+        )}
+        {!onlyPledge && groups.length > 0 && (
+          <Field>
+            <FieldLabel htmlFor="contributor-group">Group</FieldLabel>
+            <NativeSelect id="contributor-group" name="group" defaultValue={initial?.groupId ?? ""}>
+              <option value="">No group</option>
+              {groups.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </NativeSelect>
           </Field>
         )}
         {fields === "all" && (
