@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { requireId, requireMember, requirePermission } from "@/lib/action-context";
 import { getSession, setActiveEvent } from "@/lib/auth/session";
 import { generateToken, hashToken } from "@/lib/auth/tokens";
+import { memberName } from "@/lib/collectors";
+import { record } from "@/lib/history";
 import { INVITE_TTL_MS, findInvitationByToken } from "@/lib/invitations";
 import { can, canAssignRole } from "@/lib/permissions";
 import { PHONE_ERROR, formatPhone, normalizePhone } from "@/lib/phone";
@@ -93,6 +95,7 @@ export async function createInvitation(
         expiresAt: new Date(Date.now() + INVITE_TTL_MS),
       },
     });
+    await record(tx, { eventId: event.id, actorId: session.userId, kind: "member_invited", subject: role.name });
     return { replaced: theirs ? (theirs.invitedBy.name ?? "someone else") : undefined };
   });
   if (refused) {
@@ -114,9 +117,15 @@ export async function revokeInvitation(slug: string, invitationId: string) {
   const all = can(me, "cancel_all_invitations");
   if (!all && !can(me, "invite_members")) throw new Error("Not allowed to cancel invites");
   const id = requireId(invitationId, "invite");
-  await prisma.invitation.updateMany({
-    where: { id, eventId: event.id, status: "PENDING", ...(!all && { invitedById: session.userId }) },
-    data: { status: "REVOKED" },
+  await prisma.$transaction(async (tx) => {
+    const { count } = await tx.invitation.updateMany({
+      where: { id, eventId: event.id, status: "PENDING", ...(!all && { invitedById: session.userId }) },
+      data: { status: "REVOKED" },
+    });
+    if (count === 0) return;
+    const invite = await tx.invitation.findUniqueOrThrow({ where: { id }, select: { role: { select: { name: true } } } });
+    const subject = invite.role?.name ?? "a member";
+    await record(tx, { eventId: event.id, actorId: session.userId, kind: "invite_cancelled", subject });
   });
   revalidatePath(`/e/${slug}/committee`);
 }
@@ -174,6 +183,13 @@ export async function acceptInvitation(token: string) {
     await tx.user.updateMany({
       where: { id: session.userId, phoneVerifiedAt: null },
       data: { phoneVerifiedAt: new Date() },
+    });
+    await record(tx, {
+      eventId: invitation.eventId,
+      actorId: session.userId,
+      kind: "member_joined",
+      subject: memberName(session.user),
+      changes: [{ what: "Role", after: invitation.role?.name }],
     });
     return true;
   });
