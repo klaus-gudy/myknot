@@ -383,7 +383,7 @@ model Message {
   isTest          Boolean         @default(false) // to the member's own phone, with made-up facts
   language        MessageLanguage
   automatic       Boolean         @default(false) // a follow-up nobody pressed Send for
-  parts           Int // a long text counts, and costs, as several SMS
+  parts           Int // a long text counts, and costs, as several SMS; 0 for WhatsApp
   status          MessageStatus   @default(WAITING)
   nextAt          DateTime? // when the sender has to do something with it
   attempts        Int             @default(0) // of what it is doing now
@@ -407,6 +407,7 @@ model Message {
 
 enum MessageChannel {
   SMS
+  WHATSAPP // a chat the member opened on their own phone; whether they pressed send isn't known
 }
 
 // A message text an event changed or added. The originals are in
