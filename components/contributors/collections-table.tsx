@@ -2,29 +2,41 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { EventLink } from "@/components/event/page-area"
-import type { contributionsByMember } from "@/lib/collectors"
-import { NOT_ASSIGNED, contributorsHref } from "@/lib/contributor-views"
 import { formatAmount } from "@/lib/money"
 import { shareReceived } from "@/lib/payments"
 
-type Row = Awaited<ReturnType<typeof contributionsByMember>>["rows"][number]
-type Amounts = Pick<Row, "people" | "pledged" | "received" | "owed">
+type Amounts = { people: number; pledged: number; received: number; owed: number }
+/** With `href` the name opens the people behind it. */
+type Row = Amounts & { id: string; name: string; href?: string; badge?: string }
 
 const people = (count: number) => `${count} ${count === 1 ? "person" : "people"}`
 
-/** What each member brought in, with the totals beside it on the dashboard. With a path, a name opens that member's people. */
-export function CollectionsByMember({ path, rows, totals }: { path?: string; rows: Row[]; totals: Amounts }) {
+/** What came in for each member or group, with the event's totals under it. */
+export function CollectionsTable({
+  title,
+  description,
+  heading,
+  rows,
+  totals,
+}: {
+  title: string
+  description: string
+  /** What a row is. */
+  heading: string
+  rows: Row[]
+  totals: Amounts
+}) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Collections by member</CardTitle>
-        <CardDescription>What each member&apos;s people pledged, and how much of it has been collected.</CardDescription>
+        <CardTitle>{title}</CardTitle>
+        <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent>
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Member</TableHead>
+              <TableHead>{heading}</TableHead>
               <TableHead className="hidden text-right lg:table-cell">People</TableHead>
               <TableHead className="text-right">Pledged</TableHead>
               <TableHead className="hidden text-right lg:table-cell">Collected</TableHead>
@@ -37,14 +49,14 @@ export function CollectionsByMember({ path, rows, totals }: { path?: string; row
               <TableRow key={row.id}>
                 <TableCell className="font-medium wrap-anywhere whitespace-normal">
                   <span className="flex flex-wrap items-center gap-x-2">
-                    {path ? (
-                      <EventLink href={contributorsHref(path, row.id)} className="underline-offset-4 hover:underline">
+                    {row.href ? (
+                      <EventLink href={row.href} className="underline-offset-4 hover:underline">
                         {row.name}
                       </EventLink>
                     ) : (
                       row.name
                     )}
-                    {!row.collects && row.id !== NOT_ASSIGNED && <Badge variant="outline">No longer collects</Badge>}
+                    {row.badge && <Badge variant="outline">{row.badge}</Badge>}
                   </span>
                   <span className="block font-normal text-muted-foreground lg:hidden">{people(row.people)}</span>
                 </TableCell>
