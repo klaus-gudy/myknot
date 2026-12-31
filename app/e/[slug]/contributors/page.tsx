@@ -45,6 +45,15 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
   const hasSms = event.smsLimit > 0;
   const canSend = hasSms && can(me, "send_sms");
 
+  const { people: contributors, total, matches, page, pageCount, ...view } = await readPeoplePage({
+    eventId: event.id,
+    me,
+    visible,
+    list: "contributors",
+    path,
+    columns: CONTRIBUTOR_COLUMNS,
+    query: await searchParams,
+  });
   const heading = (
     <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-4 sm:gap-x-4">
       <PageHeading
@@ -56,20 +65,11 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
           <MyLinkDialog slug={event.slug} eventName={event.name} code={await findOwnLinkCode(event.id, me.userId)} />
         )}
         {canSend && <SendSmsButton slug={event.slug} />}
-        {canAdd && <AddContributorButton slug={event.slug} />}
+        {canAdd && <AddContributorButton slug={event.slug} groups={view.groups} />}
       </div>
     </div>
   );
 
-  const { people: contributors, total, matches, page, pageCount, ...view } = await readPeoplePage({
-    eventId: event.id,
-    me,
-    visible,
-    list: "contributors",
-    path,
-    columns: CONTRIBUTOR_COLUMNS,
-    query: await searchParams,
-  });
   const { filter, isMine, search, pageSize, sort, sorting, listPath, collectedBy, moveTo, seesMoney } = view;
   const hasActions = view.hasActions || canSend;
   const sms = hasSms ? await smsNotes(event.id, contributors.map((c) => c.id)) : null;
@@ -79,7 +79,7 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
     <>
       {heading}
 
-      {total === 0 && (!filter || isMine) ? (
+      {total === 0 && !view.narrowed && (!filter || isMine) ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
             <div className="flex size-12 items-center justify-center rounded-full bg-muted">
@@ -111,12 +111,14 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
                 {isMine ? "Your people" : (filter?.title ?? "All contributors")}
               </CardTitle>
               <CardDescription aria-live="polite">
-                {search && `${matches} of `}
+                {(search || view.narrowed) && `${matches} of `}
                 {total} {total === 1 ? "person" : "people"} · Amounts in TZS
               </CardDescription>
             </div>
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+            <div className="flex w-full flex-wrap gap-2 lg:w-auto">
               {collectedBy && <ListFilter label="Collected by" {...collectedBy} />}
+              {view.byGroup && <ListFilter label="Group" {...view.byGroup} />}
+              <ListFilter label="Status" {...view.byState} />
               <ListSearch key={view.unsortedPath} path={listPath} search={search} pageSize={pageSize} label="Search name or phone" />
             </div>
           </CardHeader>
@@ -158,7 +160,7 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
                 {contributors.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={8} className="py-10 text-center wrap-anywhere whitespace-normal text-muted-foreground">
-                      {search ? `No one matches “${search}”.` : "Nobody here right now."}
+                      {search ? `No one matches “${search}”${view.narrowed ? " here" : ""}.` : "Nobody here right now."}
                     </TableCell>
                   </TableRow>
                 )}
@@ -205,8 +207,9 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
                           contributor={c}
                           may={c.may}
                           collectors={moveTo}
+                          groups={view.groups}
                           messaging={
-                            canSend && c.collectorId === me.userId
+                            canSend && !c.inactiveAt && c.collectorId === me.userId
                               ? { ways: ["SMS"], noReminders: sms?.get(c.id)?.noReminders ?? false }
                               : undefined
                           }
