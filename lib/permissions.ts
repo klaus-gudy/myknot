@@ -12,6 +12,7 @@ export const PERMISSIONS = [
   "see_own_totals",
   "see_all_totals",
   "see_member_totals",
+  "see_group_totals",
   "see_budget_totals",
   // Guests
   "see_own_guests",
@@ -33,6 +34,8 @@ export const PERMISSIONS = [
   "delete_all_contributors",
   "move_contributors",
   "share_pledge_link",
+  // Groups
+  "manage_groups",
   // Payments
   "see_own_payments",
   "see_all_payments",
@@ -84,6 +87,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   see_own_totals: "See their own totals",
   see_all_totals: "See the event's totals",
   see_member_totals: "See totals by member",
+  see_group_totals: "See totals by group",
   see_budget_totals: "See the budget's totals",
   see_own_guests: "See their own guests",
   see_all_guests: "See everyone's guests",
@@ -108,6 +112,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   delete_all_contributors: "Delete everyone's contributors",
   move_contributors: "Move contributors to another member",
   share_pledge_link: "Share their own pledge link",
+  manage_groups: "Add, rename and delete groups",
   see_own_payments: "See their own people's payments",
   see_all_payments: "See everyone's payments",
   record_own_payments: "Record their own people's payments",
@@ -210,6 +215,9 @@ export const OWNER_ROLE_NAME = "Chairperson";
 const COMES_WITH: Partial<Record<Permission, Permission[]>> = {
   see_all_totals: ["see_own_totals"],
   see_member_totals: ["see_all_totals"],
+  see_group_totals: ["see_all_totals"],
+  // Each group shows how many people it has.
+  manage_groups: ["see_all_guests", "see_all_contributors"],
   see_all_guests: ["see_own_guests"],
   add_guests: ["see_own_guests"],
   edit_own_guests: ["see_own_guests"],
@@ -272,6 +280,7 @@ export const PERMISSION_CHOICES: Choice[] = [
     ["see_own_totals", "view figures"],
     ["see_all_totals", "view everyone's figures"],
     ["see_member_totals", "view everyone's collections"],
+    ["see_group_totals", "view family friends colleagues"],
     ["see_budget_totals", "view figures planned spent costs money in hand"],
   ]),
   ...inModule("Guests", [
@@ -295,6 +304,7 @@ export const PERMISSION_CHOICES: Choice[] = [
     ["move_contributors", "assign collector"],
     ["share_pledge_link", "send collect"],
   ]),
+  ...inModule("Groups", [["manage_groups", "family friends colleagues create edit"]]),
   ...inModule("Payments", [
     ["see_own_payments", "view money paid"],
     ["see_all_payments", "view money paid"],
