@@ -456,7 +456,7 @@ describe("by itself", () => {
     await rule("pledge_reduced");
     await createContributor(world.slug, undefined, form({ name: "Asha", phone: "0712 555 111", pledge: "50,000" }));
     const { id } = await prisma.contributor.findFirstOrThrow({ where: { name: "Asha" } });
-    const change = (pledge: string) => updateContributor(world.slug, id, undefined, form({ name: "Asha", phone: "0712 555 111", pledge }));
+    const change = (pledge: string) => updateContributor(world.slug, id, undefined, form({ name: "Asha", phone: "0712 555 111", pledge, reason: "Changed" }));
     await change("80,000");
     await change("80,000");
     await change("60,000");
