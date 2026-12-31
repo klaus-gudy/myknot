@@ -139,6 +139,8 @@ describe("editing and deleting a contributor", () => {
           pledgeAmount: 80_000,
           collectorId: null,
           language: null,
+          groupId: null,
+          inactiveAt: null,
           collector: null,
           paid: 0,
           owed: 80_000,
