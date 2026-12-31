@@ -36,7 +36,7 @@ async function voidAmount(amount: number) {
   expect(await voidPayment(world.event.slug, id, undefined, form({ reason: "Wrong amount" }))).toEqual({ status: "saved" });
 }
 const setPledge = (pledge: number) =>
-  updateContributor(world.event.slug, world.asha.id, undefined, form({ name: "Asha", phone: PHONE, pledge: String(pledge) }));
+  updateContributor(world.event.slug, world.asha.id, undefined, form({ name: "Asha", phone: PHONE, pledge: String(pledge), reason: "Changed" }));
 /** The amounts of the marked payments. There should never be more than one per person. */
 const marked = async () =>
   (await prisma.payment.findMany({ where: { completesPledge: true }, orderBy: { amount: "asc" } })).map((p) => p.amount);
