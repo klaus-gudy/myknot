@@ -1,7 +1,7 @@
 "use server";
 
 import { contributionsChanged, requireId, requirePeople, requirePermission } from "@/lib/action-context";
-import { listCollectors } from "@/lib/collectors";
+import { listCollectors, memberName } from "@/lib/collectors";
 import {
   contributorsIn,
   deletablePeople,
@@ -14,17 +14,20 @@ import {
 } from "@/lib/contributor-access";
 import { UNREACHABLE_ERROR, checkContributor, type ContributorValues } from "@/lib/contributor-input";
 import { Prisma } from "@/lib/generated/prisma/client";
+import { differences, record } from "@/lib/history";
 import { pledgeChanged } from "@/lib/messages/occasions";
 import type { Permission } from "@/lib/permissions";
 import { changeContributions } from "@/lib/pledge-completion";
+import { reasonError } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 
 export type ContributorFormState =
   | {
       status: "error";
-      fieldErrors: Partial<ContributorValues>;
+      /** `reason` is why a pledge that was there changes. */
+      fieldErrors: Partial<ContributorValues> & { reason?: string };
       formError?: string;
-      values: ContributorValues;
+      values: ContributorValues & { reason?: string };
     }
   | { status: "saved"; movedTo?: PeopleList }
   | undefined;
@@ -105,13 +108,24 @@ async function createPerson(
 
   let created: { id: string };
   try {
-    created = await prisma.contributor.create({
-      data: {
-        ...data,
+    created = await prisma.$transaction(async (tx) => {
+      const person = await tx.contributor.create({
+        data: {
+          ...data,
+          eventId: event.id,
+          createdById: session.userId,
+          collectorId: session.userId,
+        },
+      });
+      await record(tx, {
         eventId: event.id,
-        createdById: session.userId,
-        collectorId: session.userId,
-      },
+        actorId: session.userId,
+        kind: "person_added",
+        subject: person.name,
+        contributorId: person.id,
+        changes: differences([{ what: "Pledge", after: data.pledgeAmount }]),
+      });
+      return person;
     });
   } catch (error) {
     if (isDuplicatePhone(error)) {
@@ -131,10 +145,12 @@ export async function updateContributor(
   _state: ContributorFormState,
   formData: FormData,
 ): Promise<ContributorFormState> {
-  const { event, me, people } = await requirePeople(slug, editablePeople, "change this person");
+  const { session, event, me, people } = await requirePeople(slug, editablePeople, "change this person");
   const id = requireId(contributorId, "contributor");
 
-  const { values, fieldErrors, data } = readContributorForm(formData);
+  const reason = String(formData.get("reason") ?? "").trim();
+  const { fieldErrors, data, ...typedValues } = readContributorForm(formData);
+  const values = { ...typedValues.values, reason };
   if (!data) return { status: "error", fieldErrors, values };
 
   // Only the form for everything about someone asks for it.
@@ -159,11 +175,37 @@ export async function updateContributor(
   try {
     const done = await prisma.$transaction((tx) =>
       changeContributions(tx, event.id, people, id, async () => {
-        pledgedBefore = (await tx.contributor.findUniqueOrThrow({ where: { id }, select: { pledgeAmount: true } })).pledgeAmount;
-        return tx.contributor.updateMany({ where: { id, eventId: event.id }, data: { ...data, language } });
+        const before = await tx.contributor.findUniqueOrThrow({ where: { id } });
+        pledgedBefore = before.pledgeAmount;
+        const newPledge = before.pledgeAmount !== data.pledgeAmount;
+        // Only a pledge that was there needs a reason to change.
+        const wrongReason = newPledge && pledgedBefore > 0 ? reasonError(reason) : undefined;
+        if (wrongReason) return { wrongReason, count: 0 };
+
+        const { count } = await tx.contributor.updateMany({ where: { id, eventId: event.id }, data: { ...data, language } });
+        const about = { eventId: event.id, actorId: session.userId, subject: data.name, contributorId: id };
+        const edited = differences([
+          { what: "Name", before: before.name, after: data.name },
+          // The numbers themselves are left out, as the history outlives the person.
+          ...(before.phone !== data.phone
+            ? [{ what: "Phone number", after: !data.phone ? "removed" : before.phone ? "changed" : "added" }]
+            : []),
+          ...(language !== undefined ? [{ what: "Language", before: before.language, after: language }] : []),
+        ]);
+        if (edited.length > 0) await record(tx, { ...about, kind: "person_edited", changes: edited });
+        if (newPledge) {
+          await record(tx, {
+            ...about,
+            kind: "pledge_changed",
+            changes: [{ what: "Pledge", before: pledgedBefore, after: data.pledgeAmount }],
+            reason: pledgedBefore > 0 ? reason : null,
+          });
+        }
+        return { wrongReason: undefined, count };
       }),
     );
     movedTo = done?.movedTo;
+    if (done?.changed.wrongReason) return { status: "error", fieldErrors: { reason: done.changed.wrongReason }, values };
     if (!done || done.changed.count === 0) {
       return {
         status: "error",
@@ -193,10 +235,22 @@ export async function deleteContributor(
   slug: string,
   contributorId: string,
 ): Promise<{ error: string } | undefined> {
-  const { event, people } = await requirePeople(slug, deletablePeople, "delete this person");
+  const { session, event, people } = await requirePeople(slug, deletablePeople, "delete this person");
   const id = requireId(contributorId, "contributor");
   try {
-    await prisma.contributor.deleteMany({ where: { AND: [{ id }, contributorsIn(event.id, people)] } });
+    await prisma.$transaction(async (tx) => {
+      const where = { AND: [{ id }, contributorsIn(event.id, people)] };
+      const person = await tx.contributor.findFirst({ where, select: { name: true, pledgeAmount: true } });
+      const { count } = await tx.contributor.deleteMany({ where });
+      if (!person || count === 0) return;
+      await record(tx, {
+        eventId: event.id,
+        actorId: session.userId,
+        kind: "person_deleted",
+        subject: person.name,
+        changes: differences([{ what: "Pledge", before: person.pledgeAmount }]),
+      });
+    });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
       return { error: "They have payments recorded, so they can't be deleted. You can still edit their details." };
@@ -215,7 +269,7 @@ export async function moveContributor(
   contributorId: string,
   collectorId: string | null,
 ): Promise<{ error: string } | undefined> {
-  const { event, people } = await requirePeople(slug, movablePeople, "move this person");
+  const { session, event, people } = await requirePeople(slug, movablePeople, "move this person");
   const id = requireId(contributorId, "contributor");
   const to = collectorId === null ? null : requireId(collectorId, "member");
 
@@ -228,7 +282,26 @@ export async function moveContributor(
   if (to && !collectors.some((member) => member.userId === to)) {
     return { error: "This member can't collect contributions. Someone may have just changed that." };
   }
-  const moved = await prisma.contributor.updateMany({ where: found, data: { collectorId: to } });
-  if (moved.count === 0) return gone;
+  const moved = await prisma.$transaction(async (tx) => {
+    const before = await tx.contributor.findFirst({
+      where: found,
+      select: { name: true, collectorId: true, collector: { select: { name: true, phone: true } } },
+    });
+    const { count } = await tx.contributor.updateMany({ where: found, data: { collectorId: to } });
+    if (!before || count === 0) return false;
+    if (before.collectorId !== to) {
+      const after = collectors.find((member) => member.userId === to)?.name;
+      await record(tx, {
+        eventId: event.id,
+        actorId: session.userId,
+        kind: "person_moved",
+        subject: before.name,
+        contributorId: id,
+        changes: [{ what: "Collected by", before: before.collector && memberName(before.collector), after }],
+      });
+    }
+    return true;
+  });
+  if (!moved) return gone;
   contributionsChanged(event.id);
 }
