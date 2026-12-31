@@ -65,6 +65,8 @@ export default async function ContributorPage({ params }: Props) {
                         : "Not assigned to a member"}
                     </span>
                   )}
+                  {contributor.group && <span className="block">Group: {contributor.group.name}</span>}
+                  {contributor.inactiveAt && <span className="block">Inactive: off the lists and gets no messages</span>}
                 </>
               }
             />
