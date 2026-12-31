@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { importContributors, previewImport } from "@/app/actions/contributor-import";
-import { MAX_ROWS, MAX_TEXT, readImport } from "@/lib/contributor-import";
+import { MAX_ROWS, MAX_TEXT, readImport, readLayout, type Choice } from "@/lib/contributor-import";
+import { rowsToList } from "@/lib/excel";
 import type { Permission } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { addMember, createEvent, redirectOf, signInAs, signOut } from "./helpers";
@@ -75,6 +76,37 @@ describe("reading a list", () => {
     expect(read(text)).toEqual(expect.stringContaining(error));
   });
 
+  test("reads the columns it is told to", () => {
+    const at = (name: number, phone: number, pledge = -1, group = -1) => ({ name, phone, pledge, group });
+    const rows = (text: string, columns: ReturnType<typeof at>, hasTitles: boolean) => {
+      const list = readImport(text, { columns, hasTitles });
+      return "error" in list ? list.error : list.rows.map(({ row, values }) => [row, values.name, values.phone, values.group]);
+    };
+    const list = "Nom\tTel mobile\tWhere\nAsha\t0712345678\tWork";
+    // Not known titles, so they look like a person until someone says otherwise.
+    expect(readImport(list)).toMatchObject({ layout: { hasTitles: false }, labels: ["A: Nom", "B: Tel mobile", "C: Where"] });
+    expect(rows(list, at(0, 1, -1, 2), true)).toEqual([[2, "Asha", "0712345678", "Work"]]);
+    expect(rows(list, at(-1, 1), true)).toContain("Choose which column");
+    expect(rows("1\t0712345678\tAsha\tx\ty", at(2, 1), false)).toEqual([[1, "Asha", "0712345678", ""]]);
+    // Without a "Name" title there is still something to choose from.
+    expect(readImport("Phone,Pledge,Who\n0712345678,5,Asha")).toMatchObject({ error: expect.any(String), labels: { length: 3 } });
+    expect(readLayout({ columns: { name: "0", phone: -5, pledge: 1.5, group: 3 }, hasTitles: "yes" })).toEqual({
+      columns: { name: -1, phone: -1, pledge: -1, group: 3 },
+      hasTitles: false,
+    });
+    expect(readLayout("x")).toBeUndefined();
+  });
+
+  test("reads an Excel sheet as it was typed", () => {
+    const sheet = [["Name", "Phone", "Pledge", "Group"], ['Mama "A"\tB', 712345678, 50000, null], ["Asha\nJuma", "0713 000 111", null, "Family"]];
+    const read = readImport(rowsToList(sheet));
+    expect("rows" in read && read.rows.map((r) => r.values)).toEqual([
+      { name: 'Mama "A" B', phone: "712345678", pledge: "50000", group: "" },
+      { name: "Asha Juma", phone: "0713 000 111", pledge: "", group: "Family" },
+    ]);
+    expect(rowsToList([[new Date("2027-06-12"), true]])).toBe("2027-06-12\ttrue");
+  });
+
   test("names the columns it doesn't use", () => {
     expect(readImport("No.,Name,Paid\n1,Asha,500")).toMatchObject({ ignored: ["No.", "Paid"] });
     expect(readImport("Asha\n".repeat(MAX_ROWS))).toMatchObject({ rows: { length: MAX_ROWS } });
@@ -128,15 +160,15 @@ describe("importing", () => {
       [9, "fix", "Enter a phone number, or what they pledged."],
     ]);
     // Shown as understood, so mistakes in reading are easy to spot. Bad rows stay as typed.
-    expect(result.rows[0].values).toEqual({ name: "New One", phone: "0712 000 003", pledge: "TZS 5,000" });
-    expect(result.rows[7].values).toEqual({ name: "Bad", phone: "123", pledge: "" });
+    expect(result.rows[0].values).toEqual({ name: "New One", phone: "0712 000 003", pledge: "TZS 5,000", group: "" });
+    expect(result.rows[7].values).toEqual({ name: "Bad", phone: "123", pledge: "", group: "" });
     // Nothing about the other member's person.
     expect(JSON.stringify(result)).not.toContain("Hidden");
     expect(await count()).toBe(3);
   });
 
   test("adds what the preview said, as the member's own people, and changes nobody", async () => {
-    expect(await run(LIST)).toEqual({ added: 2, filled: 0, left: 7 });
+    expect(await run(LIST)).toEqual({ added: 2, filled: 0, updated: 0, left: 7 });
     const added = await prisma.contributor.findMany({
       where: { id: { notIn: world.before.map((c) => c.id) } },
       orderBy: { name: "asc" },
@@ -155,7 +187,7 @@ describe("importing", () => {
     const list = "New One\t0712000003\nNo Number\t\t1000";
     const results = await Promise.all([run(list), run(list)]);
     expect(results.map((r) => "added" in r && r.added).sort()).toEqual([0, 2]);
-    expect(await run(list)).toEqual({ added: 0, filled: 0, left: 2 });
+    expect(await run(list)).toEqual({ added: 0, filled: 0, updated: 0, left: 2 });
     expect(await count()).toBe(5);
   });
 
@@ -170,17 +202,99 @@ describe("importing", () => {
       second = run("No Number\t\t1000");
       await new Promise((resolve) => setTimeout(resolve, 500));
     });
-    expect(await second).toEqual({ added: 0, filled: 0, left: 1 });
+    expect(await second).toEqual({ added: 0, filled: 0, updated: 0, left: 1 });
   });
 
   test("a name that only another member has is not given away", async () => {
     expect(await preview("Hidden Person\t\t1000")).toMatchObject({ rows: [{ result: "add", reason: null }] });
   });
 
+  describe("someone who may already be there", () => {
+    const choose = (list: string, rows: Record<number, Choice>) => importContributors(world.event.slug, list, { rows });
+    const plan = async (list: string, rows: Record<number, Choice> = {}) => {
+      const done = await previewImport(world.event.slug, list, { rows });
+      if ("error" in done) throw new Error(done.error);
+      return done.rows.map((r) => [r.result, r.options, r.reason]);
+    };
+    const find = (id: string) => prisma.contributor.findUniqueOrThrow({ where: { id }, include: { group: true } });
+
+    test("is updated when chosen, with the reason in the history", async () => {
+      const [mine] = world.before;
+      const list = "Asha New\t0712000001\t99000";
+      expect(await plan(list)).toEqual([["skip", ["skip", "update"], "Already on the list."]]);
+      expect(await plan(list, { 1: "update" })).toEqual([
+        ["update", ["skip", "update"], "Mine Already becomes Asha New, pledge from TZS 1,000 to TZS 99,000"],
+      ]);
+      // Never as a second person with the same phone.
+      expect((await plan(list, { 1: "add" }))[0][0]).toBe("skip");
+      expect(await choose(list, { 1: "update" })).toEqual({ added: 0, filled: 0, updated: 1, left: 0 });
+      expect(await find(mine.id)).toMatchObject({ name: "Asha New", pledgeAmount: 99_000, collectorId: world.neema.id });
+      expect(await prisma.activity.findFirst({ where: { kind: "pledge_changed" } })).toMatchObject({
+        reason: "Imported list",
+        changes: [{ what: "Pledge", before: 1_000, after: 99_000 }],
+      });
+      // The same again has nothing new to say.
+      expect(await plan(list)).toEqual([["skip", [], "Already on the list."]]);
+    });
+
+    test("by name only, is skipped, updated or added as another person", async () => {
+      const noPhone = world.before[1];
+      const list = "No Phone\t\t5000";
+      expect(await plan(list)).toEqual([["skip", ["skip", "update", "add"], expect.stringContaining("this name")]]);
+      expect(await choose(list, { 1: "add" })).toEqual({ added: 1, filled: 0, updated: 0, left: 0 });
+      expect(await find(noPhone.id)).toMatchObject({ pledgeAmount: 1_000 });
+      // Now two have the name, so nobody knows which one is meant.
+      expect(await plan(list)).toEqual([["skip", ["skip", "add"], expect.stringContaining("this name")]]);
+    });
+
+    test("with a number that wasn't known, is added or gets the number", async () => {
+      const list = "No Phone\t0712000009\t";
+      expect(await plan(list)).toEqual([["add", ["skip", "update", "add"], "Someone with this name is already on the list."]]);
+      expect(await choose(list, { 1: "update" })).toEqual({ added: 0, filled: 0, updated: 1, left: 0 });
+      expect(await find(world.before[1].id)).toMatchObject({ phone: "+255712000009", pledgeAmount: 1_000 });
+    });
+
+    test("is updated by one row only", async () => {
+      const list = "No Phone\t\t5000\nno phone\t\t6000";
+      expect(await plan(list, { 1: "update", 2: "update" })).toEqual([
+        ["update", ["skip", "update", "add"], "pledge from TZS 1,000 to TZS 5,000"],
+        ["skip", [], "Same person as row 1."],
+      ]);
+      // Nobody gets a pledge because of their name alone.
+      await prisma.contributor.update({ where: { id: world.before[1].id }, data: { pledgeAmount: 0 } });
+      expect((await plan("No Phone\t\t5000"))[0].slice(0, 2)).toEqual(["skip", ["skip", "fill", "add"]]);
+    });
+
+    test("is never changed by someone who may not", async () => {
+      const list = "Taken Over\t0712000002\t9000";
+      expect(await choose(list, { 1: "update" })).toEqual({ added: 0, filled: 0, updated: 0, left: 1 });
+      await prisma.membership.updateMany({
+        where: { userId: world.neema.id },
+        data: { extraPermissions: ["see_all_contributors"] satisfies Permission[] },
+      });
+      expect(await plan(list, { 1: "update" })).toEqual([["skip", [], "Already on the list."]]);
+      expect(await find(world.before[2].id)).toMatchObject({ name: "Hidden Person", pledgeAmount: 1_000 });
+    });
+  });
+
+  test("puts people in groups, and makes new ones only for those who may", async () => {
+    await prisma.group.create({ data: { eventId: world.event.id, name: "Family" } });
+    const list = "Name\tPhone\tGroup\nOne\t0712000011\tfamily\nTwo\t0712000012\tWork";
+    const groupOf = async (name: string) =>
+      (await prisma.contributor.findFirstOrThrow({ where: { name }, include: { group: true } })).group?.name;
+    expect(await preview(list)).toMatchObject({ rows: [{ reason: null }, { result: "add", reason: expect.stringContaining("no group “Work”") }] });
+    await run(list);
+    expect([await groupOf("One"), await groupOf("Two")]).toEqual(["Family", undefined]);
+    await signInAs(world.owner);
+    expect(await importContributors(world.event.slug, list, { rows: { 3: "update" } })).toMatchObject({ updated: 1 });
+    expect(await groupOf("Two")).toBe("Work");
+    expect(await prisma.group.count()).toBe(2);
+  });
+
   test("the same phone in another event doesn't matter", async () => {
     const other = await createEvent("Other");
     await signInAs(other.owner);
-    expect(await importContributors(other.event.slug, "Mine Already\t0712000001")).toEqual({ added: 1, filled: 0, left: 0 });
+    expect(await importContributors(other.event.slug, "Mine Already\t0712000001")).toEqual({ added: 1, filled: 0, updated: 0, left: 0 });
     expect(await prisma.contributor.count({ where: { eventId: world.event.id } })).toBe(3);
   });
 
@@ -197,7 +311,7 @@ describe("importing", () => {
 
   test("a full list of 500 works", async () => {
     const list = Array.from({ length: MAX_ROWS }, (_, i) => `Person ${i}\t0713${String(i).padStart(6, "0")}\t1000`);
-    expect(await run(list.join("\n"))).toEqual({ added: MAX_ROWS, filled: 0, left: 0 });
+    expect(await run(list.join("\n"))).toEqual({ added: MAX_ROWS, filled: 0, updated: 0, left: 0 });
   });
 
   test("is refused without the permission, to outsiders and to anything but text", async () => {
