@@ -7,7 +7,7 @@ export const PROBLEMS = {
   missing: "Something the text needs is missing",
   no_sms_left: "The event had no SMS left",
   turned_off: "The message was turned off",
-  event_cancelled: "The wedding is cancelled",
+  event_cancelled: "The wedding was closed, postponed or cancelled",
   no_reminders: "They don't want messages",
   not_allowed: "The member may no longer send to them",
   test_only: "Only test numbers get SMS here",
