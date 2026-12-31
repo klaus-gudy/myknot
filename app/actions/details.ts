@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/action-context";
+import { differences, record } from "@/lib/history";
 import { DETAIL_LIMITS, type DetailValues } from "@/lib/messages/details";
 import { AMOUNT_ERROR, parseAmount } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
@@ -21,7 +22,7 @@ function readDay(text: string): Date | null | undefined {
 
 /** Saves what messages can tell about the wedding. Everything may be left empty. */
 export async function saveDetails(slug: string, _state: DetailsState, formData: FormData): Promise<DetailsState> {
-  const { event } = await requirePermission(slug, "manage_event", "change the event");
+  const { session, event } = await requirePermission(slug, "manage_event", "change the event");
   const text = (name: string) => String(formData.get(name) ?? "").trim();
   const values: DetailValues = {
     brideName: text("brideName"),
@@ -50,25 +51,47 @@ export async function saveDetails(slug: string, _state: DetailsState, formData: 
   if (values.target && !target) errors.target = AMOUNT_ERROR;
   if (Object.keys(errors).length > 0) return { status: "error", errors, values };
 
-  const { cancelledAt } = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
   const orNull = (name: keyof typeof DETAIL_LIMITS) => values[name] || null;
-  await prisma.event.update({
-    where: { id: event.id },
-    data: {
-      brideName: orNull("brideName"),
-      groomName: orNull("groomName"),
-      weddingDate,
-      weddingTime: orNull("weddingTime"),
-      venue: orNull("venue"),
-      committeeName: orNull("committeeName"),
-      contributionDeadline,
-      target,
-      paymentInstructions: orNull("paymentInstructions"),
-      paymentPhone: orNull("paymentPhone"),
-      bankDetails: orNull("bankDetails"),
-      language: values.language,
-      cancelledAt: values.cancelled ? (cancelledAt ?? new Date()) : null,
-    },
+  await prisma.$transaction(async (tx) => {
+    // Locked, so that what the history says it was before is what it was.
+    await tx.$queryRaw`SELECT 1 FROM "Event" WHERE "id" = ${event.id} FOR NO KEY UPDATE`;
+    const before = await tx.event.findUniqueOrThrow({ where: { id: event.id } });
+    const after = await tx.event.update({
+      where: { id: event.id },
+      data: {
+        brideName: orNull("brideName"),
+        groomName: orNull("groomName"),
+        weddingDate,
+        weddingTime: orNull("weddingTime"),
+        venue: orNull("venue"),
+        committeeName: orNull("committeeName"),
+        contributionDeadline,
+        target,
+        paymentInstructions: orNull("paymentInstructions"),
+        paymentPhone: orNull("paymentPhone"),
+        bankDetails: orNull("bankDetails"),
+        language: values.language,
+        cancelledAt: values.cancelled ? (before.cancelledAt ?? new Date()) : null,
+      },
+    });
+    const day = (date: Date | null) => date?.toISOString().slice(0, 10) ?? null;
+    const change = (what: string, of: (e: typeof before) => string | number | null) => ({ what, before: of(before), after: of(after) });
+    const changes = differences([
+      change("Bride", (e) => e.brideName),
+      change("Groom", (e) => e.groomName),
+      change("Date", (e) => day(e.weddingDate)),
+      change("Time", (e) => e.weddingTime),
+      change("Place", (e) => e.venue),
+      change("Committee name", (e) => e.committeeName),
+      change("Last day to contribute", (e) => day(e.contributionDeadline)),
+      change("Goal", (e) => e.target),
+      change("How to pay", (e) => e.paymentInstructions),
+      change("Payment number", (e) => e.paymentPhone),
+      change("Bank account", (e) => e.bankDetails),
+      change("Language", (e) => (e.language === "EN" ? "English" : "Kiswahili")),
+      change("Cancelled", (e) => (e.cancelledAt ? "yes" : "no")),
+    ]);
+    if (changes.length > 0) await record(tx, { eventId: event.id, actorId: session.userId, kind: "wedding_changed", changes });
   });
   revalidatePath(`/e/${slug}`, "layout");
   return { status: "saved", values };
