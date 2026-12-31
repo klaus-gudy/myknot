@@ -72,7 +72,7 @@ async function plan(db: Db, event: EventRef, userId: string, request: Request) {
   if (templateKey && (!chosen || !OWN_AUDIENCES.some((a) => a === chosen.audience))) return [];
 
   const people = await db.contributor.findMany({
-    where: { eventId: event.id, collectorId: userId, id: contributorId ?? (contributorIds && { in: contributorIds }) },
+    where: { eventId: event.id, collectorId: userId, inactiveAt: null, id: contributorId ?? (contributorIds && { in: contributorIds }) },
     select: {
       ...PERSON,
       messages: {
@@ -291,7 +291,7 @@ export async function queueOccasion(
   person: Prisma.ContributorGetPayload<{ select: typeof PERSON }>,
   { trigger, occasion, paymentId = null, now }: { trigger: string; occasion: string; paymentId?: string | null; now: Date },
 ) {
-  if (!isUsable(template) || person.noRemindersAt || !canGetSms(person.phone) || !fits(template, person, paymentId)) return 0;
+  if (!isUsable(template) || person.inactiveAt || person.noRemindersAt || !canGetSms(person.phone) || !fits(template, person, paymentId)) return 0;
   return prisma.$transaction(async (tx) => {
     const smsLimit = await lockEvent(tx, eventId);
     if (smsLimit === 0) return 0;
