@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 export type SmsNote = { text: string; failed: boolean };
 
 /**
- * A few words on the last SMS to each of these guests, by their id. Read fresh,
+ * A few words on the last message to each of these guests, by their id. Read fresh,
  * as the sender changes it outside the app. Only pass guests the member may see.
  */
 export async function smsNotes(eventId: string, contributorIds: string[], now = new Date()) {
@@ -23,6 +23,7 @@ export async function smsNotes(eventId: string, contributorIds: string[], now = 
         if (noRemindersAt) return { text: "Doesn't want messages", failed: false };
         if (!last) return null;
         const when = daysAgo(last.sentAt ?? last.createdAt, now);
+        if (last.channel === "WHATSAPP") return { text: `Opened in WhatsApp ${when}`, failed: false };
         switch (last.status) {
           case "WAITING":
           case "SENDING":
