@@ -171,7 +171,7 @@ describe("importing", () => {
     });
     expect(await pages()).toEqual(START);
 
-    expect(await importContributors(world.event.slug, LIST)).toEqual({ added: 2, filled: 1, left: 1 });
+    expect(await importContributors(world.event.slug, LIST)).toEqual({ added: 2, filled: 1, updated: 0, left: 1 });
     expect(await pages()).toEqual({ contributors: ["Asha", "Lea", "New Pledge"], guests: ["Musa", "New Guest"] });
     expect(await prisma.contributor.findUnique({ where: { id: world.lea.id } })).toMatchObject({
       name: "Lea",
@@ -180,12 +180,12 @@ describe("importing", () => {
     });
     expect(await prisma.contributor.findUnique({ where: { id: world.asha.id } })).toEqual(world.asha);
     // Again changes nothing.
-    expect(await importContributors(world.event.slug, LIST)).toEqual({ added: 0, filled: 0, left: 4 });
+    expect(await importContributors(world.event.slug, LIST)).toEqual({ added: 0, filled: 0, updated: 0, left: 4 });
   });
 
   test("the first pledge for a phone counts when the list has it twice", async () => {
     const list = "Lea\t0712000001\t9000\nLea\t0712000001\t8000";
-    expect(await importContributors(world.event.slug, list)).toEqual({ added: 0, filled: 1, left: 1 });
+    expect(await importContributors(world.event.slug, list)).toEqual({ added: 0, filled: 1, updated: 0, left: 1 });
     expect(await prisma.contributor.findUnique({ where: { id: world.lea.id } })).toMatchObject({ pledgeAmount: 9_000 });
   });
 
@@ -205,7 +205,7 @@ describe("importing", () => {
       where: { userId: world.neema.id },
       data: { extraPermissions: SEES_EVERYONES },
     });
-    expect(await importContributors(world.event.slug, list)).toEqual({ added: 0, filled: 1, left: 1 });
+    expect(await importContributors(world.event.slug, list)).toEqual({ added: 0, filled: 1, updated: 0, left: 1 });
     expect(await prisma.contributor.findUnique({ where: { id: world.musa.id } })).toEqual(world.musa);
   });
 
