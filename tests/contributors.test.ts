@@ -11,7 +11,7 @@ import { DEFAULT_ROLES } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { addOverseer, addMember, createEvent, redirectOf, signInAs, signOut } from "./helpers";
 
-type Values = { name?: string; phone?: string; pledge?: string };
+type Values = { name?: string; phone?: string; pledge?: string; reason?: string };
 
 function formWith(values: Values) {
   const form = new FormData();
@@ -23,7 +23,7 @@ function formWith(values: Values) {
 const add = (event: { slug: string }, values: Values) =>
   createContributor(event.slug, undefined, formWith(values));
 const edit = (event: { slug: string }, id: string, values: Values) =>
-  updateContributor(event.slug, id, undefined, formWith(values));
+  updateContributor(event.slug, id, undefined, formWith({ reason: "Changed", ...values }));
 
 /** An event with one contributor, Asha, who pledged 50,000. */
 async function eventWithAsha(name?: string) {
