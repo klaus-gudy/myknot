@@ -40,6 +40,7 @@ model User {
   messageTexts      MessageText[]
   expensesRecorded  Expense[]     @relation("ExpenseRecordedBy")
   expensesVoided    Expense[]     @relation("ExpenseVoidedBy")
+  activities        Activity[]
   sessions          Session[]
 }
 
@@ -90,6 +91,7 @@ model Event {
   messageRules     MessageRule[]
   budgetItems      BudgetItem[]
   expenses         Expense[]
+  activities       Activity[]
   sessions         Session[]
 
   @@index([ownerId])
@@ -217,6 +219,7 @@ model Contributor {
   // What was sent for them through pledge links.
   pledgeRequests PledgeRequest[]
   messages       Message[]
+  activities     Activity[]
 
   // Also keeps one person from being counted twice. Rows without a phone are exempt.
   @@unique([eventId, phone])
@@ -348,6 +351,26 @@ model Import {
   importedBy User? @relation(fields: [importedById], references: [id], onDelete: SetNull)
 
   @@index([eventId, createdAt])
+}
+
+// Something someone changed. Never edited or deleted. Written with `record` in lib/history.ts.
+model Activity {
+  id            String   @id @default(cuid())
+  eventId       String
+  actorId       String? // null = someone without an account, through a pledge link
+  kind          String // see KINDS in lib/history.ts
+  subject       String? // the person, member, role or item, as it was called then
+  contributorId String? // null = deleted since, or not about one person
+  changes       Json     @default("[]") // [{ what, before, after }]; numbers are shillings
+  reason        String?
+  createdAt     DateTime @default(now())
+
+  event       Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  actor       User?        @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  contributor Contributor? @relation(fields: [contributorId], references: [id], onDelete: SetNull)
+
+  @@index([eventId, createdAt])
+  @@index([contributorId, createdAt])
 }
 
 enum MessageStatus {
