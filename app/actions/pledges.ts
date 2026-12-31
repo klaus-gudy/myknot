@@ -4,16 +4,31 @@ import { revalidatePath } from "next/cache";
 import { contributionsChanged, requirePermission } from "@/lib/action-context";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { pledgeChanged } from "@/lib/messages/occasions";
+import { publicAddress } from "@/lib/messages/settings";
 import { AMOUNT_ERROR, parseAmount } from "@/lib/money";
 import { PHONE_ERROR, normalizePhone } from "@/lib/phone";
 import { markCompletingPayments } from "@/lib/pledge-completion";
-import { MAX_PER_HOUR, findWorkingLink, generateLinkCode } from "@/lib/pledges";
+import { MAX_PER_HOUR, findOwnLinkCode, findWorkingLink, generateLinkCode } from "@/lib/pledges";
 import { prisma } from "@/lib/prisma";
 
 const requireCollector = (slug: string) => requirePermission(slug, "share_pledge_link", "share a pledge link");
 
 const isDuplicate = (error: unknown) =>
   error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+
+/** Makes sure an invitation can hold the member's own link, once guests can open links at all. */
+export async function ensurePledgeLink(slug: string) {
+  const { session, event } = await requireCollector(slug);
+  if (publicAddress() === null || (await findOwnLinkCode(event.id, session.userId))) return;
+  try {
+    await prisma.pledgeLink.create({ data: { eventId: event.id, userId: session.userId, code: generateLinkCode() } });
+  } catch (error) {
+    // Opened twice at the same moment: the other one made it.
+    if (!isDuplicate(error)) throw error;
+  }
+  revalidatePath(`/e/${slug}/contributors`);
+  revalidatePath(`/e/${slug}/guests`);
+}
 
 /** Gives the signed-in member a new link of their own. The one they had stops working. */
 export async function createPledgeLink(slug: string) {
