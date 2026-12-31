@@ -7,6 +7,7 @@
 export const PERMISSIONS = [
   "view_event",
   "manage_event",
+  "see_history",
   // Dashboard
   "see_own_totals",
   "see_all_totals",
@@ -57,6 +58,7 @@ export const PERMISSIONS = [
   "see_members",
   "see_member_phones",
   "manage_member_roles",
+  "remove_members",
   // Invitations
   "invite_members",
   "see_all_invitations",
@@ -78,6 +80,7 @@ export type Permission = (typeof PERMISSIONS)[number];
 export const PERMISSION_LABELS: Record<Permission, string> = {
   view_event: "See the event",
   manage_event: "Manage the event",
+  see_history: "See the history of changes",
   see_own_totals: "See their own totals",
   see_all_totals: "See the event's totals",
   see_member_totals: "See totals by member",
@@ -116,6 +119,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   see_members: "See the other members",
   see_member_phones: "See members' phone numbers",
   manage_member_roles: "Manage members' roles",
+  remove_members: "Remove members",
   invite_members: "Invite members",
   see_all_invitations: "See everyone's invitations",
   cancel_all_invitations: "Cancel everyone's invitations",
@@ -239,6 +243,9 @@ const COMES_WITH: Partial<Record<Permission, Permission[]>> = {
   import_people: ["see_own_guests", "see_own_contributors"],
   see_member_phones: ["see_members"],
   manage_member_roles: ["see_members"],
+  remove_members: ["see_members"],
+  // The history tells about all of these.
+  see_history: ["see_all_guests", "see_all_contributors", "see_all_payments", "see_budget", "see_members", "view_roles", "see_templates"],
   cancel_all_invitations: ["see_all_invitations"],
   create_roles: ["view_roles"],
   rename_roles: ["view_roles"],
@@ -257,7 +264,10 @@ const inModule = (module: string, choices: [Permission, string?][]): Choice[] =>
  * starts checking it. The second word list is what else people may search for.
  */
 export const PERMISSION_CHOICES: Choice[] = [
-  ...inModule("Event", [["manage_event", "change wedding details goal dates follow-up reminders"]]),
+  ...inModule("Event", [
+    ["manage_event", "change wedding details goal dates follow-up reminders"],
+    ["see_history", "view audit log who changed what"],
+  ]),
   ...inModule("Dashboard", [
     ["see_own_totals", "view figures"],
     ["see_all_totals", "view everyone's figures"],
@@ -315,6 +325,7 @@ export const PERMISSION_CHOICES: Choice[] = [
     ["see_members", "view"],
     ["see_member_phones", "view"],
     ["manage_member_roles", "give change"],
+    ["remove_members", "delete take away access"],
   ]),
   ...inModule("Invitations", [
     ["invite_members", "send links"],
