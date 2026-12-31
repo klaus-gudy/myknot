@@ -9,6 +9,7 @@ import {
   type ContributorScope,
   type PeopleScope,
 } from "@/lib/contributor-access";
+import { PLEDGE_HISTORY, describe, type Change } from "@/lib/history";
 import { prisma } from "@/lib/prisma";
 
 /** What payments add up to. A voided payment counts for nothing. */
@@ -43,7 +44,7 @@ export function pledgeStatus(pledged: number, paid: number): PledgeStatus {
 
 /**
  * One contributor of the event with their payments, latest first, what those
- * add up to, and the last pledges sent for them through a link. Null if they are
+ * add up to, and how their pledge came to be. Null if they are
  * not in this event, or outside the scope. Pages use `personFor`, which also checks
  * who may see the payments.
  */
@@ -77,18 +78,18 @@ export async function getContributorWithPayments(
         },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       },
-      pledgeRequests: {
-        select: { id: true, name: true, amount: true, createdAt: true },
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        take: 20,
-      },
+      activities: PLEDGE_HISTORY,
     },
   });
   if (!contributor) return null;
 
-  const { payments, pledgeRequests, ...person } = contributor;
+  const { payments, activities, ...person } = contributor;
+  // Someone added without a pledge has nothing to tell there yet.
+  const pledgeHistory = activities
+    .filter((a) => (a.changes as Change[]).some((change) => change.what === "Pledge"))
+    .map(describe);
   const paid = sumPaid(payments);
-  return { contributor: person, payments, pledgeRequests, paid, ...balanceOf(person.pledgeAmount, paid) };
+  return { contributor: person, payments, pledgeHistory, paid, ...balanceOf(person.pledgeAmount, paid) };
 }
 
 /**
@@ -98,10 +99,10 @@ export async function getContributorWithPayments(
 export async function personFor(me: Parameters<typeof visiblePeople>[0], eventId: string, contributorId: string) {
   const found = await getContributorWithPayments(eventId, visiblePeople(me), contributorId);
   if (!found) return null;
-  const { contributor, pledgeRequests, ...money } = found;
+  const { contributor, pledgeHistory, ...money } = found;
   return {
     contributor,
-    pledgeRequests,
+    pledgeHistory,
     list: listOf({ pledgeAmount: contributor.pledgeAmount, paid: money.paid }),
     money: covers(visiblePayments(me), contributor) ? money : null,
   };
@@ -109,8 +110,8 @@ export async function personFor(me: Parameters<typeof visiblePeople>[0], eventId
 
 const MAX_REASON = 200;
 
-/** What is wrong with the reason for voiding, or undefined if nothing is. */
-export function voidReasonError(reason: string): string | undefined {
+/** What is wrong with the reason for voiding something or changing a pledge, or undefined if nothing is. */
+export function reasonError(reason: string): string | undefined {
   if (reason.length >= 3 && reason.length <= MAX_REASON) return undefined;
   return `Enter a reason between 3 and ${MAX_REASON} characters.`;
 }
