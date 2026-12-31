@@ -1,7 +1,6 @@
 "use client"
 
 import { useState, useTransition } from "react"
-import { KeyRound } from "lucide-react"
 import { setExtraPermissions, setMemberRoles } from "@/app/actions/members"
 import { PermissionEditor } from "@/components/permissions/permission-editor"
 import { Button } from "@/components/ui/button"
@@ -13,7 +12,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog"
 import {
   Field,
@@ -35,7 +33,7 @@ export type RoleChoice = {
   refused?: string
 }
 
-type Props = {
+export type Props = {
   slug: string
   member: { id: string; name: string; roleIds: string[] }
   /** The event's roles. Null for someone who may not change members' roles. */
@@ -54,25 +52,11 @@ type Props = {
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x))
 
 /** What one member may do: their roles, and permissions only they have. */
-export function AccessDialog(props: Props) {
-  const [open, setOpen] = useState(false)
-  // A fresh form every time the dialog opens.
-  const [formKey, setFormKey] = useState(0)
-
+export function AccessDialog({ open, onOpenChange, ...props }: Props & { open: boolean; onOpenChange: (open: boolean) => void }) {
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next)
-        if (next) setFormKey((k) => k + 1)
-      }}
-    >
-      <DialogTrigger render={<Button variant="ghost" size="sm" aria-label={`Access for ${props.member.name}`} />}>
-        <KeyRound />
-        <span className="hidden lg:inline">Access</span>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
-        <AccessForm key={formKey} {...props} onDone={() => setOpen(false)} />
+        <AccessForm {...props} onDone={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   )
