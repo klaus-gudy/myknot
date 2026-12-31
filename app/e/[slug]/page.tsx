@@ -8,6 +8,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { visiblePayments } from "@/lib/contributor-access";
 import { getDashboardFigures } from "@/lib/dashboard";
+import { daysUntil, formatDay } from "@/lib/dates";
+import { STATUSES } from "@/lib/event-status";
 import { getEventContext } from "@/lib/event-context";
 import { formatPlainAmount } from "@/lib/money";
 import { shareOfGoal, shareReceived } from "@/lib/payments";
@@ -29,6 +31,9 @@ export default async function DashboardPage({ params }: PageProps<"/e/[slug]">) 
   const steps: { label: string; done: boolean; href?: string }[] = [
     { label: "Create your event", done: true },
   ];
+  if (can(me, "manage_event")) {
+    steps.push({ label: "Fill in the wedding details", done: event.weddingDate !== null, href: `/e/${event.slug}/details` });
+  }
   if (can(me, "invite_members") && memberCount !== null) {
     steps.push({ label: "Invite your committee", done: memberCount > 1, href: `/e/${event.slug}/committee` });
   }
@@ -51,6 +56,12 @@ export default async function DashboardPage({ params }: PageProps<"/e/[slug]">) 
             <span className="font-medium text-foreground">{roleNames}</span> of this event.
           </>
         }
+      />
+
+      <WeddingFacts
+        event={event}
+        now={new Date()}
+        href={can(me, "manage_event") ? `/e/${event.slug}/details` : undefined}
       />
 
       <div className={roleCount === null || memberCount === null ? "grid gap-4 empty:hidden" : "grid grid-cols-2 gap-4"}>
@@ -131,6 +142,34 @@ export default async function DashboardPage({ params }: PageProps<"/e/[slug]">) 
         </CardContent>
       </Card>
     </>
+  );
+}
+
+/** When it is, how long people can still contribute, and how it stands. */
+function WeddingFacts({
+  event: { weddingDate, contributionDeadline, status },
+  now,
+  href,
+}: {
+  event: { weddingDate: Date | null; contributionDeadline: Date | null; status: keyof typeof STATUSES };
+  now: Date;
+  /** Where to change them. */
+  href?: string;
+}) {
+  const day = (date: Date | null) => (date ? { value: formatDay(date), note: daysUntil(date, now) } : { value: "-", note: "not set yet" });
+  const link = href ? { href, label: "Change it" } : undefined;
+  return (
+    <div className="grid gap-4 sm:grid-cols-3">
+      <Figure label="Wedding day" {...day(weddingDate)} link={link} />
+      <Figure label="Last day to contribute" {...day(contributionDeadline)} link={link} />
+      <Figure
+        label="Status"
+        value={STATUSES[status].name}
+        note={STATUSES[status].meaning}
+        tone={status === "COLLECTING" ? "good" : undefined}
+        link={link}
+      />
+    </div>
   );
 }
 
