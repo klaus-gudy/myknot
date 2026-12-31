@@ -12,6 +12,7 @@ From ticket [016](tickets/016-invite-guests-to-pledge.md). The owner asked to in
 - It is kept as a message like an SMS, so "not again within 7 days" and "3 times at most" count for both together. It means the chat was opened, not that anything was sent.
 - It takes `share_pledge_link`, not `send_sms`: it is the member's own link, from their own phone, and costs nothing.
 - Everyone, also the owner, invites only their own guests.
+- Those who invite on WhatsApp can also mark their own guests "Don't message", without `send_sms`.
 
 ## 2026-12-30: No tasks
 
