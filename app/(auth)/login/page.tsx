@@ -15,7 +15,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
         </Suspense>
       }
     >
-      <Suspense fallback={<div className="h-[178px]" />}>
+      <Suspense fallback={<div className="h-[214px]" />}>
         <LoginBody searchParams={searchParams} />
       </Suspense>
     </AuthShell>
