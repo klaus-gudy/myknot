@@ -16,6 +16,9 @@ export async function hashPassword(password: string): Promise<string> {
   return `scrypt$${salt.toString("hex")}$${hash.toString("hex")}`;
 }
 
+/** Takes as long as checking a real password, for when there is none to check. */
+export const pretendToVerify = (password: string) => hashPassword(password).then(() => false);
+
 export async function verifyPassword(password: string, stored: string): Promise<boolean> {
   const [scheme, saltHex, hashHex] = stored.split("$");
   if (scheme !== "scrypt" || !saltHex || !hashHex) return false;
