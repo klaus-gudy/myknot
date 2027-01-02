@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { useActionState } from "react"
 import { login } from "@/app/actions/auth"
 import { FormField } from "@/components/form-field"
@@ -27,6 +28,12 @@ export function LoginForm({ inviteToken }: { inviteToken?: string }) {
         autoComplete="current-password"
         required
       />
+      <Link
+        href={inviteToken ? `/forgot?invite=${inviteToken}` : "/forgot"}
+        className="w-fit text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+      >
+        Forgot your password?
+      </Link>
       {state?.error && (
         <p role="alert" className="text-sm text-destructive">
           {state.error}
