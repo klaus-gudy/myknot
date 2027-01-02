@@ -35,6 +35,7 @@ export const KINDS = {
   ...area("Payments", {
     payment_recorded: (s) => `Recorded a payment from ${s}`,
     payment_voided: (s) => `Voided a payment from ${s}`,
+    goal_reached: (s) => `${s} of the goal was collected`,
   }),
   ...area("Budget", {
     item_added: (s) => `Added ${s} to the budget`,
@@ -137,6 +138,12 @@ export const PLEDGE_HISTORY = {
   take: 50,
 } satisfies Prisma.Contributor$activitiesArgs;
 
+/** Entries ready to show, latest first. */
+export async function describeAll(which: Pick<Prisma.ActivityFindManyArgs, "where" | "skip" | "take">) {
+  const rows = await prisma.activity.findMany({ ...which, select: SHOWN, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
+  return rows.map(describe);
+}
+
 /** One page of what was changed in the event, latest first. First check `see_history`. */
 export async function pageOfHistory(eventId: string, { search, page, pageSize }: ListParams, only?: string) {
   const kinds = Object.entries(KINDS).flatMap(([kind, { area }]) => (area === only ? [kind] : []));
@@ -148,12 +155,6 @@ export async function pageOfHistory(eventId: string, { search, page, pageSize }:
   const [total, matches] = await Promise.all([prisma.activity.count({ where: inArea }), prisma.activity.count({ where })]);
   const pageCount = Math.max(1, Math.ceil(matches / pageSize));
   const shown = Math.min(page, pageCount);
-  const rows = await prisma.activity.findMany({
-    where,
-    select: SHOWN,
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    skip: (shown - 1) * pageSize,
-    take: pageSize,
-  });
-  return { entries: rows.map(describe), total, matches, page: shown, pageCount };
+  const entries = await describeAll({ where, skip: (shown - 1) * pageSize, take: pageSize });
+  return { entries, total, matches, page: shown, pageCount };
 }
