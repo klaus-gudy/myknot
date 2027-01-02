@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/action-context";
 import { STATUSES, isStatus } from "@/lib/event-status";
+import { reachedShare } from "@/lib/goal";
 import { differences, record } from "@/lib/history";
 import { DETAIL_LIMITS, PAYMENT_WAYS, type DetailValues } from "@/lib/messages/details";
 import { AMOUNT_ERROR, parseAmount } from "@/lib/money";
@@ -93,6 +94,10 @@ export async function saveDetails(slug: string, _state: DetailsState, formData: 
         status,
       },
     });
+    // What this goal already reached is no news.
+    if (after.target !== before.target) {
+      await tx.event.update({ where: { id: event.id }, data: { goalShare: await reachedShare(tx, event.id, target) } });
+    }
     const day = (date: Date | null) => date?.toISOString().slice(0, 10) ?? null;
     const change = (what: string, of: (e: typeof before) => string | number | null) => ({ what, before: of(before), after: of(after) });
     const changes = differences([
