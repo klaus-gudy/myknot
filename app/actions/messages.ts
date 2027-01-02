@@ -3,40 +3,45 @@
 import { revalidatePath } from "next/cache";
 import { requireId, requireIds, requireMember, requirePermission } from "@/lib/action-context";
 import { onList, visiblePayments } from "@/lib/contributor-access";
+import type { MessageChannel } from "@/lib/generated/prisma/client";
 import { record } from "@/lib/history";
 import { OWN_AUDIENCES } from "@/lib/messages/audiences";
 import { GUEST_STEPS } from "@/lib/messages/catalogue";
 import { mayUseWhatsApp } from "@/lib/messages/channels";
 import { keepWhatsApp, previewMessages, queueMessages, queueTest } from "@/lib/messages/queue";
 import { publicAddress } from "@/lib/messages/settings";
-import { isUsable, loadTemplates, type Template } from "@/lib/messages/templates";
+import { allTexts, isUsable, loadTemplates, type Template } from "@/lib/messages/templates";
 import { moneyIn } from "@/lib/messages/values";
 import { can } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 
 // Sending by hand. All of these reach only the signed-in member's own people.
 
-type SmsRequest = {
+type MessageRequest = {
   templateKey?: string;
   contributorId?: string;
   contributorIds?: string[];
   language?: "SW" | "EN";
-  channel?: "SMS" | "WHATSAPP";
+  channel?: MessageChannel;
 };
 
 const requireSender = (slug: string) => requirePermission(slug, "send_sms", "send SMS");
 
-/** For what those who send SMS and those who invite on WhatsApp both do. */
-async function requireMessenger(slug: string) {
+/** Whether myknot sends messages for them. On WhatsApp they do it themself. */
+const sendsMessages = (me: Parameters<typeof can>[0]) => can(me, "send_sms") || can(me, "send_email");
+
+/** For what everyone who writes to one of the two lists does. WhatsApp is for guests only. */
+async function requireMessenger(slug: string, list: "guests" | "contributors" = "guests") {
   const access = await requireMember(slug);
-  if (!can(access.me, "send_sms") && !mayUseWhatsApp(access.me)) throw new Error("Not allowed to send messages");
+  const byHand = list === "guests" && mayUseWhatsApp(access.me);
+  if (!sendsMessages(access.me) && !byHand) throw new Error("Not allowed to send messages");
   return access;
 }
 
 /** Arguments come from the browser, so each is checked before it is used. */
-function readRequest(asked: SmsRequest): SmsRequest {
+function readRequest(asked: MessageRequest): MessageRequest & { channel: MessageChannel } {
   const { templateKey, contributorId, contributorIds, language, channel = "SMS" } = asked ?? {};
-  if (channel !== "SMS" && channel !== "WHATSAPP") throw new Error("Invalid channel");
+  if (!["SMS", "EMAIL", "WHATSAPP"].includes(channel)) throw new Error("Invalid channel");
   if (language !== undefined && language !== "SW" && language !== "EN") throw new Error("Invalid language");
   return {
     templateKey: templateKey === undefined ? undefined : requireId(templateKey, "template"),
@@ -48,15 +53,19 @@ function readRequest(asked: SmsRequest): SmsRequest {
 }
 
 /** The finished text is shown before it is sent, so it may only tell what the member can see elsewhere. */
-function mayRead(me: Awaited<ReturnType<typeof requireSender>>["me"], { SW, EN }: Template) {
-  const { ofEvent, ofPerson } = moneyIn([SW.body, EN.body]);
+function mayRead(me: Awaited<ReturnType<typeof requireSender>>["me"], template: Template) {
+  const { ofEvent, ofPerson } = moneyIn(allTexts(template));
   return (!ofEvent || can(me, "see_all_totals")) && (!ofPerson || visiblePayments(me) !== null);
 }
 
-async function requireReadable(slug: string, asked: SmsRequest) {
+async function requireReadable(slug: string, asked: MessageRequest) {
   const request = readRequest(asked);
-  const access = await (request.channel === "WHATSAPP" ? requireMessenger(slug) : requireSender(slug));
   const isWhatsApp = request.channel === "WHATSAPP";
+  const access = await (isWhatsApp
+    ? requireMessenger(slug)
+    : request.channel === "EMAIL"
+      ? requirePermission(slug, "send_email", "send email")
+      : requireSender(slug));
   if (isWhatsApp && !mayUseWhatsApp(access.me)) throw new Error("Not allowed to invite on WhatsApp");
   const keys: readonly string[] = request.templateKey ? [request.templateKey] : GUEST_STEPS;
   const used = (await loadTemplates(access.event.id)).filter((t) => keys.includes(t.key));
@@ -68,7 +77,7 @@ async function requireReadable(slug: string, asked: SmsRequest) {
 
 /** The templates the member can choose from, for people on one of the two lists. */
 export async function smsChoices(slug: string, list: "guests" | "contributors") {
-  const { event, me } = await (list === "guests" ? requireMessenger(slug) : requireSender(slug));
+  const { event, me } = await requireMessenger(slug, list === "guests" ? "guests" : "contributors");
   return (await loadTemplates(event.id))
     .filter(
       (t) =>
@@ -81,7 +90,7 @@ export async function smsChoices(slug: string, list: "guests" | "contributors") 
 }
 
 /** What sending would do: to one person, or without an id to everyone it is for. */
-export async function previewSms(slug: string, asked: SmsRequest) {
+export async function previewSms(slug: string, asked: MessageRequest) {
   const { event, me, request } = await requireReadable(slug, asked);
   return {
     ...(await previewMessages(event, me.userId, request)),
@@ -91,20 +100,21 @@ export async function previewSms(slug: string, asked: SmsRequest) {
   };
 }
 
-/** Puts the SMS in the queue, or returns why not. */
-export async function sendSms(slug: string, asked: SmsRequest): Promise<{ queued: number } | { error: string }> {
-  const { event, me, request } = await requireReadable(slug, { ...asked, channel: "SMS" });
-  const done = await queueMessages(event, me.userId, request);
+/** Puts the SMS or emails in the queue, or returns why not. */
+export async function sendMessages(slug: string, asked: MessageRequest): Promise<{ queued: number } | { error: string }> {
+  const channel = asked?.channel === "EMAIL" ? "EMAIL" : "SMS";
+  const { event, me, request } = await requireReadable(slug, { ...asked, channel });
+  const done = await queueMessages(event, me.userId, { ...request, channel });
   revalidatePath(`/e/${slug}/guests`);
   revalidatePath(`/e/${slug}/contributors`);
   if ("queued" in done && done.queued === 0) {
-    return { error: request.contributorId ? "They can't be sent this SMS any more." : "Nobody is due any more." };
+    return { error: request.contributorId ? "They can't be sent this any more." : "Nobody is due any more." };
   }
   return done;
 }
 
 /** Keeps that the member opened the chat with one of their guests, or returns why they can't be asked. */
-export async function openedWhatsApp(slug: string, asked: SmsRequest) {
+export async function openedWhatsApp(slug: string, asked: MessageRequest) {
   const { event, me, request } = await requireReadable(slug, { ...asked, channel: "WHATSAPP" });
   const { templateKey, language } = request;
   const done = await keepWhatsApp(event, me.userId, {
@@ -134,7 +144,7 @@ export async function setNoReminders(slug: string, contributorId: string, off: b
         eventId: event.id,
         collectorId: me.userId,
         // Those who only invite on WhatsApp decide it for guests only.
-        ...(!can(me, "send_sms") && onList("guests")),
+        ...(!sendsMessages(me) && onList("guests")),
         noRemindersAt: off === true ? null : { not: null },
       },
       data: { noRemindersAt: off === true ? new Date() : null },
