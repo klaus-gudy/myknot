@@ -91,7 +91,7 @@ async function readCachedPage(...asked: Parameters<typeof readPage>) {
 }
 
 /** Whether someone was asked to pledge. A message that failed or was cancelled never reached them. */
-const ASKED: Prisma.MessageListRelationFilter = {
+export const ASKED: Prisma.MessageListRelationFilter = {
   some: { step: { not: null }, isTest: false, status: { notIn: ["FAILED", "CANCELLED"] } },
 };
 
