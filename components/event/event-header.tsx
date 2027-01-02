@@ -11,6 +11,7 @@ import {
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { activeNavItem } from "@/components/event/nav"
+import { NoticeBell } from "@/components/event/notice-bell"
 
 /** Top bar of the event area: sidebar toggle and the current section's title. */
 export function EventHeader() {
@@ -21,6 +22,7 @@ export function EventHeader() {
       {/* The title depends on the URL, so it streams in after the static shell. */}
       <Suspense>
         <SectionTitle />
+        <NoticeBell />
       </Suspense>
     </header>
   )
