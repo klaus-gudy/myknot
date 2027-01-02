@@ -29,13 +29,22 @@ const COUNTS = { status: { notIn: ["FAILED", "CANCELLED"] } } satisfies Prisma.M
 /** Notify Africa only reaches Tanzanian numbers. */
 export const canGetSms = (phone: string | null): phone is string => phone?.startsWith("+255") ?? false;
 
+/** Where someone is reached on a channel, or null if they can't be. */
+export function addressOn(channel: MessageChannel, { phone, email }: { phone: string | null; email: string | null }) {
+  if (channel === "EMAIL") return email;
+  return channel === "WHATSAPP" || canGetSms(phone) ? phone : null;
+}
+
+/** Events that whoever runs myknot allowed to send something. */
+export const MAY_SEND = { OR: [{ smsLimit: { gt: 0 } }, { emailLimit: { gt: 0 } }] } satisfies Prisma.EventWhereInput;
+
 /** Where someone stands. Only `due` and `recent` can be sent to, and `recent` only one by one. */
 type Standing = "due" | "recent" | "waiting" | "asked enough" | "no phone" | "no reminders" | "incomplete" | "off";
 
 /** Whether this member may send for the event now. Checked again when each message goes out. */
-export async function maySend(slug: string, userId: string) {
+export async function maySend(slug: string, userId: string, channel: MessageChannel = "SMS") {
   const access = await getEventForMember(slug, userId);
-  return access !== null && can(access.me, "send_sms");
+  return access !== null && can(access.me, channel === "EMAIL" ? "send_email" : "send_sms");
 }
 
 /** How many SMS the event has used of its limit. What the provider took is paid for, even if it failed later. */
@@ -45,6 +54,18 @@ export async function smsUsed(db: Db, eventId: string) {
     _sum: { parts: true },
   });
   return _sum.parts ?? 0;
+}
+
+/** How many emails the event has used of its limit, counted the same way. */
+const emailsUsed = (db: Db, eventId: string) =>
+  db.message.count({ where: { eventId, channel: "EMAIL", OR: [COUNTS, { providerId: { not: null } }] } });
+
+type Limits = { smsLimit: number; emailLimit: number };
+
+/** How many SMS or emails the event has left. */
+async function leftOn(db: Db, eventId: string, channel: MessageChannel, { smsLimit, emailLimit }: Limits) {
+  const left = channel === "EMAIL" ? emailLimit - (await emailsUsed(db, eventId)) : smsLimit - (await smsUsed(db, eventId));
+  return Math.max(0, left);
 }
 
 type Request = {
@@ -64,7 +85,6 @@ type Request = {
 /** What each of the member's own people the message is for would get, and whether they can get it now. */
 async function plan(db: Db, event: EventRef, userId: string, request: Request) {
   const { channel = "SMS", templateKey, contributorId, contributorIds, language, now } = request;
-  const canReach = channel === "SMS" ? canGetSms : (phone: string | null) => phone !== null;
   const templates = await loadTemplates(event.id, templateKey, db);
   const steps = GUEST_STEPS.map((key) => templates.find((t) => t.key === key));
   const chosen = templateKey ? templates[0] : undefined;
@@ -96,10 +116,10 @@ async function plan(db: Db, event: EventRef, userId: string, request: Request) {
     // After the last step, someone still counts as a guest who was asked enough.
     const template = chosen ?? steps[Math.min(step!, steps.length) - 1];
     if (!template || !fits(template, person)) continue;
-    const written = await write(template, person, language ?? person.language ?? (chosen ? null : last?.language));
+    const written = await write(template, person, language ?? person.language ?? (chosen ? null : last?.language), null, channel);
     const standing = ((): Standing => {
       if (person.noRemindersAt) return "no reminders";
-      if (!canReach(person.phone)) return "no phone";
+      if (!addressOn(channel, person)) return "no phone";
       if (last?.status === "WAITING" || last?.status === "SENDING") return "waiting";
       if (step && step > steps.length) return "asked enough";
       if (!isUsable(template)) return "off";
@@ -125,13 +145,14 @@ const whatsAppChat = (phone: string, text: string) => `https://wa.me/${phone.rep
 
 /** What pressing Send would do, for the member to see first. With an id it is about that person only. */
 export async function previewMessages(event: EventRef, userId: string, request: Omit<Request, "now">, now = new Date()) {
-  const [people, { smsLimit, followUps }, used] = await Promise.all([
+  const { channel = "SMS" } = request;
+  const [people, { followUps, ...limits }] = await Promise.all([
     plan(prisma, event, userId, { ...request, now }),
-    prisma.event.findUniqueOrThrow({ where: { id: event.id }, select: { smsLimit: true, followUps: true } }),
-    smsUsed(prisma, event.id),
+    prisma.event.findUniqueOrThrow({ where: { id: event.id }, select: { smsLimit: true, emailLimit: true, followUps: true } }),
   ]);
   const chosen = people.filter((p) => p.standing === "due" || (request.contributorId && p.standing === "recent"));
-  const isWhatsApp = request.channel === "WHATSAPP";
+  const isWhatsApp = channel === "WHATSAPP";
+  const [first] = chosen;
   const [one] = request.contributorId ? chosen : [];
   const count = (standing: Standing) => people.filter((p) => p.standing === standing).length;
   return {
@@ -144,9 +165,11 @@ export async function previewMessages(event: EventRef, userId: string, request: 
         : null,
     /** Whether they got it less than a week ago. Only when it is about one person. */
     askedLately: chosen.some((p) => p.standing === "recent"),
-    sample: chosen[0]?.written.text ?? null,
-    parts: chosen.reduce((sum, { written }) => sum + (written.text === null ? 0 : written.parts), 0),
-    left: Math.max(0, smsLimit - used),
+    sample: first?.written.text ?? null,
+    subject: first && first.written.text !== null ? first.written.subject : null,
+    /** How many SMS or emails it takes, and how many the event has left. */
+    uses: channel === "EMAIL" ? chosen.length : chosen.reduce((sum, { written }) => sum + (written.text === null ? 0 : written.parts), 0),
+    left: await leftOn(prisma, event.id, channel, limits),
     followUps,
     /** The variables without a value, which stop the message for someone. */
     missing: [...new Set(people.flatMap((p) => (p.standing === "incomplete" ? (p.written.missing ?? []) : [])))],
@@ -154,7 +177,7 @@ export async function previewMessages(event: EventRef, userId: string, request: 
       "asked in the last 7 days": count("recent"),
       "waiting to be sent": count("waiting"),
       "asked 3 times": count("asked enough"),
-      [isWhatsApp ? "without a phone number" : "without a Tanzanian phone number"]: count("no phone"),
+      [channel === "EMAIL" ? "without an email address" : isWhatsApp ? "without a phone number" : "without a Tanzanian phone number"]: count("no phone"),
       "not to be messaged": count("no reminders"),
       "missing something the text needs": count("incomplete"),
       "left out, as this message is turned off": count("off"),
@@ -164,40 +187,49 @@ export async function previewMessages(event: EventRef, userId: string, request: 
   };
 }
 
-/** Queues messages if the event has enough SMS left, and otherwise none. Call it with the event locked. */
+/** Queues messages of one channel if the event has enough left, and otherwise none. Call it with the event locked. */
 async function add(
   tx: Db,
   eventId: string,
-  smsLimit: number,
+  limits: Limits,
+  channel: "SMS" | "EMAIL",
   messages: Prisma.MessageCreateManyInput[],
 ): Promise<{ queued: number } | { error: string }> {
-  const left = Math.max(0, smsLimit - (await smsUsed(tx, eventId)));
-  const needed = messages.reduce((sum, m) => sum + m.parts, 0);
-  if (needed > left) return { error: `This needs ${needed} SMS, and the event has ${left} left.` };
+  const left = await leftOn(tx, eventId, channel, limits);
+  const needed = channel === "EMAIL" ? messages.length : messages.reduce((sum, m) => sum + m.parts, 0);
+  const unit = channel === "SMS" ? "SMS" : needed === 1 ? "email" : "emails";
+  if (needed > left) return { error: `This needs ${needed} ${unit}, and the event has ${left} left.` };
   return { queued: (await tx.message.createMany({ data: messages })).count };
 }
 
-/** One at a time for each event, so two clicks can't both use the last SMS or write to someone twice. */
+/** One at a time for each event, so two clicks can't both use the last one or write to someone twice. */
 async function lockEvent(tx: Db, eventId: string) {
-  const [{ smsLimit }] = await tx.$queryRaw<{ smsLimit: number }[]>`
-    SELECT "smsLimit" FROM "Event" WHERE "id" = ${eventId} FOR UPDATE`;
-  return smsLimit;
+  const [limits] = await tx.$queryRaw<Limits[]>`
+    SELECT "smsLimit", "emailLimit" FROM "Event" WHERE "id" = ${eventId} FOR UPDATE`;
+  return limits;
 }
 
 /**
  * Queues one message for each of the member's own people it is for, or none if
- * the event has too few SMS left. Those who can't get it now are left out.
+ * the event has too few left. Those who can't get it now are left out.
  */
 export async function queueMessages(
   event: EventRef,
   userId: string,
-  { automatic = false, now = new Date(), ...request }: Omit<Request, "now"> & { automatic?: boolean; now?: Date },
+  {
+    automatic = false,
+    now = new Date(),
+    channel = "SMS",
+    ...request
+  }: Omit<Request, "now" | "channel"> & { channel?: "SMS" | "EMAIL"; automatic?: boolean; now?: Date },
 ): Promise<{ queued: number } | { error: string }> {
-  if (!(await maySend(event.slug, userId))) return { error: "You can't send SMS for this event." };
+  if (!(await maySend(event.slug, userId, channel))) {
+    return { error: `You can't send ${channel === "EMAIL" ? "email" : "SMS"} for this event.` };
+  }
   return prisma.$transaction(
     async (tx) => {
-      const smsLimit = await lockEvent(tx, event.id);
-      const people = await plan(tx, event, userId, { ...request, now });
+      const limits = await lockEvent(tx, event.id);
+      const people = await plan(tx, event, userId, { ...request, channel, now });
       const messages = people.flatMap(({ person, template, step, written, standing, mayFollowUp }) => {
         const goes = (standing === "due" && (!automatic || mayFollowUp)) || (request.contributorId && standing === "recent");
         if (!goes || written.text === null) return [];
@@ -205,6 +237,7 @@ export async function queueMessages(
           eventId: event.id,
           contributorId: person.id,
           sentById: userId,
+          channel,
           templateKey: template.key,
           step,
           language: written.language,
@@ -213,7 +246,7 @@ export async function queueMessages(
           nextAt: nextDaytime(now),
         };
       });
-      return add(tx, event.id, smsLimit, messages);
+      return add(tx, event.id, limits, channel, messages);
     },
     { timeout: 20_000 },
   );
@@ -272,18 +305,19 @@ export async function queueTest(
   if (!text || !example?.text) return { error: "This template has no text that can be sent." };
   const parts = smsParts(example.text);
   return prisma.$transaction(async (tx) => {
-    const smsLimit = await lockEvent(tx, event.id);
+    const limits = await lockEvent(tx, event.id);
     const waiting = await tx.message.count({ where: { eventId: event.id, sentById: userId, isTest: true, status: "WAITING" } });
     if (waiting >= 3) return { error: "Three tests are already waiting to be sent." };
     const test = { eventId: event.id, sentById: userId, templateKey, language: text.language, isTest: true, parts, nextAt: nextDaytime(now) };
-    return add(tx, event.id, smsLimit, [test]);
+    return add(tx, event.id, limits, "SMS", [test]);
   });
 }
 
 /**
  * Queues what a rule sends to one person, once for each occasion. Nobody is
  * waiting for an answer, so when it can't go out that is kept in the history,
- * with why, and the occasion is over.
+ * with why, and the occasion is over. It goes by SMS, and by email only to those
+ * who can't get one.
  */
 export async function queueOccasion(
   eventId: string,
@@ -291,18 +325,27 @@ export async function queueOccasion(
   person: Prisma.ContributorGetPayload<{ select: typeof PERSON }>,
   { trigger, occasion, paymentId = null, now }: { trigger: string; occasion: string; paymentId?: string | null; now: Date },
 ) {
-  if (!isUsable(template) || person.inactiveAt || person.noRemindersAt || !canGetSms(person.phone) || !fits(template, person, paymentId)) return 0;
+  if (!isUsable(template) || person.inactiveAt || person.noRemindersAt || !fits(template, person, paymentId)) return 0;
   return prisma.$transaction(async (tx) => {
-    const smsLimit = await lockEvent(tx, eventId);
-    if (smsLimit === 0) return 0;
+    const limits = await lockEvent(tx, eventId);
+    const byEmail = limits.smsLimit === 0 || !canGetSms(person.phone);
+    if (byEmail && (limits.emailLimit === 0 || !person.email)) return 0;
+    const channel = byEmail ? ("EMAIL" as const) : ("SMS" as const);
     const { event, write } = await writer(eventId, [template], now, tx);
-    const written = await write(template, person, null, paymentId);
-    const parts = written.text === null ? 1 : written.parts;
+    const written = await write(template, person, null, paymentId, channel);
+    const parts = byEmail ? 0 : written.text === null ? 1 : written.parts;
     const problem: Problem | null =
-      written.text === null ? "missing" : parts > smsLimit - (await smsUsed(tx, eventId)) ? "no_sms_left" : null;
+      written.text === null
+        ? "missing"
+        : (byEmail ? 1 : parts) > (await leftOn(tx, eventId, channel, limits))
+          ? byEmail
+            ? "no_email_left"
+            : "no_sms_left"
+          : null;
     const message = {
       eventId,
       contributorId: person.id,
+      channel,
       templateKey: template.key,
       language: written.text === null ? (person.language ?? event.language) : written.language,
       automatic: true,
