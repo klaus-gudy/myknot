@@ -7,6 +7,7 @@ import { formatTime } from "@/lib/dates";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { record } from "@/lib/history";
 import { paymentRecorded, paymentVoided } from "@/lib/messages/occasions";
+import { announceGoal } from "@/lib/goal";
 import { cleanSearch } from "@/lib/list-params";
 import { AMOUNT_ERROR, formatAmount, parseAmount } from "@/lib/money";
 import { pledgeStanding } from "@/lib/payment-list";
@@ -90,6 +91,7 @@ export async function recordPayment(
     if (!done) return failed(CONTRIBUTOR_GONE);
     movedTo = done.movedTo;
     await paymentRecorded(event.id, submission.submissionId);
+    await announceGoal(event.id);
   } catch (error) {
     if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
 
