@@ -547,3 +547,33 @@ model Session {
 
   @@index([userId])
 }
+
+enum CodePurpose {
+  SIGNUP
+  NEW_PASSWORD
+}
+
+// A code sent by SMS, to prove that someone has the phone. Only the latest one
+// for a phone and purpose works. Deleted after a day.
+model LoginCode {
+  id        String      @id @default(cuid())
+  phone     String // normalized E.164
+  purpose   CodePurpose
+  codeHash  String // like a password: six digits are quickly guessed from a plain hash
+  tries     Int         @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime    @default(now())
+
+  @@index([phone, purpose, createdAt])
+}
+
+// Something that is limited, each time it was done. Deleted after a day.
+model Attempt {
+  id        String   @id @default(cuid())
+  key       String // what is limited and for whom, hashed
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+  @@index([createdAt])
+}
