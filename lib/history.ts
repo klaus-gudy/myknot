@@ -28,6 +28,7 @@ export const KINDS = {
     person_on: (s) => `Made ${s} active again`,
     group_added: (s) => `Added the group ${s}`,
     group_renamed: (s) => `Renamed the group ${s}`,
+    group_pledge: (s) => `Set the pledge of the group ${s}`,
     group_deleted: (s) => `Deleted the group ${s}`,
     people_imported: () => "Imported people",
   }),
