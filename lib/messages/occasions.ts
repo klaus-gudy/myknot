@@ -1,5 +1,5 @@
 import { SENDS, sendsWhen } from "@/lib/event-status";
-import { queueOccasion } from "@/lib/messages/queue";
+import { MAY_SEND, queueOccasion } from "@/lib/messages/queue";
 import { loadTemplates } from "@/lib/messages/templates";
 import type { Trigger } from "@/lib/messages/triggers";
 import { PERSON, today } from "@/lib/messages/values";
@@ -13,7 +13,7 @@ const DAY = 24 * 60 * 60 * 1000;
 
 async function happened(eventId: string, trigger: Trigger, contributorId: string, about: string, paymentId: string | null, now: Date) {
   const rules = await prisma.messageRule.findMany({
-    where: { eventId, trigger, active: true, event: { smsLimit: { gt: 0 }, status: { in: SENDS.happened } } },
+    where: { eventId, trigger, active: true, event: { ...MAY_SEND, status: { in: SENDS.happened } } },
   });
   if (rules.length === 0) return 0;
   const [templates, person] = await Promise.all([
@@ -76,7 +76,7 @@ export async function queueDated(now = new Date()) {
       active: true,
       OR: (["deadline", "wedding"] as const).map((trigger) => ({
         trigger,
-        event: { smsLimit: { gt: 0 }, status: { in: sendsWhen(trigger) } },
+        event: { ...MAY_SEND, status: { in: sendsWhen(trigger) } },
       })),
     },
     include: { event: { select: { weddingDate: true, contributionDeadline: true } } },
