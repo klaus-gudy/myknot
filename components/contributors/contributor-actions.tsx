@@ -6,7 +6,7 @@ import { deleteContributor, setInactive, updateContributor } from "@/app/actions
 import { setNoReminders } from "@/app/actions/messages"
 import { MoveContributorForm } from "@/components/contributors/move-contributor-form"
 import { ContributorForm, type GroupChoice } from "@/components/contributors/contributor-form"
-import { MessageDialog } from "@/components/messages/message-dialog"
+import { MessageDialog, sendTitle } from "@/components/messages/message-dialog"
 import { RecordPaymentSteps } from "@/components/payments/record-payment-dialog"
 import { Button } from "@/components/ui/button"
 import {
@@ -32,6 +32,7 @@ type Contributor = {
   id: string
   name: string
   phone: string | null
+  email: string | null
   pledgeAmount: number
   collectorId: string | null
   language: "SW" | "EN" | null
@@ -91,7 +92,7 @@ export function ContributorActions({
           {messaging && !messaging.noReminders && (
             <DropdownMenuItem onClick={() => setTexting(true)}>
               {isGuest ? <Send /> : <MessageSquareText />}
-              {isGuest ? "Invite to pledge" : "Send SMS"}
+              {isGuest ? "Invite to pledge" : sendTitle(messaging.ways)}
             </DropdownMenuItem>
           )}
           {isGuest && may.edit && (
@@ -181,7 +182,7 @@ export function ContributorActions({
             submitText="Add pledge"
             pendingText="Saving…"
             save={updateContributor.bind(null, slug, contributor.id)}
-            initial={{ name: contributor.name, phone: contributor.phone ?? "", pledge: "" }}
+            initial={{ name: contributor.name, phone: contributor.phone ?? "", email: "", pledge: "" }}
             onSaved={() => setPledging(false)}
           />
         </DialogContent>
@@ -232,6 +233,7 @@ export function ContributorActions({
             initial={{
               name: contributor.name,
               phone: contributor.phone ?? "",
+              email: contributor.email ?? "",
               pledge: amountInputValue(contributor.pledgeAmount),
               language: contributor.language,
               groupId: contributor.groupId,
