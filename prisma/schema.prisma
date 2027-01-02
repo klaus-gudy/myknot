@@ -233,7 +233,8 @@ model Contributor {
   createdBy      User?           @relation("ContributorCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   collector      User?           @relation("ContributorCollector", fields: [collectorId], references: [id], onDelete: SetNull)
   payments       Payment[]
-  group          Group?          @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  answersFor     Group[]         @relation("GroupResponsible")
+  group          Group?          @relation("GroupPeople", fields: [groupId], references: [id], onDelete: SetNull)
   // What was sent for them through pledge links.
   pledgeRequests PledgeRequest[]
   messages       Message[]
@@ -247,13 +248,16 @@ model Contributor {
 
 // People who belong together: family, friends, colleagues. Someone is in one at most.
 model Group {
-  id        String   @id @default(cuid())
-  eventId   String
-  name      String
-  createdAt DateTime @default(now())
+  id            String   @id @default(cuid())
+  eventId       String
+  name          String
+  // Who answers for what the group pledged together. Their own pledge holds the part nobody else took.
+  responsibleId String?
+  createdAt     DateTime @default(now())
 
-  event  Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  people Contributor[]
+  event       Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  people      Contributor[] @relation("GroupPeople")
+  responsible Contributor?  @relation("GroupResponsible", fields: [responsibleId], references: [id], onDelete: SetNull)
 
   @@unique([eventId, name])
 }
