@@ -1,9 +1,10 @@
 import { isDaytime } from "@/lib/dates";
-import type { Message } from "@/lib/generated/prisma/client";
+import type { Message, MessageChannel } from "@/lib/generated/prisma/client";
 import type { Problem } from "@/lib/messages/problems";
-import type { SmsProvider } from "@/lib/messages/provider";
+import type { Mailer } from "@/lib/messages/mailer";
+import type { SendResult, SmsProvider } from "@/lib/messages/provider";
 import { smsParts } from "@/lib/messages/engine";
-import { prepare } from "@/lib/messages/prepare";
+import { prepare, type Ready } from "@/lib/messages/prepare";
 import { prisma } from "@/lib/prisma";
 
 // Works through the queue. scripts/send-messages.ts calls these over and over.
@@ -20,10 +21,10 @@ const ASK_AFTER = [1, 5, 30, 120, 720, 1440].map((minutes) => minutes * MINUTE);
 const after = (now: Date, wait: number) => new Date(now.getTime() + wait);
 
 /** Takes the message that waited longest, or null. Nobody else can take it after. */
-async function claim(now: Date): Promise<Message | null> {
+async function claim(channel: MessageChannel, now: Date): Promise<Message | null> {
   for (;;) {
     const next = await prisma.message.findFirst({
-      where: { status: "WAITING", nextAt: { lte: now } },
+      where: { channel, status: "WAITING", nextAt: { lte: now } },
       orderBy: [{ nextAt: "asc" }, { id: "asc" }],
     });
     if (!next) return null;
@@ -39,28 +40,35 @@ async function claim(now: Date): Promise<Message | null> {
  * Sends the next SMS, if it is daytime and one is waiting. Returns what became
  * of it. `detail` says what is wrong with the account, and never holds a phone or a text.
  */
-export async function sendNext(provider: SmsProvider, now = new Date()) {
+export const sendNext = (provider: SmsProvider, now = new Date()) =>
+  handleNext("SMS", ({ to, text }) => provider.send(to, text), now);
+
+/** The same for email. Whether one arrived can't be asked, so it stays "sent". */
+export const sendNextEmail = (mailer: Mailer, now = new Date()) =>
+  handleNext("EMAIL", ({ to, text, subject, from }) => mailer.send({ to, text, from, subject: subject ?? from }), now);
+
+async function handleNext(channel: "SMS" | "EMAIL", send: (ready: Ready) => Promise<SendResult>, now: Date) {
   if (!isDaytime(now)) return null;
-  const message = await claim(now);
+  const message = await claim(channel, now);
   if (!message) return null;
   // Only while it is still ours: a sender that hung may have been given up on.
   const finish = (data: Partial<Pick<Message, "status" | "nextAt" | "attempts" | "providerId" | "sentAt">> & { problem?: Problem }) =>
     prisma.message.updateMany({ where: { id: message.id, status: "SENDING" }, data: { nextAt: null, ...data } });
 
   const ready = await prepare(message, now);
-  if (ready.stop) {
+  if ("stop" in ready) {
     await finish({ status: "CANCELLED", problem: ready.stop });
     return { status: "CANCELLED" as const };
   }
 
   // Kept before it is sent, so that whatever may have gone out is known.
-  const { phone, text, version } = ready;
-  const parts = smsParts(text);
-  await prisma.message.updateMany({ where: { id: message.id, status: "SENDING" }, data: { text, templateVersion: version, parts } });
-  const sent = await provider.send(phone, text);
+  const { text, subject, version } = ready;
+  const parts = channel === "SMS" ? smsParts(text) : 0;
+  await prisma.message.updateMany({ where: { id: message.id, status: "SENDING" }, data: { text, subject, templateVersion: version, parts } });
+  const sent = await send(ready);
   switch (sent.result) {
     case "sent":
-      await finish({ status: "SENT", providerId: sent.id, sentAt: now, attempts: 0, nextAt: after(now, ASK_AFTER[0]) });
+      await finish({ status: "SENT", providerId: sent.id, sentAt: now, attempts: 0, nextAt: channel === "SMS" ? after(now, ASK_AFTER[0]) : null });
       return { status: "SENT" as const };
     case "unsure":
       await finish({ status: "UNSURE", sentAt: now });
@@ -94,7 +102,7 @@ export async function giveUpStuck(now = new Date()) {
 /** Asks the provider about some that were sent. Notify Africa doesn't tell by itself. */
 export async function askDelivery(provider: SmsProvider, now = new Date()) {
   const messages = await prisma.message.findMany({
-    where: { status: "SENT", nextAt: { lte: now }, providerId: { not: null } },
+    where: { channel: "SMS", status: "SENT", nextAt: { lte: now }, providerId: { not: null } },
     orderBy: { nextAt: "asc" },
     take: 20,
   });
