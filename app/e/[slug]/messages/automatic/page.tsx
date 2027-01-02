@@ -59,9 +59,11 @@ export default async function AutomaticPage({ params }: PageProps<"/e/[slug]/mes
       <p className="text-sm text-muted-foreground">
         {event.status !== "COLLECTING"
           ? `${STATUSES[event.status].name}: ${STATUSES[event.status].meaning}`
-          : event.smsLimit === 0
-            ? "Nothing goes out until this event is allowed to send SMS."
-            : `The event has ${Math.max(0, event.smsLimit - used)} SMS left. When they run out, nobody else gets one.`}
+          : event.smsLimit === 0 && event.emailLimit === 0
+            ? "Nothing goes out until this event is allowed to send messages."
+            : event.smsLimit === 0
+              ? "Everything goes out by email, as this event may not send SMS."
+              : `The event has ${Math.max(0, event.smsLimit - used)} SMS left. When they run out, nobody else gets one.${event.emailLimit > 0 ? " Those who can't get an SMS get an email." : ""}`}
       </p>
       <Card>
         <CardContent>
