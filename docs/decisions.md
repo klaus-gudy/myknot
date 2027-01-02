@@ -4,6 +4,51 @@ Newest first. Add an entry when a choice would be expensive to reverse, or when 
 
 Entries dated before 2026-12-26 were reconstructed from code comments and commits.
 
+## 2027-01-02: Login uses a password, and a code only to prove a phone
+
+From ticket [024](tickets/024-safe-login.md). Chosen by Claude, not yet reviewed by the owner:
+
+- Signing up and replacing a password take a code by SMS. Logging in doesn't, because each code costs money and needs a working network. An invite to the number counts as proof.
+- Attempts are counted in Postgres, so no other service is needed.
+- Without a working SMS account, a real server lets new people in by invite only.
+
+## 2027-01-02: Email goes through any mail account, after SMS
+
+From ticket [023](tickets/023-email.md). Chosen by Claude, not yet reviewed by the owner:
+
+- SMTP, so any mail service works and can be replaced.
+- Automatic messages go by SMS, and by email only to people who can't get one. Nobody is written to twice about one payment.
+- Events may send none until whoever runs myknot allows a number, as with SMS.
+
+## 2027-01-02: Reports show only what someone may see anyway
+
+From ticket [022](tickets/022-reports-and-statements.md). Chosen by Claude, not yet reviewed by the owner:
+
+- Seeing and downloading are separate permissions, and no role starts with either. Each download is kept in the history.
+- A PDF is made by printing the page, and the Excel file by a small writer of our own. Neither needs a library.
+
+## 2027-01-02: One history, and notices are read from it
+
+From tickets [017](tickets/017-history-and-removing-members.md) and [021](tickets/021-notices-and-attention.md). Chosen by Claude, not yet reviewed by the owner:
+
+- Each change is kept once, with its reason. Notices show the same rows, as far as the member may see them.
+- Phone numbers are not in it, because the history stays after a person is deleted.
+- Seeing the whole history and removing members are permissions no role starts with.
+
+## 2027-01-02: A wedding has a status, and only people change it
+
+From ticket [018](tickets/018-wedding-status-and-details.md). Chosen by Claude, not yet reviewed by the owner:
+
+- Collecting, Closed, Postponed, Cancelled or Archived. The last day to contribute closes nothing, because many pay later.
+- Archived is read-only for everyone, the owner too, until it is opened again.
+
+## 2027-01-02: A group's pledge is what its people pledged
+
+From tickets [019](tickets/019-groups-filters-and-imports.md) and [020](tickets/020-family-pledges.md). Chosen by Claude, not yet reviewed by the owner:
+
+- Someone is in one group at most, so totals by group add up. A family's pledge is split over its people, never stored as well, so it can't count twice.
+- People can be made inactive instead of deleted. Their money stays counted.
+
 ## 2026-12-31: Guests are invited by SMS, or from the member's own WhatsApp
 
 From ticket [016](tickets/016-invite-guests-to-pledge.md). The owner asked to invite one or several guests to pledge:
