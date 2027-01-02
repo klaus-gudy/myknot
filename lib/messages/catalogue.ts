@@ -31,7 +31,6 @@ export type Original = {
 const NO_CHECKING = "Payments count as soon as they are recorded. There is no checking yet.";
 const NO_REFUNDS = "myknot has no refunds yet.";
 const NO_WAIVING = "A pledge can't be cancelled or waived yet, only changed.";
-const NO_GROUPS = "myknot has no groups of people yet.";
 const NO_NOTICES = "Notices to the committee aren't built yet.";
 
 /** The three texts for asking a guest, in order. "Remind guests" picks by how often someone was asked. */
@@ -189,7 +188,7 @@ export const CATALOGUE: Original[] = [
       "{{guest}}, a special thank you for all you have done for {{wedding_name}}."],
     ["thanks_group", "Thanks to a family or group", "contributors",
       "Asante {{contributor_group}} kwa mchango wenu kwa {{wedding_name}}. Umoja wenu ni baraka.",
-      "Thank you {{contributor_group}} for your contribution to {{wedding_name}}. Your unity is a blessing.", NO_GROUPS],
+      "Thank you {{contributor_group}} for your contribution to {{wedding_name}}. Your unity is a blessing."],
     ["thanks_everyone", "Thanks to every contributor", "contributors",
       "Asante {{guest}} kwa kuwa sehemu ya {{wedding_name}}. Bila ninyi tusingeweza.",
       "Thank you {{guest}} for being part of {{wedding_name}}. We couldn't do it without you all."],
