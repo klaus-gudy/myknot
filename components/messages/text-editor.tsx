@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react"
 import { Braces } from "lucide-react"
 import { sendTestSms } from "@/app/actions/messages"
-import { saveTemplateText } from "@/app/actions/templates"
+import { saveTemplateEmail, saveTemplateText } from "@/app/actions/templates"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -11,7 +11,7 @@ import { FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { GROUPS_FOR, type Audience } from "@/lib/messages/audiences"
-import { readPlaceholders, render, smsParts, templateProblems } from "@/lib/messages/engine"
+import { MAX_EMAIL, MAX_TEXT, readPlaceholders, render, smsParts, subjectProblems, templateProblems } from "@/lib/messages/engine"
 import { VARIABLES, exampleOf, exampleValues } from "@/lib/messages/variables"
 
 /** One language of a template: its text, how it will read, and what it costs. The other language is saved apart. */
@@ -27,6 +27,7 @@ export function TextEditor({
   missing,
   canEdit,
   canTest,
+  email,
 }: {
   slug: string
   templateKey: string
@@ -41,18 +42,24 @@ export function TextEditor({
   missing: string[]
   canEdit: boolean
   canTest: boolean
+  /** Makes it the text of an email. `isOwn` is false while it still says what the SMS says. */
+  email?: { subject: string; isOwn: boolean }
 }) {
   const [text, setText] = useState(body ?? "")
+  const [subject, setSubject] = useState(email?.subject ?? "")
   const [refused, setRefused] = useState<string[]>([])
   const [note, setNote] = useState<string>()
   const [picking, setPicking] = useState(false)
   const [pending, startTransition] = useTransition()
   const area = useRef<HTMLTextAreaElement>(null)
 
-  const isChanged = text.trim() !== (body ?? "")
-  const problems = text.trim() ? templateProblems(text, audience) : []
+  const isChanged = text.trim() !== (body ?? "") || (email !== undefined && subject.trim() !== email.subject)
+  const problems = [
+    ...(email ? subjectProblems(subject, audience) : []),
+    ...(text.trim() ? templateProblems(text, audience, email ? MAX_EMAIL : MAX_TEXT) : []),
+  ]
   const example = problems.length === 0 ? render(text, exampleValues(language)).text : null
-  const empty = readPlaceholders(text).placeholders.filter((p) => missing.includes(p.key) && !p.fallback)
+  const empty = readPlaceholders(`${subject}\n${text}`).placeholders.filter((p) => missing.includes(p.key) && !p.fallback)
 
   function insert(key: string) {
     const { selectionStart, selectionEnd } = area.current ?? { selectionStart: text.length, selectionEnd: text.length }
@@ -69,7 +76,10 @@ export function TextEditor({
   const save = (next: string | null) =>
     startTransition(async () => {
       setNote(undefined)
-      setRefused((await saveTemplateText(slug, templateKey, language, next, version))?.problems ?? [])
+      const refusal = await (email
+        ? saveTemplateEmail(slug, templateKey, language, next === null ? null : { subject, body: next }, version)
+        : saveTemplateText(slug, templateKey, language, next, version))
+      setRefused(refusal?.problems ?? [])
     })
 
   return (
@@ -89,9 +99,22 @@ export function TextEditor({
         )}
       </CardHeader>
       <CardContent className="grid gap-4">
+        {email && (
+          <Input
+            aria-label={`Subject in ${title}`}
+            lang={language === "SW" ? "sw" : "en"}
+            placeholder="Subject"
+            value={subject}
+            readOnly={!canEdit}
+            onChange={(e) => {
+              setSubject(e.target.value)
+              setRefused([])
+            }}
+          />
+        )}
         <Textarea
           ref={area}
-          aria-label={`Text in ${title}`}
+          aria-label={`${email ? "Email" : "Text"} in ${title}`}
           lang={language === "SW" ? "sw" : "en"}
           rows={6}
           value={text}
@@ -112,9 +135,11 @@ export function TextEditor({
           <div className="grid gap-1.5">
             <span className="text-xs text-muted-foreground">With made-up facts:</span>
             <p className="rounded-lg bg-muted p-3 text-sm wrap-anywhere whitespace-pre-line">{example}</p>
-            <span className="text-xs text-muted-foreground">
-              About {smsParts(example)} SMS each ({example.length} characters)
-            </span>
+            {!email && (
+              <span className="text-xs text-muted-foreground">
+                About {smsParts(example)} SMS each ({example.length} characters)
+              </span>
+            )}
           </div>
         )}
         {empty.length > 0 && (
@@ -127,11 +152,12 @@ export function TextEditor({
             {note}
           </p>
         )}
+        {email && !email.isOwn && <p className="text-sm text-muted-foreground">The same as the SMS until you change it.</p>}
         {(canEdit || canTest) && (
-          <div className="flex flex-wrap gap-2">
-            {canEdit && original !== null && body !== original && (
+          <div className="flex flex-wrap gap-2 empty:hidden">
+            {canEdit && (email ? email.isOwn : original !== null && body !== original) && (
               <Button variant="outline" disabled={pending} onClick={() => save(null)}>
-                Back to the original
+                {email ? "Back to the SMS text" : "Back to the original"}
               </Button>
             )}
             {canTest && body && !isChanged && (
