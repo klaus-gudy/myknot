@@ -109,7 +109,12 @@ function inState(state: PeopleState | undefined): Prisma.ContributorWhereInput {
   }
 }
 
-const PAID_STATES: Partial<Record<PeopleState, PledgeStatus>> = { unpaid: "Not paid", partial: "Partial", paid: "Paid" };
+const PAID_STATES: Partial<Record<PeopleState, PledgeStatus[]>> = {
+  owing: ["Not paid", "Partial"],
+  unpaid: ["Not paid"],
+  partial: ["Partial"],
+  paid: ["Paid"],
+};
 
 async function readPage(
   eventId: string,
@@ -129,7 +134,7 @@ async function readPage(
     sort || paidState
       ? (await prisma.contributor.findMany({ where, ...ROWS }))
           .map(withBalance)
-          .filter((c) => !paidState || pledgeStatus(c.pledgeAmount, c.paid) === paidState)
+          .filter((c) => !paidState || paidState.includes(pledgeStatus(c.pledgeAmount, c.paid)))
       : null;
   const [total, matches] = await Promise.all([
     prisma.contributor.count({ where: inScope }),
