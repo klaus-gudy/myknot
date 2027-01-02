@@ -79,7 +79,7 @@ describe("adding a contributor", () => {
 
     if (result?.status !== "error") throw new Error("Expected an error");
     expect(Object.keys(result.fieldErrors)).toEqual([field]);
-    expect(result.values).toEqual({ ...typed, name: typed.name.trim() });
+    expect(result.values).toEqual({ ...typed, email: "", name: typed.name.trim() });
     expect(await prisma.contributor.count()).toBe(0);
   });
 
@@ -138,6 +138,7 @@ describe("editing and deleting a contributor", () => {
           phone: "+255713000111",
           pledgeAmount: 80_000,
           collectorId: null,
+          email: null,
           language: null,
           groupId: null,
           inactiveAt: null,
