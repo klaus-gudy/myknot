@@ -14,6 +14,8 @@ export const PERMISSIONS = [
   "see_member_totals",
   "see_group_totals",
   "see_budget_totals",
+  "see_attention",
+  "see_latest",
   // Guests
   "see_own_guests",
   "see_all_guests",
@@ -89,6 +91,8 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   see_member_totals: "See totals by member",
   see_group_totals: "See totals by group",
   see_budget_totals: "See the budget's totals",
+  see_attention: "See what needs attention",
+  see_latest: "See the latest pledges, payments and messages",
   see_own_guests: "See their own guests",
   see_all_guests: "See everyone's guests",
   add_guests: "Add guests",
@@ -282,6 +286,8 @@ export const PERMISSION_CHOICES: Choice[] = [
     ["see_member_totals", "view everyone's collections"],
     ["see_group_totals", "view family friends colleagues"],
     ["see_budget_totals", "view figures planned spent costs money in hand"],
+    ["see_attention", "view overdue failed waiting alerts"],
+    ["see_latest", "view recent activity"],
   ]),
   ...inModule("Guests", [
     ["see_own_guests", "view"],
