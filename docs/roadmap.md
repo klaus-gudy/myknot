@@ -1,6 +1,6 @@
 # Roadmap
 
-**Now:** Phases 0 to 4e are done. Phase 4f, importing from contacts, is built and waits for a try on real phones ([009](tickets/009-import-from-contacts.md)). Phase 4g, a page for guests (then called leads), is done ([010](tickets/010-people-not-pledged-yet.md)). Phase 4h, everyone sees only their own data, is done ([011](tickets/011-own-data-only.md)). Phase 4i, reminding guests to pledge: SMS is built and waits for a first real one ([013](tickets/013-messages-sent-by-myknot.md)); WhatsApp from the member's own phone is part of phase 4k. Phase 4j, message templates and automatic messages, is done ([014](tickets/014-message-templates.md)); a Swahili speaker still has to read the texts. Phase 5, Budget, is done ([015](tickets/015-budget.md)). Phase 4k, inviting guests to pledge, is built ([016](tickets/016-invite-guests-to-pledge.md)). Next is Refinement: the owner ticks what to build in [refinement.md](refinement.md). After it comes phase 7, Launch, which starts with `/analyze-ticket`, unless the owner first wants what follows in the build order of 014. There is no phase 6: it was Tasks, which the owner dropped.
+**Now:** Phases 0 to 4e are done. Phase 4f, importing from contacts, is built and waits for a try on real phones ([009](tickets/009-import-from-contacts.md)). Phase 4g, a page for guests (then called leads), is done ([010](tickets/010-people-not-pledged-yet.md)). Phase 4h, everyone sees only their own data, is done ([011](tickets/011-own-data-only.md)). Phase 4i, reminding guests to pledge: SMS is built and waits for a first real one ([013](tickets/013-messages-sent-by-myknot.md)); WhatsApp from the member's own phone is part of phase 4k. Phase 4j, message templates and automatic messages, is done ([014](tickets/014-message-templates.md)); a Swahili speaker still has to read the texts. Phase 5, Budget, is done ([015](tickets/015-budget.md)). Phase 4k, inviting guests to pledge, is built ([016](tickets/016-invite-guests-to-pledge.md)). Refinement, the 19 lines the owner ticked in [refinement.md](refinement.md), is built (tickets 017 to 024) and waits for the owner to try it; real SMS, email and login codes wait for accounts. Next is phase 7, Launch, which starts with `/analyze-ticket`. There is no phase 6: it was Tasks, which the owner dropped.
 
 Status words: `planned`, `in progress`, `done`. A phase is done only when every line under "Done when" has been checked in the running app or by a test. The order after phase 2 is a proposal.
 
@@ -108,7 +108,7 @@ The contribution goal (`Event.target`) is not part of this: it is money coming i
 
 Ticket: [015-budget](tickets/015-budget.md). Its acceptance checks are the finish line.
 
-## Refinement (in progress)
+## Refinement (done)
 
 Outcome: what the owner ticked from the requirements document is built.
 
@@ -116,14 +116,13 @@ The list is [refinement.md](refinement.md), and only ticked lines are built. Eac
 
 ## Phase 7: Launch (planned)
 
-Outcome: real events can use it safely. Includes phone verification by code (OTP), password reset, event settings, login rate limiting, limits per visitor on pledge links, backups and deployment.
+Outcome: real events can use it safely. Includes backups and deployment. Login codes, password reset and limits are built ([024](tickets/024-safe-login.md)).
 
-The server also has to run `npm run sms` beside the app, with `NODE_ENV=production`. Login codes can use the same SMS provider. Before real events send SMS: a link to stop them, and the consent rule confirmed.
+The server also has to run `npm run sms` beside the app, with `NODE_ENV=production`. Login codes use the same SMS provider: without it, new people can join by invite only. The server in front has to set `X-Forwarded-For` itself, or the limits per visitor count everyone as one or can be dodged. It should also send email from an address that mail services trust. Before real events send SMS: a link to stop them, and the consent rule confirmed.
 
 ## Unscheduled
 
 - Upgrading to Prisma 8, which also clears the current `npm audit` warnings.
-- Members leaving or being removed. The data model supports this; there is no screen.
+- Members leaving by themselves. Removing one is built.
 - Transferring ownership of an event.
 - Invite links carry the token in the address. Before launch, make sure the production server or proxy does not write those addresses to its access logs.
-- A history of who changed which permission. Worth a look before launch.
