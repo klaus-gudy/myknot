@@ -11,7 +11,7 @@ import { formatTime } from "@/lib/dates";
 import { requireView } from "@/lib/event-context";
 import { AUDIENCES } from "@/lib/messages/audiences";
 import { findOriginal } from "@/lib/messages/catalogue";
-import { loadTemplate, templateHistory } from "@/lib/messages/templates";
+import { DEFAULT_SUBJECT, loadTemplate, templateHistory } from "@/lib/messages/templates";
 import { missingDetails } from "@/lib/messages/values";
 import { can } from "@/lib/permissions";
 
@@ -74,6 +74,36 @@ export default async function TemplatePage({ params }: PageProps<"/e/[slug]/mess
         ))}
       </div>
 
+      {/* Only for events that may send email: without it, it would be a text for nothing. */}
+      {event.emailLimit > 0 && (
+        <div className="grid gap-3">
+          <h2 className="font-medium">Email</h2>
+          <div className="grid gap-6 lg:grid-cols-2">
+            {(["SW", "EN"] as const).map((language) => {
+              const email = template.email[language];
+              const sms = template[language];
+              return (
+                <TextEditor
+                  key={`${language}-${email.version}-${sms.version}`}
+                  slug={event.slug}
+                  templateKey={key}
+                  language={language}
+                  title={LANGUAGE[language]}
+                  audience={template.audience}
+                  body={email.body ?? sms.body}
+                  version={email.version}
+                  original={null}
+                  missing={missing}
+                  canEdit={canEdit}
+                  canTest={false}
+                  email={{ subject: email.subject ?? DEFAULT_SUBJECT, isOwn: email.body !== null }}
+                />
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {history.length > 0 && (
         <Card>
           <CardHeader>
@@ -83,16 +113,20 @@ export default async function TemplatePage({ params }: PageProps<"/e/[slug]/mess
           <CardContent>
             <ul className="divide-y">
               {history.map((h) => (
-                <li key={`${h.language}-${h.version}`} className="flex items-start justify-between gap-4 py-3 text-sm">
+                <li key={`${h.isEmail}-${h.language}-${h.version}`} className="flex items-start justify-between gap-4 py-3 text-sm">
                   <div className="grid gap-1">
                     <span className="text-muted-foreground">
+                      {h.isEmail && "Email in "}
                       {LANGUAGE[h.language]} {h.version} · {h.by} · {formatTime(h.createdAt)}
-                      {h.isOriginal && " · back to the original"}
+                      {h.isOriginal && (h.isEmail ? " · back to the SMS text" : " · back to the original")}
                     </span>
-                    <span className="wrap-anywhere whitespace-pre-line">{h.body ?? "No text"}</span>
+                    {h.subject && <span className="font-medium wrap-anywhere">{h.subject}</span>}
+                    {(h.body !== null || !h.isEmail) && (
+                      <span className="wrap-anywhere whitespace-pre-line">{h.body ?? "No text"}</span>
+                    )}
                   </div>
                   {canEdit &&
-                    (h.version === template[h.language].version ? (
+                    (h.version === (h.isEmail ? template.email : template)[h.language].version ? (
                       <span className="shrink-0 text-muted-foreground">Used now</span>
                     ) : (
                       <RestoreButton
@@ -100,7 +134,8 @@ export default async function TemplatePage({ params }: PageProps<"/e/[slug]/mess
                         templateKey={key}
                         language={h.language}
                         body={h.isOriginal ? null : h.body}
-                        from={template[h.language].version}
+                        subject={h.isEmail ? (h.subject ?? "") : undefined}
+                        from={(h.isEmail ? template.email : template)[h.language].version}
                       />
                     ))}
                 </li>
