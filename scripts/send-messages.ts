@@ -4,6 +4,7 @@
 //
 // Without SMS_PROVIDER and SMTP_HOST in .env it only pretends. See .env.example.
 import "dotenv/config";
+import { forgetOld } from "@/lib/auth/limits";
 import { queueDated } from "@/lib/messages/occasions";
 import { queueFollowUps } from "@/lib/messages/queue";
 import { askDelivery, giveUpStuck, sendNext, sendNextEmail } from "@/lib/messages/sender";
@@ -27,6 +28,7 @@ while (!stopping) {
     if (Date.now() >= automaticAt) {
       const queued = (await queueFollowUps()) + (await queueDated());
       if (queued > 0) console.log(`Automatic messages added: ${queued}`);
+      await forgetOld();
       automaticAt = Date.now() + AUTOMATIC_EVERY;
     }
     while (!stopping) {
