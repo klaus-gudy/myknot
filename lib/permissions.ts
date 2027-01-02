@@ -59,6 +59,9 @@ export const PERMISSIONS = [
   // Imports
   "import_people",
   "see_all_imports",
+  // Reports
+  "see_reports",
+  "download_reports",
   // Committee
   "see_members",
   "see_member_phones",
@@ -125,6 +128,8 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   void_all_payments: "Void everyone's payments",
   import_people: "Import people, and see their own imports",
   see_all_imports: "See everyone's imports",
+  see_reports: "See reports",
+  download_reports: "Download reports",
   see_members: "See the other members",
   see_member_phones: "See members' phone numbers",
   manage_member_roles: "Manage members' roles",
@@ -253,6 +258,7 @@ const COMES_WITH: Partial<Record<Permission, Permission[]>> = {
   record_spending: ["see_budget"],
   void_spending: ["see_budget"],
   import_people: ["see_own_guests", "see_own_contributors"],
+  download_reports: ["see_reports"],
   see_member_phones: ["see_members"],
   manage_member_roles: ["see_members"],
   remove_members: ["see_members"],
@@ -336,6 +342,10 @@ export const PERMISSION_CHOICES: Choice[] = [
   ...inModule("Imports", [
     ["import_people", "lists contacts guests contributors"],
     ["see_all_imports", "view lists"],
+  ]),
+  ...inModule("Reports", [
+    ["see_reports", "view lists summary print"],
+    ["download_reports", "export excel csv file print pdf"],
   ]),
   ...inModule("Committee", [
     ["see_members", "view"],
