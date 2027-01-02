@@ -87,6 +87,7 @@ export default async function SentPage({ params, searchParams }: PageProps<"/e/[
                     </summary>
                     <div className="mt-3 grid gap-3">
                       <p className="rounded-lg bg-muted p-3 wrap-anywhere whitespace-pre-line">
+                        {m.subject && <span className="mb-2 block font-medium">{m.subject}</span>}
                         {m.text ?? "The text is written when it is sent."}
                       </p>
                       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-muted-foreground [&_dd]:wrap-anywhere">
@@ -94,10 +95,10 @@ export default async function SentPage({ params, searchParams }: PageProps<"/e/[
                         <Fact name="Started">{m.why}</Fact>
                         <Fact name="Asked for">{m.asked}</Fact>
                         {m.planned && <Fact name="Planned">{m.planned}</Fact>}
-                        {m.sent && <Fact name={m.isWhatsApp ? "Opened" : "Sent"}>{m.sent}</Fact>}
+                        {m.sent && <Fact name={m.channel === "WHATSAPP" ? "Opened" : "Sent"}>{m.sent}</Fact>}
                         <Fact name="Language">{m.language}</Fact>
-                        {m.version !== null && <Fact name="Text">{m.version === 0 ? "The original" : `Version ${m.version}`}</Fact>}
-                        {!m.isWhatsApp && <Fact name="Uses">{m.parts} SMS</Fact>}
+                        {m.version !== null && <Fact name="Text">{m.version === 0 ? (m.channel === "EMAIL" ? "The same as the SMS" : "The original") : `Version ${m.version}`}</Fact>}
+                        {m.channel !== "WHATSAPP" && <Fact name="Uses">{m.channel === "EMAIL" ? "1 email" : `${m.parts} SMS`}</Fact>}
                         {m.tries > 1 && <Fact name="Tries">{m.tries}</Fact>}
                         {m.reference && <Fact name="Reference">{m.reference}</Fact>}
                       </dl>
