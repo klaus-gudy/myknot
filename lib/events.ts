@@ -83,6 +83,7 @@ export async function getEventForMember(slug: string, userId: string) {
       status: event.status,
       weddingDate: event.weddingDate,
       contributionDeadline: event.contributionDeadline,
+      language: event.language,
     },
     membership,
     /** Names, for showing. */
