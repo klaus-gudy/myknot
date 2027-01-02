@@ -9,7 +9,7 @@ import { PageHeading } from "@/components/event/page-heading";
 import { ListFilter } from "@/components/list-filter";
 import { ListFooter } from "@/components/list-footer";
 import { ListSearch } from "@/components/list-search";
-import { SendSmsButton } from "@/components/messages/message-dialog";
+import { SendButton } from "@/components/messages/message-dialog";
 import { SmsNoteLine } from "@/components/messages/sms-note-line";
 import { SortHeading, ariaSort } from "@/components/sort-heading";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/table";
 import { CONTRIBUTOR_COLUMNS } from "@/lib/contributor-sort";
 import { requirePeopleView } from "@/lib/event-context";
+import { waysToSend } from "@/lib/messages/channels";
 import { smsNotes } from "@/lib/messages/status";
 import { formatPlainAmount } from "@/lib/money";
 import { readPeoplePage } from "@/lib/people-page";
@@ -42,8 +43,9 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
   const path = `/e/${event.slug}/contributors`;
 
   // Nothing about SMS shows until whoever runs myknot allows the event some.
-  const hasSms = event.smsLimit > 0;
-  const canSend = hasSms && can(me, "send_sms");
+  const hasMessages = event.smsLimit > 0 || event.emailLimit > 0;
+  const ways = waysToSend(me, event);
+  const canSend = ways.length > 0;
 
   const { people: contributors, total, matches, page, pageCount, ...view } = await readPeoplePage({
     eventId: event.id,
@@ -64,7 +66,7 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
         {can(me, "share_pledge_link") && (
           <MyLinkDialog slug={event.slug} eventName={event.name} code={await findOwnLinkCode(event.id, me.userId)} />
         )}
-        {canSend && <SendSmsButton slug={event.slug} />}
+        {canSend && <SendButton slug={event.slug} ways={ways} />}
         {canAdd && <AddContributorButton slug={event.slug} groups={view.groups} />}
       </div>
     </div>
@@ -72,7 +74,7 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
 
   const { filter, isMine, search, pageSize, sort, sorting, listPath, collectedBy, moveTo, seesMoney } = view;
   const hasActions = view.hasActions || canSend;
-  const sms = hasSms ? await smsNotes(event.id, contributors.map((c) => c.id)) : null;
+  const sms = hasMessages ? await smsNotes(event.id, contributors.map((c) => c.id)) : null;
   const showsCollector = collectedBy !== null;
 
   return (
@@ -210,7 +212,7 @@ export default async function ContributorsPage({ params, searchParams }: Props) 
                           groups={view.groups}
                           messaging={
                             canSend && !c.inactiveAt && c.collectorId === me.userId
-                              ? { ways: ["SMS"], noReminders: sms?.get(c.id)?.noReminders ?? false }
+                              ? { ways, noReminders: sms?.get(c.id)?.noReminders ?? false }
                               : undefined
                           }
                         />
