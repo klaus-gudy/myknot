@@ -12,7 +12,7 @@ export const NO_GROUP = "none";
 
 /** What a list can be narrowed to besides the collector and the group. Inactive people show nowhere else. */
 export const STATES = {
-  contributors: { unpaid: "Not paid", partial: "Partly paid", paid: "Paid", inactive: "Inactive" },
+  contributors: { owing: "Still owes", unpaid: "Not paid", partial: "Partly paid", paid: "Paid", inactive: "Inactive" },
   guests: { uninvited: "Not invited yet", invited: "Invited", quiet: "Don't want messages", inactive: "Inactive" },
 } as const;
 
