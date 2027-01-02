@@ -31,7 +31,7 @@ export type Original = {
 const NO_CHECKING = "Payments count as soon as they are recorded. There is no checking yet.";
 const NO_REFUNDS = "myknot has no refunds yet.";
 const NO_WAIVING = "A pledge can't be cancelled or waived yet, only changed.";
-const NO_NOTICES = "Notices to the committee aren't built yet.";
+const NO_NOTICES = "The committee sees this under Notices. It isn't sent by SMS.";
 
 /** The three texts for asking a guest, in order. "Remind guests" picks by how often someone was asked. */
 export const GUEST_STEPS = ["contribution_invitation", "invitation_follow_up", "invitation_last_reminder"] as const;
