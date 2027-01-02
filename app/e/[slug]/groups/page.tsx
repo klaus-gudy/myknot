@@ -1,9 +1,11 @@
 import { Users } from "lucide-react";
 import { notFound } from "next/navigation";
+import { EventLink } from "@/components/event/page-area";
 import { PageHeading } from "@/components/event/page-heading";
 import { AddGroupButton, GroupMenu, UsualGroupsButton } from "@/components/groups/group-buttons";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { seesEveryone } from "@/lib/contributor-access";
 import { getEventContext } from "@/lib/event-context";
 import { listGroups } from "@/lib/groups";
 import { can } from "@/lib/permissions";
@@ -16,6 +18,7 @@ export default async function GroupsPage({ params }: PageProps<"/e/[slug]/groups
   const { event, me } = await getEventContext(slug);
   const canManage = can(me, "manage_groups");
   if (!canManage && !can(me, "see_group_totals")) notFound();
+  const opens = seesEveryone(me);
   const groups = await listGroups(event.id);
 
   return (
@@ -58,7 +61,15 @@ export default async function GroupsPage({ params }: PageProps<"/e/[slug]/groups
               <TableBody>
                 {groups.map((group) => (
                   <TableRow key={group.id}>
-                    <TableCell className="font-medium wrap-anywhere whitespace-normal">{group.name}</TableCell>
+                    <TableCell className="font-medium wrap-anywhere whitespace-normal">
+                      {opens ? (
+                        <EventLink href={`/e/${event.slug}/groups/${group.id}`} className="underline-offset-4 hover:underline">
+                          {group.name}
+                        </EventLink>
+                      ) : (
+                        group.name
+                      )}
+                    </TableCell>
                     <TableCell className="text-right tabular-nums">{group.people}</TableCell>
                     {canManage && (
                       <TableCell>
