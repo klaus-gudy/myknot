@@ -27,7 +27,7 @@ The owner ticked 19 lines on 2026-12-31. A tick means chosen, not built; this ta
 | [020](tickets/020-family-pledges.md) Family and group pledges | R15 | done |
 | [021](tickets/021-notices-and-attention.md) Notices, milestones, what needs attention | R4, R24 | done |
 | [022](tickets/022-reports-and-statements.md) Reports, downloads, statements | R32, R33, R34 | done |
-| 023 Email | R26 | planned |
+| [023](tickets/023-email.md) Email | R26 | done |
 | 024 Safe login | R41 | planned |
 
 History comes first, because the others write to it. Reports come after everything they report on.
