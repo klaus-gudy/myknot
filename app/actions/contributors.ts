@@ -37,6 +37,7 @@ function readContributorForm(formData: FormData) {
   const values: ContributorValues = {
     name: String(formData.get("name") ?? "").trim(),
     phone: String(formData.get("phone") ?? "").trim(),
+    email: String(formData.get("email") ?? "").trim(),
     pledge: String(formData.get("pledge") ?? "").trim(),
   };
   return { values, ...checkContributor(values) };
@@ -167,7 +168,8 @@ export async function updateContributor(
   const values = { ...typedValues.values, reason };
   if (!data) return { status: "error", fieldErrors, values };
 
-  // Only the form for everything about someone asks for it.
+  // Only the form for everything about someone asks for these two.
+  const email = formData.has("email") ? data.email : undefined;
   const typed = formData.get("language");
   const language = typed === null ? undefined : typed === "SW" || typed === "EN" ? typed : null;
 
@@ -201,7 +203,7 @@ export async function updateContributor(
 
         const { count } = await tx.contributor.updateMany({
           where: { id, eventId: event.id },
-          data: { ...data, language, groupId: group === undefined ? undefined : (group?.id ?? null) },
+          data: { ...data, email, language, groupId: group === undefined ? undefined : (group?.id ?? null) },
         });
         const about = { eventId: event.id, actorId: session.userId, subject: data.name, contributorId: id };
         const edited = differences([
@@ -209,6 +211,9 @@ export async function updateContributor(
           // The numbers themselves are left out, as the history outlives the person.
           ...(before.phone !== data.phone
             ? [{ what: "Phone number", after: !data.phone ? "removed" : before.phone ? "changed" : "added" }]
+            : []),
+          ...(email !== undefined && before.email !== email
+            ? [{ what: "Email address", after: !email ? "removed" : before.email ? "changed" : "added" }]
             : []),
           ...(language !== undefined ? [{ what: "Language", before: before.language, after: language }] : []),
           ...(group !== undefined ? [{ what: "Group", before: before.group?.name, after: group?.name }] : []),
