@@ -38,7 +38,10 @@ Every permission is enforced except `manage_tasks`, which is defined for a featu
 
 - Session cookies and invite links are random tokens. The database keeps only their SHA-256 hash (`lib/auth/tokens.ts`). Sessions last 30 days, invites 7.
 - `next.config.ts` keeps invite tokens out of the development terminal: it hides action arguments and requests whose address holds a token. A new address with a token in it must be added there.
-- An invite is for one phone number. Accepting needs the link and an account with that number. Phone ownership is not otherwise verified yet.
+- An invite is for one phone number. Accepting needs the link and an account with that number.
+- **Login codes** (`lib/auth/codes.ts`): signing up without an invite, and replacing a forgotten password, take a code sent by SMS. It is stored hashed, and works once, for 10 minutes and 5 tries. Outside production, when no SMS goes out, the page shows the code; in production nothing is shown, and without an SMS provider nobody gets one.
+- A new password ends every session of that person.
+- **Limits** (`lib/auth/limits.ts`): `takeAttempt` counts logins, codes and public pledges per phone and internet address, as rows in `Attempt`, hashed. Anything new that works without logging in needs one. The address is the last one in `X-Forwarded-For`, so the server in front must set that header. `npm run sms` deletes old rows.
 - Inviting the same number again revokes the earlier pending link. If someone else sent it, that takes `cancel_all_invitations`, and the person is told whose link ended; without it the invite is refused.
 - `Session.activeEventId` remembers the last event opened.
 
@@ -58,6 +61,27 @@ Every permission is enforced except `manage_tasks`, which is defined for a featu
 - Whose people the contributors page shows is a filter kept in the address (`lib/contributor-views.ts`), only for members who see everyone. For a collector it is ignored.
 - Amounts are whole Tanzanian shillings. `lib/money.ts` reads and shows them.
 - Dashboard figures come from `lib/dashboard.ts`, which covers only the people the member may see.
+
+## Groups and inactive people
+
+- A `Group` holds people; someone is in one at most. Its pledge is never stored: it is what its people pledged together.
+- Someone with `inactiveAt` is left out of lists and gets no messages. Their money still counts in the totals.
+
+## History and notices
+
+- `record(tx, …)` in `lib/history.ts` keeps who changed what, in the same transaction as the change. What can be recorded is in `KINDS`. Never put a phone number, address or message text in it.
+- Notices (`lib/notices.ts`) are the same rows, read by what the member may see. Nothing is stored for them except when someone last looked.
+- `lib/goal.ts` announces each quarter of the goal once.
+
+## Status of an event
+
+`lib/event-status.ts` says what each status allows. An archived event is read-only because `permissionsWhenArchived` takes every permission to change something from everyone, the owner too. It keeps those named `see_…` or `view_…`, so never name one like that if it changes something.
+
+## Reports
+
+- `REPORTS` in `lib/reports.ts` lists them: who may see each, its columns and how it is read. The page, the CSV and the Excel file all use the same rows, in the member's own scope.
+- Downloads go through `app/e/[slug]/reports/download`, which checks `download_reports` and keeps each one in the history. A PDF is made by printing the page.
+- `lib/excel.ts` writes the Excel file, without a library.
 
 ## Payments
 
@@ -92,6 +116,7 @@ Every permission is enforced except `manage_tasks`, which is defined for a featu
 - `queue.ts` is the only way in: `queueMessages` when a member presses Send, `queueOccasion` for automatic ones, `queueTest` for a test. Each locks the event row, so the limit (`Event.smsLimit`) and "never twice" hold when two people press Send.
 - **Just before sending, `prepare.ts` checks everything again** (the person, whom the message is for, the template, the rule, the member's permission) and writes the text with the facts of that moment. If anything changed, the message is cancelled. The exact text and its version are then kept on the `Message`. The phone number never is. Nothing has to be cancelled when someone pledges.
 - **WhatsApp:** a member can also invite their own guests from their own WhatsApp (`mayUseWhatsApp` in `channels.ts`). myknot writes the text into a chat link, and `keepWhatsApp` in `queue.ts` keeps that it was opened: a `Message` with the channel `WHATSAPP`, sent at once, that uses 0 SMS and never waits in the queue. The rules on how often someone is asked count both channels together.
+- **Email** is a channel of the same queue (`mailer.ts`, through SMTP), with its own permission `send_email` and its own limit `Event.emailLimit`. Automatic messages use it only for people who can't get an SMS. Without a text of its own, an email uses the SMS text and the event's name as subject.
 - Status: waiting, sending, sent, delivered, or failed, unsure, cancelled. Whatever was `SENDING` when a sender stopped becomes `UNSURE`.
 - **Templates:** the originals are in `catalogue.ts`. `templates.ts` adds what an event changed (`MessageTemplate`, `MessageText`). Saving adds a version and never overwrites one. `engine.ts` fills in `{{name}}` and `{{name|default:words}}`, and nothing else: there is no code in a template.
 - **To add a variable**, put it in `variables.ts` and its value in `values.ts`. Its group decides which messages can use it (`GROUPS_FOR` in `audiences.ts`). To add a message, put it in `catalogue.ts`; a test checks both languages.
@@ -116,6 +141,6 @@ Every permission is enforced except `manage_tasks`, which is defined for a featu
 ## Tests
 
 - Tests in `tests/` call the real rules and server actions against a separate Postgres database. `tests/setup/database-url.ts` refuses any database whose name does not end in `_test`.
-- Only cookies and `next/cache` are replaced (`tests/setup/next.ts`), so tests always read the database. `tests/contribution-cache.test.ts` checks that every change clears the cache; add new changes there. Tables are emptied before each test, and test files run one at a time.
+- Only cookies, request headers, `after` and `next/cache` are replaced (`tests/setup/next.ts`), so tests always read the database. `tests/contribution-cache.test.ts` checks that every change clears the cache; add new changes there. Tables are emptied before each test, and test files run one at a time.
 - `tests/helpers.ts` creates users, events and members, and signs in as any of them.
 - Pages are not tested automatically, because Vitest does not support async server components. Check them in the browser.
