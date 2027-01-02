@@ -79,6 +79,7 @@ export async function getEventForMember(slug: string, userId: string) {
       slug: event.slug,
       ownerId: event.ownerId,
       smsLimit: event.smsLimit,
+      emailLimit: event.emailLimit,
       target: event.target,
       status: event.status,
       weddingDate: event.weddingDate,
