@@ -16,7 +16,8 @@
     "db:studio": "prisma studio",
     "db:demo": "JITI_TSCONFIG_PATHS=true jiti scripts/seed-demo.ts",
     "sms": "JITI_TSCONFIG_PATHS=true jiti scripts/send-messages.ts",
-    "sms:allow": "JITI_TSCONFIG_PATHS=true jiti scripts/allow-sms.ts",
+    "sms:allow": "JITI_TSCONFIG_PATHS=true jiti scripts/allow-messages.ts sms",
+    "email:allow": "JITI_TSCONFIG_PATHS=true jiti scripts/allow-messages.ts email",
     "test": "vitest run",
     "check": "next typegen && tsc --noEmit && eslint && vitest run"
   },
@@ -31,6 +32,7 @@
     "libphonenumber-js": "^1.13.18",
     "lucide-react": "^1.91.0",
     "next": "16.5.1",
+    "nodemailer": "^11.4.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "read-excel-file": "^9.3.35",
