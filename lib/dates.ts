@@ -66,3 +66,16 @@ export function daysUntil(day: Date, now: Date): string {
   const count = `${Math.abs(days)} ${Math.abs(days) === 1 ? "day" : "days"}`;
   return days > 0 ? `in ${count}` : `${count} ago`;
 }
+
+/** A moment as its parts in Tanzania, like "2027-06-12 14:05". */
+export const localTime = (moment: Date) => new Date(moment.getTime() + TANZANIA_OFFSET).toISOString().slice(0, 16).replace("T", " ");
+
+/** When a day typed as "2027-06-12" begins in Tanzania. Undefined for anything else. */
+export function startOfDay(day: unknown): Date | undefined {
+  if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return undefined;
+  const moment = new Date(Date.parse(day) - TANZANIA_OFFSET);
+  return Number.isNaN(moment.getTime()) || localTime(moment).slice(0, 10) !== day ? undefined : moment;
+}
+
+/** The end of the day that began then. */
+export const endOfDay = (start: Date) => new Date(start.getTime() + 24 * HOUR);
