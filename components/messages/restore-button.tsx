@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useTransition } from "react"
-import { saveTemplateText } from "@/app/actions/templates"
+import { saveTemplateEmail, saveTemplateText } from "@/app/actions/templates"
 import { Button } from "@/components/ui/button"
 import { FieldError } from "@/components/ui/field"
 
@@ -11,12 +11,15 @@ export function RestoreButton({
   templateKey,
   language,
   body,
+  subject,
   from,
 }: {
   slug: string
   templateKey: string
   language: "SW" | "EN"
   body: string | null
+  /** Only for an email. */
+  subject?: string
   from: number
 }) {
   const [error, setError] = useState<string>()
@@ -29,7 +32,9 @@ export function RestoreButton({
         disabled={pending}
         onClick={() =>
           startTransition(async () => {
-            const refused = await saveTemplateText(slug, templateKey, language, body, from)
+            const refused = await (subject === undefined
+              ? saveTemplateText(slug, templateKey, language, body, from)
+              : saveTemplateEmail(slug, templateKey, language, body === null ? null : { subject, body }, from))
             setError(refused?.problems.join(" "))
           })
         }
