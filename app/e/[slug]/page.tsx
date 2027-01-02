@@ -1,19 +1,23 @@
-import { CircleCheck, Circle } from "lucide-react";
+import { CircleAlert, CircleCheck, Circle } from "lucide-react";
 import { BudgetFigures } from "@/components/budget/budget-figures";
 import { CollectionsTable } from "@/components/contributors/collections-table";
 import { Figure } from "@/components/contributors/figure";
+import { ActivityList } from "@/components/event/activity-list";
 import { EventLink } from "@/components/event/page-area";
 import { PageHeading } from "@/components/event/page-heading";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { visiblePayments } from "@/lib/contributor-access";
 import { NOT_ASSIGNED, contributorsHref } from "@/lib/contributor-views";
+import { whatNeedsAttention } from "@/lib/attention";
 import { getDashboardFigures } from "@/lib/dashboard";
 import { daysUntil, formatDay } from "@/lib/dates";
 import { STATUSES } from "@/lib/event-status";
 import { getEventContext } from "@/lib/event-context";
 import { formatPlainAmount } from "@/lib/money";
 import { shareOfGoal, shareReceived } from "@/lib/payments";
+import { latestMessages } from "@/lib/messages/sent";
+import { latestNotices } from "@/lib/notices";
 import { can } from "@/lib/permissions";
 
 type Contributions = NonNullable<Awaited<ReturnType<typeof getDashboardFigures>>["contributions"]>;
@@ -34,7 +38,13 @@ export default async function DashboardPage({ params }: PageProps<"/e/[slug]">) 
   const { slug } = await params;
   const { event, roleNames, isOwner, me } = await getEventContext(slug);
 
-  const { memberCount, roleCount, contributions, budget } = await getDashboardFigures(event.id, me);
+  const seesLatest = can(me, "see_latest");
+  const [{ memberCount, roleCount, contributions, budget }, attention, latest, messages] = await Promise.all([
+    getDashboardFigures(event.id, me),
+    can(me, "see_attention") ? whatNeedsAttention(event, me) : null,
+    seesLatest ? latestNotices(event.id, me) : null,
+    seesLatest ? latestMessages(event.id, me) : null,
+  ]);
 
   const peoplePath = can(me, "see_all_contributors") ? `/e/${event.slug}/contributors` : undefined;
   const steps: { label: string; done: boolean; href?: string }[] = [
@@ -72,6 +82,26 @@ export default async function DashboardPage({ params }: PageProps<"/e/[slug]">) 
         now={new Date()}
         href={can(me, "manage_event") ? `/e/${event.slug}/details` : undefined}
       />
+
+      {attention && attention.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Needs attention</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="grid gap-3 text-sm">
+              {attention.map(({ text, href }) => (
+                <li key={text} className="flex items-center gap-3">
+                  <CircleAlert className="size-5 shrink-0 text-destructive" />
+                  <EventLink href={`/e/${event.slug}/${href}`} className="font-medium underline-offset-4 hover:underline">
+                    {text}
+                  </EventLink>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
 
       <div className={roleCount === null || memberCount === null ? "grid gap-4 empty:hidden" : "grid grid-cols-2 gap-4"}>
         {memberCount !== null && (
@@ -130,6 +160,49 @@ export default async function DashboardPage({ params }: PageProps<"/e/[slug]">) 
           }))}
           totals={totals(contributions)}
         />
+      )}
+
+      {(latest || messages) && (
+        <div className="grid items-start gap-4 xl:grid-cols-2">
+          {latest && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Latest pledges and payments</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {latest.length > 0 ? (
+                  <ActivityList entries={latest} />
+                ) : (
+                  <p className="text-sm text-muted-foreground">None yet.</p>
+                )}
+              </CardContent>
+            </Card>
+          )}
+          {messages && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Latest messages</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {messages.length === 0 && <p className="text-sm text-muted-foreground">None yet.</p>}
+                <ul className="divide-y text-sm">
+                  {messages.map((m) => (
+                    <li key={m.id} className="flex justify-between gap-6 py-3 first:pt-0 last:pb-0">
+                      <span className="min-w-0 wrap-anywhere">
+                        <span className="font-medium">{m.to?.name ?? (m.isTest ? "A test to yourself" : "Someone who was deleted")}</span>
+                        <span className="block text-muted-foreground">{m.template}</span>
+                      </span>
+                      <span className="text-right text-muted-foreground">
+                        <span className={m.failed ? "block text-destructive" : "block"}>{m.status}</span>
+                        {m.asked}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          )}
+        </div>
       )}
 
       <Card>
