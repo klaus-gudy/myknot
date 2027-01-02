@@ -1,4 +1,4 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, FileText } from "lucide-react";
 import { notFound } from "next/navigation";
 import { Figure } from "@/components/contributors/figure";
 import { ActivityList } from "@/components/event/activity-list";
@@ -6,6 +6,7 @@ import { EventLink } from "@/components/event/page-area";
 import { PageHeading } from "@/components/event/page-heading";
 import { PaymentActions, PaymentAmount, RecordedBy } from "@/components/payments/payment-parts";
 import { RecordPaymentDialog } from "@/components/payments/record-payment-dialog";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -71,6 +72,16 @@ export default async function ContributorPage({ params }: Props) {
               }
             />
           </div>
+          <div className="flex flex-wrap gap-2">
+          {money && (
+            <EventLink
+              href={`/e/${event.slug}/contributors/${contributor.id}/statement`}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              <FileText />
+              Statement
+            </EventLink>
+          )}
           {canRecord && money && (
             <RecordPaymentDialog
               slug={event.slug}
@@ -83,6 +94,7 @@ export default async function ContributorPage({ params }: Props) {
               }}
             />
           )}
+          </div>
         </div>
       </div>
 
