@@ -31,6 +31,9 @@ export const SENDS: Record<"happened" | "reminder" | "wedding", EventStatus[]> =
 export const sendsWhen = (trigger: string | null) =>
   SENDS[trigger === "wedding" ? "wedding" : trigger === null || trigger === "deadline" ? "reminder" : "happened"];
 
+/** What changes nothing in the event, although its name doesn't say so. */
+const ALSO_READS: string[] = ["manage_event", "download_reports"] satisfies Permission[];
+
 /** What is left of someone's permissions once the event is archived: seeing, and opening it again. */
 export const permissionsWhenArchived = (permissions: readonly string[]) =>
-  permissions.filter((p) => /^(see|view)_/.test(p) || p === ("manage_event" satisfies Permission));
+  permissions.filter((p) => /^(see|view)_/.test(p) || ALSO_READS.includes(p));
