@@ -77,6 +77,7 @@ export async function importContributors(slug: string, text: string, chosen?: Im
       UPDATE "Contributor" AS c SET
         "name" = COALESCE(list."name", c."name"),
         "phone" = COALESCE(c."phone", list."phone"),
+        "email" = COALESCE(c."email", list."email"),
         "pledgeAmount" = COALESCE(list."amount", c."pledgeAmount"),
         "groupId" = COALESCE(list."group", c."groupId"),
         "updatedAt" = now()
@@ -84,10 +85,11 @@ export async function importContributors(slug: string, text: string, chosen?: Im
         ${updates.map((u) => u.id)}::text[],
         ${updates.map((u) => u.name ?? null)}::text[],
         ${updates.map((u) => u.phone ?? null)}::text[],
+        ${updates.map((u) => u.email ?? null)}::text[],
         ${updates.map((u) => u.pledgeAmount ?? null)}::int[],
         ${updates.map((u) => (u.group && groupIds.get(u.group)) ?? null)}::text[],
         ${updates.map((u) => u.pledgeBefore)}::int[]
-      ) AS list("id", "name", "phone", "amount", "group", "before")
+      ) AS list("id", "name", "phone", "email", "amount", "group", "before")
       WHERE c."eventId" = ${event.id} AND c."id" = list."id" AND c."pledgeAmount" = list."before"
       RETURNING c."id"`;
     const done = updates.filter((u) => changed.some(({ id }) => id === u.id));
@@ -96,7 +98,7 @@ export async function importContributors(slug: string, text: string, chosen?: Im
     if (pledged.length > 0) await markCompletingPayments(tx, event.id, pledged.map((u) => u.id));
 
     // Those who only got the pledge they lacked, apart from those who changed otherwise.
-    const filled = done.filter((u) => u.pledgeBefore === 0 && u.pledgeAmount && !u.name && !u.phone && !u.group).length;
+    const filled = done.filter((u) => u.pledgeBefore === 0 && u.pledgeAmount && !u.name && !u.phone && !u.email && !u.group).length;
     const counts = { added, filled, updated: done.length - filled };
     const left = list.rows.length - added - done.length;
     if (added + done.length > 0) {
@@ -118,6 +120,7 @@ export async function importContributors(slug: string, text: string, chosen?: Im
           const edited = differences([
             ...(u.name ? [{ what: "Name", before: u.nameBefore, after: u.name }] : []),
             ...(u.phone ? [{ what: "Phone number", after: "added" }] : []),
+            ...(u.email ? [{ what: "Email address", after: "added" }] : []),
             ...(u.group ? [{ what: "Group", before: u.groupBefore, after: u.group }] : []),
           ]);
           const pledge = [{ what: "Pledge", before: u.pledgeBefore, after: u.pledgeAmount }];
