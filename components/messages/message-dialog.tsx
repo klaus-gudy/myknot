@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react"
 import { MessageCircle, MessageSquareText, Send } from "lucide-react"
-import { openedWhatsApp, previewSms, sendSms, setFollowUps, smsChoices } from "@/app/actions/messages"
+import { openedWhatsApp, previewSms, sendMessages, setFollowUps, smsChoices } from "@/app/actions/messages"
 import { ensurePledgeLink } from "@/app/actions/pledges"
 import { NativeSelect } from "@/components/native-select"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -20,22 +20,32 @@ import { Label } from "@/components/ui/label"
 import type { PeopleList } from "@/lib/contributor-access"
 import type { MessageChannel } from "@/lib/generated/prisma/client"
 
+const CHANNELS: Record<MessageChannel, string> = { SMS: "SMS", EMAIL: "Email", WHATSAPP: "My own WhatsApp" }
+
+/** What the button that opens this is called. */
+export const sendTitle = (ways: MessageChannel[]) =>
+  ways.length > 1 ? "Send message" : ways[0] === "EMAIL" ? "Send email" : "Send SMS"
+
+/** "1 SMS", "3 SMS", "1 email" or "3 emails". */
+const counted = (count: number, channel: MessageChannel) =>
+  `${count} ${channel !== "EMAIL" ? "SMS" : count === 1 ? "email" : "emails"}`
+
 type Preview = Awaited<ReturnType<typeof previewSms>>
 type Choice = Awaited<ReturnType<typeof smsChoices>>[number]
 type Person = { id: string; name: string }
 
 type Asked = { templateKey?: string; language?: "SW" | "EN" }
 
-/** Sends an SMS to all of the member's own contributors whom it is for. */
-export function SendSmsButton({ slug }: { slug: string }) {
+/** Writes to all of the member's own contributors whom it is for. */
+export function SendButton({ slug, ways }: { slug: string; ways: MessageChannel[] }) {
   const [open, setOpen] = useState(false)
   return (
     <>
       <Button variant="outline" onClick={() => setOpen(true)}>
         <MessageSquareText />
-        Send SMS
+        {sendTitle(ways)}
       </Button>
-      <MessageDialog slug={slug} list="contributors" ways={["SMS"]} open={open} onOpenChange={setOpen} />
+      <MessageDialog slug={slug} list="contributors" ways={ways} open={open} onOpenChange={setOpen} />
     </>
   )
 }
@@ -157,8 +167,8 @@ function MessageSteps({ slug, list, ways, person, ids, onSent, onDone }: Target 
   const asked: Asked = { templateKey: templateKey || undefined, language: language || undefined }
   const title = !isGuests
     ? person
-      ? `Send an SMS to ${person.name}`
-      : "Send SMS to your contributors"
+      ? `${sendTitle(ways)} to ${person.name}`
+      : `${sendTitle(ways)} to your contributors`
     : person
       ? `Invite ${person.name} to pledge`
       : ids
@@ -184,7 +194,7 @@ function MessageSteps({ slug, list, ways, person, ids, onSent, onDone }: Target 
     return (
       <>
         <DialogHeader>
-          <DialogTitle>{queued === 1 ? "1 SMS is on its way" : `${queued} SMS are on their way`}</DialogTitle>
+          <DialogTitle>{`${counted(queued, channel)} ${queued === 1 ? "is on its way" : "are on their way"}`}</DialogTitle>
           <DialogDescription>
             They go out between 9:00 and 19:00. Anyone the message no longer fits by then gets none.
           </DialogDescription>
@@ -211,7 +221,7 @@ function MessageSteps({ slug, list, ways, person, ids, onSent, onDone }: Target 
     setPreview(undefined)
   }
   const skipped = Object.entries(preview?.skipped ?? {}).filter(([, count]) => count > 0)
-  const tooMany = !isWhatsApp && preview !== undefined && preview.parts > preview.left
+  const tooMany = !isWhatsApp && preview !== undefined && preview.uses > preview.left
   const canSend = Boolean(preview?.sample)
   const groups = [...new Set(choices.map((c) => c.category))]
 
@@ -249,7 +259,7 @@ function MessageSteps({ slug, list, ways, person, ids, onSent, onDone }: Target 
           >
             {ways.map((way) => (
               <option key={way} value={way}>
-                {way === "SMS" ? "SMS" : "My own WhatsApp"}
+                {CHANNELS[way]}
               </option>
             ))}
           </NativeSelect>
@@ -295,7 +305,10 @@ function MessageSteps({ slug, list, ways, person, ids, onSent, onDone }: Target 
 
       {preview?.sample && (
         <div className="grid gap-3">
-          <p className="rounded-lg bg-muted p-3 text-sm wrap-anywhere whitespace-pre-line">{preview.sample}</p>
+          <div className="grid gap-2 rounded-lg bg-muted p-3 text-sm wrap-anywhere">
+            {preview.subject && <p className="font-medium">{preview.subject}</p>}
+            <p className="whitespace-pre-line">{preview.sample}</p>
+          </div>
           {preview.askedLately && <p className="text-sm text-muted-foreground">They got this less than a week ago.</p>}
           {isGuests && !preview.linksWork && (
             <p className="text-sm text-muted-foreground">
@@ -304,7 +317,7 @@ function MessageSteps({ slug, list, ways, person, ids, onSent, onDone }: Target 
           )}
           {!isWhatsApp && (
             <p className="text-sm text-muted-foreground">
-              Uses {preview.parts} SMS. The event has {preview.left} left.
+              Uses {counted(preview.uses, channel)}. The event has {preview.left} left.
             </p>
           )}
         </div>
@@ -343,7 +356,7 @@ function MessageSteps({ slug, list, ways, person, ids, onSent, onDone }: Target 
       )}
 
       {error && <FieldError>{error}</FieldError>}
-      {tooMany && <FieldError>The event doesn&apos;t have enough SMS left.</FieldError>}
+      {tooMany && <FieldError>The event doesn&apos;t have enough {channel === "EMAIL" ? "emails" : "SMS"} left.</FieldError>}
       <DialogFooter>
         <Button variant="outline" disabled={pending} onClick={onDone}>
           {canSend ? "Cancel" : "Close"}
@@ -369,14 +382,14 @@ function MessageSteps({ slug, list, ways, person, ids, onSent, onDone }: Target 
             disabled={pending || tooMany}
             onClick={() =>
               startTransition(async () => {
-                const done = await sendSms(slug, { ...asked, contributorId, contributorIds })
+                const done = await sendMessages(slug, { ...asked, contributorId, contributorIds, channel })
                 if ("error" in done) return setError(done.error)
                 onSent()
                 setQueued(done.queued)
               })
             }
           >
-            {pending ? "Sending…" : person ? "Send SMS" : `Send to ${preview.people}`}
+            {pending ? "Sending…" : person ? (channel === "EMAIL" ? "Send email" : "Send SMS") : `Send to ${preview.people}`}
           </Button>
         )}
       </DialogFooter>
