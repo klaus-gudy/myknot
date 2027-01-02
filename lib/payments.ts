@@ -68,6 +68,7 @@ export async function getContributorWithPayments(
       id: true,
       name: true,
       phone: true,
+      email: true,
       pledgeAmount: true,
       collectorId: true,
       createdAt: true,
