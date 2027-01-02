@@ -9,6 +9,9 @@ const PLACEHOLDER = /\{\{\s*([a-z][a-z0-9_]*)\s*(?:\|\s*default:([^{}|]*))?\}\}/
 
 /** The longest text an SMS provider takes. */
 export const MAX_TEXT = 918;
+/** The longest email and subject myknot keeps. */
+export const MAX_EMAIL = 5000;
+const MAX_SUBJECT = 150;
 
 export type Placeholder = { key: string; fallback: string | null };
 
@@ -22,11 +25,11 @@ export function readPlaceholders(template: string): { placeholders: Placeholder[
 }
 
 /** What is wrong with a template for this audience, in words for whoever writes it. Empty if it can be used. */
-export function templateProblems(template: string, audience: Audience): string[] {
+export function templateProblems(template: string, audience: Audience, longest = MAX_TEXT): string[] {
   const { placeholders, broken } = readPlaceholders(template);
   const problems: string[] = [];
   if (!template.trim()) problems.push("Write a message first.");
-  if (template.length > MAX_TEXT) problems.push(`Keep it under ${MAX_TEXT} characters.`);
+  if (template.length > longest) problems.push(`Keep it under ${longest} characters.`);
   if (broken) problems.push("A variable isn't written right. It looks like {{guest}} or {{guest|default:friend}}.");
   for (const key of new Set(placeholders.map((p) => p.key))) {
     const variable = findVariable(key);
@@ -38,6 +41,10 @@ export function templateProblems(template: string, audience: Audience): string[]
   }
   return problems;
 }
+
+/** The same for the subject of an email. */
+export const subjectProblems = (subject: string, audience: Audience) =>
+  subject.trim() ? templateProblems(subject, audience, MAX_SUBJECT) : ["Write a subject first."];
 
 /** Quotes, dashes and spaces that make an SMS cost more become plain ones. Letters stay as they are. */
 export function tidy(text: string): string {
