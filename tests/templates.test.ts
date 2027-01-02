@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createContributor, updateContributor } from "@/app/actions/contributors";
 import { saveDetails } from "@/app/actions/details";
-import { previewSms, sendSms, sendTestSms, smsChoices } from "@/app/actions/messages";
+import { previewSms, sendMessages, sendTestSms, smsChoices } from "@/app/actions/messages";
 import { recordPayment, voidPayment } from "@/app/actions/payments";
 import { addRule, createTemplate, deleteRule, saveTemplateText, setRuleActive, setTemplateState } from "@/app/actions/templates";
 import { CATALOGUE } from "@/lib/messages/catalogue";
@@ -104,7 +104,7 @@ describe("filling in", () => {
     ["Hi {{gest}}", "no variable {{gest}}"],
     ["Hi {{guest}", "isn't written right"],
     ["Hi {{guest|upper}}", "isn't written right"],
-    ["Hi {{guest_email}}", "can't be used yet"],
+    ["Hi {{contributor_reference}}", "can't be used yet"],
     ["You paid {{contribution_amount}}", "about a payment"],
     [" ", "Write a message"],
     ["a".repeat(919), "under 918"],
@@ -263,7 +263,7 @@ describe("changing a template", () => {
     expect(await createTemplate(world.slug, undefined, form({ name: "Copy", copyOf: "payment_refunded" }))).toHaveProperty("error");
     expect(await addRule(world.slug, undefined, form({ trigger: "payment_recorded", templateKey: "payment_refunded" }))).toMatchObject({ status: "error" });
     const person = await addPerson();
-    expect(await sendSms(world.slug, { templateKey: "pledge_waived", contributorId: person.id })).toHaveProperty("error");
+    expect(await sendMessages(world.slug, { templateKey: "pledge_waived", contributorId: person.id })).toHaveProperty("error");
     expect(await messages()).toEqual([]);
   });
 });
@@ -313,7 +313,7 @@ describe("who may", () => {
     expect(keys).not.toContain("pledge_recorded");
     for (const templateKey of ["progress_update", "pledge_recorded"]) {
       await expect(previewSms(world.slug, { templateKey })).rejects.toThrow("Not allowed");
-      await expect(sendSms(world.slug, { templateKey })).rejects.toThrow("Not allowed");
+      await expect(sendMessages(world.slug, { templateKey })).rejects.toThrow("Not allowed");
     }
   });
 });
@@ -325,7 +325,7 @@ describe("sending by hand", () => {
     const paid = await addPerson({ name: "Paid" });
     await addPayment(paid.id, 100_000);
     await addPerson({ name: "Guest", pledgeAmount: 0 });
-    expect(await sendSms(world.slug, { templateKey: "pledge_overdue_reminder" })).toEqual({ queued: 2 });
+    expect(await sendMessages(world.slug, { templateKey: "pledge_overdue_reminder" })).toEqual({ queued: 2 });
     await sendAll();
     const sent = await messages();
     const textTo = (id: string) => sent.find((m) => m.contributorId === id)?.text;
@@ -339,7 +339,7 @@ describe("sending by hand", () => {
 
   test("the sender can choose the language for one message", async () => {
     const person = await addPerson({ language: "EN" });
-    await sendSms(world.slug, { templateKey: "general_announcement", contributorId: person.id, language: "SW" });
+    await sendMessages(world.slug, { templateKey: "general_announcement", contributorId: person.id, language: "SW" });
     await sendAll();
     expect(await messages()).toMatchObject([{ language: "SW", text: expect.stringContaining("Habari"), templateVersion: 0 }]);
   });
@@ -347,9 +347,9 @@ describe("sending by hand", () => {
   test("a missing value stops it, and is named", async () => {
     await addPerson();
     expect(await previewSms(world.slug, { templateKey: "pledge_due_soon" })).toMatchObject({ people: 0, missing: ["pledge_due_date"] });
-    expect(await sendSms(world.slug, { templateKey: "pledge_due_soon" })).toHaveProperty("error");
+    expect(await sendMessages(world.slug, { templateKey: "pledge_due_soon" })).toHaveProperty("error");
     await prisma.event.update({ where: { id: world.event.id }, data: { contributionDeadline: new Date("2030-07-01") } });
-    expect(await sendSms(world.slug, { templateKey: "pledge_due_soon" })).toEqual({ queued: 1 });
+    expect(await sendMessages(world.slug, { templateKey: "pledge_due_soon" })).toEqual({ queued: 1 });
     // Emptied before it went out.
     await prisma.event.update({ where: { id: world.event.id }, data: { contributionDeadline: null } });
     await sendAll();
@@ -359,7 +359,7 @@ describe("sending by hand", () => {
   test("whoever pays in full meanwhile gets no reminder, others the balance of that moment", async () => {
     const full = await addPerson();
     const part = await addPerson();
-    await sendSms(world.slug, { templateKey: "pledge_overdue_reminder" });
+    await sendMessages(world.slug, { templateKey: "pledge_overdue_reminder" });
     await addPayment(full.id, 100_000);
     await addPayment(part.id, 25_000);
     await sendAll();
@@ -370,7 +370,7 @@ describe("sending by hand", () => {
 
   test("nothing from a template that was turned off meanwhile", async () => {
     await addPerson();
-    await sendSms(world.slug, { templateKey: "general_announcement" });
+    await sendMessages(world.slug, { templateKey: "general_announcement" });
     await setTemplateState(world.slug, "general_announcement", "off");
     await sendAll();
     expect(await messages()).toMatchObject([{ status: "CANCELLED", problem: "turned_off" }]);
@@ -396,7 +396,7 @@ describe("sending by hand", () => {
 
   test("a member sees only messages to their own people", async () => {
     await addPerson({ name: "Owners" });
-    await sendSms(world.slug, { templateKey: "general_announcement" });
+    await sendMessages(world.slug, { templateKey: "general_announcement" });
     await sendTestSms(world.slug, "general_announcement", "EN");
     const list = { search: "", page: 1, pageSize: 10 };
     expect((await pageOfMessages(world.event.id, undefined, list)).total).toBe(2);
