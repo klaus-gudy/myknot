@@ -10,7 +10,7 @@ const isHidden = (url: string) => ignoreLoggingIncomingRequests({ url } as Args[
 
 test("the development server never prints invite tokens", () => {
   const token = generateToken();
-  for (const url of [`/invite/${token}`, `/login?invite=${token}`, `/signup?a=1&invite=${token}`]) {
+  for (const url of [`/invite/${token}`, `/login?invite=${token}`, `/signup?a=1&invite=${token}`, `/forgot?invite=${token}`]) {
     expect(isHidden(url), url.replace(token, "<token>")).toBe(true);
   }
   // Arguments of actions such as acceptInvitation(token).
