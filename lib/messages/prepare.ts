@@ -2,25 +2,26 @@ import { sendsWhen } from "@/lib/event-status";
 import type { Message } from "@/lib/generated/prisma/client";
 import { render } from "@/lib/messages/engine";
 import type { Problem } from "@/lib/messages/problems";
-import { canGetSms, maySend } from "@/lib/messages/queue";
+import { addressOn, canGetSms, maySend } from "@/lib/messages/queue";
 import { isUsable, loadTemplate, textIn } from "@/lib/messages/templates";
 import { PERSON } from "@/lib/messages/values";
 import { exampleValues } from "@/lib/messages/variables";
 import { fits, writer } from "@/lib/messages/write";
 import { prisma } from "@/lib/prisma";
 
-type Ready = { phone: string; text: string; version: number; stop?: undefined } | { stop: Problem };
+/** `from` is shown as the sender of an email. */
+export type Ready = { to: string; from: string; subject: string | null; text: string; version: number };
 
 /**
  * What to send for a queued message, written now with the facts of this moment,
  * or why it must not go out: since it was queued the person may have paid, moved
  * or said no, and the template or the rule may have been turned off.
  */
-export async function prepare(message: Message, now: Date): Promise<Ready> {
-  const { eventId, contributorId, sentById, templateKey, trigger } = message;
+export async function prepare(message: Message, now: Date): Promise<Ready | { stop: Problem }> {
+  const { eventId, channel, contributorId, sentById, templateKey, trigger } = message;
   const event = await prisma.event.findUniqueOrThrow({ where: { id: eventId } });
-  if (event.smsLimit === 0) return { stop: "not_allowed" };
-  if (sentById && !(await maySend(event.slug, sentById))) return { stop: "not_allowed" };
+  if ((channel === "EMAIL" ? event.emailLimit : event.smsLimit) === 0) return { stop: "not_allowed" };
+  if (sentById && !(await maySend(event.slug, sentById, channel))) return { stop: "not_allowed" };
 
   const template = await loadTemplate(eventId, templateKey);
   if (message.isTest) {
@@ -28,7 +29,9 @@ export async function prepare(message: Message, now: Date): Promise<Ready> {
     const text = template && textIn(template, message.language);
     const example = text && render(text.body, exampleValues(text.language));
     if (!user || !example?.text) return { stop: "missing" };
-    return canGetSms(user.phone) ? { phone: user.phone, text: example.text, version: text!.version } : { stop: "number" };
+    return canGetSms(user.phone)
+      ? { to: user.phone, from: event.name, subject: null, text: example.text, version: text!.version }
+      : { stop: "number" };
   }
 
   if (!contributorId || (!sentById && !trigger)) return { stop: "not_allowed" };
@@ -45,11 +48,12 @@ export async function prepare(message: Message, now: Date): Promise<Ready> {
   if (!person) return { stop: "not_allowed" };
   if (person.inactiveAt) return { stop: "inactive" };
   if (person.noRemindersAt) return { stop: "no_reminders" };
-  if (!canGetSms(person.phone)) return { stop: "number" };
+  const to = addressOn(channel, person);
+  if (!to) return { stop: channel === "EMAIL" ? "address" : "number" };
   if (!fits(template, person, message.paymentId)) return { stop: "outdated" };
 
   const { write } = await writer(eventId, [template], now);
-  const written = await write(template, person, message.language, message.paymentId);
+  const written = await write(template, person, message.language, message.paymentId, channel);
   if (written.text === null) return { stop: "missing" };
-  return { phone: person.phone, text: written.text, version: written.version };
+  return { to, from: event.name, subject: written.subject, text: written.text, version: written.version };
 }
