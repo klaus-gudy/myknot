@@ -78,6 +78,8 @@ model Event {
   paymentWays          String[]        @default([]) // see PAYMENT_WAYS in lib/messages/details.ts
   // What it stops is in lib/event-status.ts.
   status               EventStatus     @default(COLLECTING)
+  // The highest share of the goal announced so far: 0, 25, 50, 75 or 100.
+  goalShare            Int             @default(0)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -146,6 +148,8 @@ model Membership {
   updatedAt        DateTime         @updatedAt
   // Permissions given to this person on top of their roles. Same keys as Role.permissions.
   extraPermissions String[]         @default([])
+  // Up to when they have seen the notices.
+  noticesSeenAt    DateTime         @default(now())
 
   event     Event            @relation(fields: [eventId], references: [id], onDelete: Cascade)
   user      User             @relation("MembershipUser", fields: [userId], references: [id], onDelete: Cascade)
