@@ -26,7 +26,7 @@ The owner ticked 19 lines on 2026-12-31. A tick means chosen, not built; this ta
 | [019](tickets/019-groups-filters-and-imports.md) Groups, filters, imports, deactivating | R5, R8, R9, R10, R11 | done |
 | [020](tickets/020-family-pledges.md) Family and group pledges | R15 | done |
 | [021](tickets/021-notices-and-attention.md) Notices, milestones, what needs attention | R4, R24 | done |
-| 022 Reports, downloads, statements | R32, R33, R34 | planned |
+| [022](tickets/022-reports-and-statements.md) Reports, downloads, statements | R32, R33, R34 | done |
 | 023 Email | R26 | planned |
 | 024 Safe login | R41 | planned |
 
