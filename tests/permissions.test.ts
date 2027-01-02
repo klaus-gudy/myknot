@@ -128,6 +128,7 @@ test("what comes with a permission stays in its module, except where someone has
     "record_own_payments",
     "record_all_payments",
     "send_sms",
+    "send_email",
     "see_own_messages",
     "see_all_messages",
     "import_people",
