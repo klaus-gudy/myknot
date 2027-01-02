@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { contributionsChanged, requirePermission } from "@/lib/action-context";
+import { takeAttempt, visitorAddress, waitText } from "@/lib/auth/limits";
 import { takesPledges } from "@/lib/event-status";
 import { Prisma, type EventStatus } from "@/lib/generated/prisma/client";
 import { differences, record } from "@/lib/history";
@@ -110,6 +111,10 @@ export async function submitPledge(
   // People can't see this field. Simple bots fill it in; let them think it worked.
   if (formData.get("extra")) return { status: "sent" };
   if (!data) return { status: "error", fieldErrors, values };
+
+  // The link has a limit too. This one keeps a single visitor from using that up for everyone.
+  const { wait } = await takeAttempt({ pledgeByAddress: await visitorAddress() });
+  if (wait > 0) return failed(`Many pledges came from here just now. Please wait ${waitText(wait)} and try again.`);
 
   const { eventId, userId } = link;
   const person = { eventId, phone: data.phone };
