@@ -7,7 +7,7 @@ import { requireId, requirePermission } from "@/lib/action-context";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { differences, record } from "@/lib/history";
 import { OWN_AUDIENCES } from "@/lib/messages/audiences";
-import { isUsable, loadTemplate, saveText, templateRow } from "@/lib/messages/templates";
+import { isUsable, loadTemplate, saveEmail, saveText, templateRow } from "@/lib/messages/templates";
 import { MAX_DAYS, TRIGGERS, audiencesFor, isTrigger, ruleTime } from "@/lib/messages/triggers";
 import { prisma } from "@/lib/prisma";
 
@@ -29,6 +29,28 @@ export async function saveTemplateText(
   const refused = await saveText(event.id, me.userId, requireId(key, "template"), language, body, from);
   if (!refused) {
     const changes = [{ what: language === "SW" ? "Kiswahili" : "English", after: body === null ? "the original again" : "a new text" }];
+    await record(prisma, { eventId: event.id, actorId: me.userId, kind: "text_changed", subject: await templateName(event.id, key), changes });
+  }
+  revalidatePath(`/e/${slug}/messages`, "layout");
+  return refused ?? undefined;
+}
+
+/** Saves a template's email in one language as a new version, or makes it the SMS text again with null. */
+export async function saveTemplateEmail(
+  slug: string,
+  key: string,
+  language: "SW" | "EN",
+  email: { subject: string; body: string } | null,
+  from: number,
+): Promise<{ problems: string[] } | undefined> {
+  const { event, me } = await requireEditor(slug);
+  if (language !== "SW" && language !== "EN") throw new Error("Invalid language");
+  const isText = email === null || (typeof email?.subject === "string" && typeof email.body === "string");
+  if (!isText || !Number.isInteger(from)) throw new Error("Invalid text");
+  const refused = await saveEmail(event.id, me.userId, requireId(key, "template"), language, email, from);
+  if (!refused) {
+    const what = `Email in ${language === "SW" ? "Kiswahili" : "English"}`;
+    const changes = [{ what, after: email === null ? "the SMS text again" : "a new text" }];
     await record(prisma, { eventId: event.id, actorId: me.userId, kind: "text_changed", subject: await templateName(event.id, key), changes });
   }
   revalidatePath(`/e/${slug}/messages`, "layout");
@@ -60,7 +82,12 @@ export async function createTemplate(slug: string, _state: NewTemplateState, for
       texts: {
         create: (["SW", "EN"] as const).flatMap((language) => {
           const body = source?.[language].body;
-          return body ? [{ language, version: 1, body, editedById: me.userId }] : [];
+          const email = source?.email[language];
+          const by = { language, version: 1, editedById: me.userId };
+          return [
+            ...(body ? [{ ...by, body }] : []),
+            ...(email?.body ? [{ ...by, channel: "EMAIL" as const, subject: email.subject, body: email.body }] : []),
+          ];
         }),
       },
     },
