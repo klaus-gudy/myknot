@@ -1,4 +1,4 @@
-import { Bell, FileUp, Gem, HandCoins, History, LayoutDashboard, MessageSquareText, Receipt, ShieldCheck, UserRoundSearch, Users, UsersRound, Wallet, type LucideIcon } from "lucide-react"
+import { Bell, FileText, FileUp, Gem, HandCoins, History, LayoutDashboard, MessageSquareText, Receipt, ShieldCheck, UserRoundSearch, Users, UsersRound, Wallet, type LucideIcon } from "lucide-react"
 import { can, type Permission } from "@/lib/permissions"
 
 export type EventNavItem = {
@@ -21,6 +21,7 @@ export const EVENT_NAV: EventNavItem[] = [
   { title: "Budget", segment: "budget", icon: Wallet, anyOf: ["see_budget"] },
   { title: "Messages", segment: "messages", icon: MessageSquareText, anyOf: ["see_own_messages", "see_templates"] },
   { title: "Imports", segment: "imports", icon: FileUp, anyOf: ["import_people", "see_all_imports"], hidden: true },
+  { title: "Reports", segment: "reports", icon: FileText, anyOf: ["see_reports"] },
   { title: "Committee", segment: "committee", icon: UsersRound },
   { title: "Roles", segment: "roles", icon: ShieldCheck, anyOf: ["view_roles"] },
   { title: "History", segment: "history", icon: History, anyOf: ["see_history"] },
