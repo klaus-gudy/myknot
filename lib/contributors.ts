@@ -16,6 +16,7 @@ const ROWS = {
     id: true,
     name: true,
     phone: true,
+    email: true,
     pledgeAmount: true,
     collectorId: true,
     language: true,
