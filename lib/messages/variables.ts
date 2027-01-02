@@ -50,7 +50,7 @@ export const VARIABLES = [
   v("Contributor", "guest", "text", "Name", "The person's name, as the committee wrote it", "Baraka Mushi"),
   v("Contributor", "guest_full_name", "text", "Full name", "The same as their name: myknot keeps one name", "Baraka Mushi"),
   v("Contributor", "guest_phone", "text", "Phone", "Their phone number", "0712 345 678"),
-  v("Contributor", "guest_email", "text", "Email", "Their email address", "baraka@example.com", { needs: "myknot doesn't keep people's email." }),
+  v("Contributor", "guest_email", "text", "Email", "Their email address", "baraka@example.com"),
   v("Contributor", "contributor_group", "text", "Group", "Their family or group", "Familia ya Mushi"),
   v("Contributor", "contributor_reference", "text", "Reference", "Their reference", "C-1024", NO_REFERENCES),
   v("Contributor", "preferred_language", "text", "Language", "The language they are written to in", both("Kiswahili", "English")),
