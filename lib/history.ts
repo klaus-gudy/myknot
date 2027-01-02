@@ -56,6 +56,9 @@ export const KINDS = {
     role_changed: (s) => `Changed what ${s} allows`,
     role_deleted: (s) => `Deleted the role ${s}`,
   }),
+  ...area("Reports", {
+    report_downloaded: (s) => `Downloaded the report “${s}”`,
+  }),
   ...area("Wedding details", {
     wedding_changed: () => "Changed the wedding details",
   }),
