@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { openedWhatsApp, previewSms, sendSms, setFollowUps, setNoReminders, smsChoices } from "@/app/actions/messages";
+import { openedWhatsApp, previewSms, sendMessages, setFollowUps, setNoReminders, smsChoices } from "@/app/actions/messages";
 import { createPledgeLink, ensurePledgeLink } from "@/app/actions/pledges";
 import { daysAgo, isDaytime, nextDaytime } from "@/lib/dates";
 import { notifyAfrica, onlyTo, pretendProvider, type SmsProvider } from "@/lib/messages/provider";
@@ -71,7 +71,7 @@ describe("queueing", () => {
       left: 10,
       skipped: { "without a Tanzanian phone number": 2, "not to be messaged": 1 },
     });
-    expect(await sendSms(world.event.slug, { language: "SW" })).toEqual({ queued: 1 });
+    expect(await sendMessages(world.event.slug, { language: "SW" })).toEqual({ queued: 1 });
     expect(await messages()).toMatchObject([{ contributorId: guest.id, sentById: world.neema.id, step: 1, status: "WAITING" }]);
   });
 
@@ -79,7 +79,7 @@ describe("queueing", () => {
     await addGuest();
     await addGuest();
     await signInAs(world.neema);
-    const results = await Promise.all([1, 2, 3].map(() => sendSms(world.event.slug, { language: "SW" })));
+    const results = await Promise.all([1, 2, 3].map(() => sendMessages(world.event.slug, { language: "SW" })));
     expect(results.filter((r) => "queued" in r)).toEqual([{ queued: 2 }]);
     expect(await messages()).toHaveLength(2);
   });
@@ -121,7 +121,7 @@ describe("who may send", () => {
     await signInAs(world.juma);
     for (const call of [
       () => previewSms(world.event.slug, {}),
-      () => sendSms(world.event.slug, { contributorId: guest.id }),
+      () => sendMessages(world.event.slug, { contributorId: guest.id }),
       () => setFollowUps(world.event.slug, true),
     ]) {
       await expect(call()).rejects.toThrow("Not allowed");
@@ -138,7 +138,7 @@ describe("who may send", () => {
     for (const user of [world.neema, world.owner]) {
       await signInAs(user);
       for (const { id } of [jumas, elsewhere]) {
-        expect(await sendSms(world.event.slug, { contributorId: id })).toHaveProperty("error");
+        expect(await sendMessages(world.event.slug, { contributorId: id })).toHaveProperty("error");
         await setNoReminders(world.event.slug, id, true);
       }
     }
@@ -239,7 +239,7 @@ describe("sending", () => {
     for (let i = 0; i < 5; i++) await sendAll(provider, later(i * 20 * 60_000));
     expect(sent).toHaveLength(3);
     expect((await smsNotes(world.event.id, [guest.id])).get(guest.id)?.note).toEqual({
-      text: "SMS failed: The SMS account has a problem",
+      text: "SMS failed: The account that sends has a problem",
       failed: true,
     });
     // Once it is fixed the guest can be asked again, and the failed one costs nothing.
@@ -360,11 +360,11 @@ describe("inviting", () => {
       people: 2,
       skipped: { "no longer your guests to ask": 2 },
     });
-    expect(await sendSms(slug(), { contributorIds })).toEqual({ queued: 2 });
+    expect(await sendMessages(slug(), { contributorIds })).toEqual({ queued: 2 });
     expect((await messages()).map((m) => m.contributorId).sort()).toEqual([a.id, b.id].sort());
-    expect(await sendSms(slug(), { contributorIds })).toHaveProperty("error");
-    expect(await sendSms(slug(), { contributorIds: [] })).toHaveProperty("error");
-    await expect(sendSms(slug(), { contributorIds: [{ not: "" }] as never })).rejects.toThrow("Invalid");
+    expect(await sendMessages(slug(), { contributorIds })).toHaveProperty("error");
+    expect(await sendMessages(slug(), { contributorIds: [] })).toHaveProperty("error");
+    await expect(sendMessages(slug(), { contributorIds: [{ not: "" }] as never })).rejects.toThrow("Invalid");
   });
 
   test("a chat is written for one guest and kept without a phone, using no SMS", async () => {
