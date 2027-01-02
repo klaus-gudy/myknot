@@ -26,6 +26,7 @@ export const PERMISSIONS = [
   "delete_all_guests",
   "move_guests",
   "send_sms",
+  "send_email",
   // Contributors
   "see_own_contributors",
   "see_all_contributors",
@@ -105,6 +106,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   delete_all_guests: "Delete everyone's guests",
   move_guests: "Move guests to another member",
   send_sms: "Send SMS to their own people",
+  send_email: "Send email to their own people",
   see_templates: "See message templates",
   edit_templates: "Edit message templates",
   manage_message_rules: "Choose which messages are automatic",
@@ -235,6 +237,7 @@ const COMES_WITH: Partial<Record<Permission, Permission[]>> = {
   delete_all_guests: ["delete_own_guests", "see_all_guests"],
   move_guests: ["see_all_guests"],
   send_sms: ["see_own_guests", "see_own_contributors"],
+  send_email: ["see_own_guests", "see_own_contributors"],
   edit_templates: ["see_templates"],
   manage_message_rules: ["see_templates"],
   // Messages tell who pledged and paid what.
@@ -333,6 +336,7 @@ export const PERMISSION_CHOICES: Choice[] = [
   ]),
   ...inModule("Messages", [
     ["send_sms", "remind reminders text guests contributors"],
+    ["send_email", "remind reminders mail guests contributors"],
     ["see_own_messages", "view history sent"],
     ["see_all_messages", "view history sent"],
     ["see_templates", "view texts"],
