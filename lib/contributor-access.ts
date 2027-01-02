@@ -30,6 +30,9 @@ export const visiblePeople = (me: Member): PeopleScope => ({
   guests: scopeOf(me, "see_all_guests", "see_own_guests"),
 });
 
+/** Whether the member sees all the event's people, on both lists. */
+export const seesEveryone = (me: Member) => Object.values(visiblePeople(me)).every((scope) => scope === "everyone");
+
 export const editablePeople = (me: Member): PeopleScope => ({
   contributors: scopeOf(me, "edit_all_contributors", "edit_own_contributors"),
   guests: scopeOf(me, "edit_all_guests", "edit_own_guests"),
