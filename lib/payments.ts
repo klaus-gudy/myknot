@@ -12,6 +12,12 @@ import {
 import { PLEDGE_HISTORY, describe, type Change } from "@/lib/history";
 import { prisma } from "@/lib/prisma";
 
+/** The pledge before and after something in the history, or null if it isn't about the pledge. */
+export function pledgeIn(changes: unknown): { before: number; after: number } | null {
+  const change = (changes as Change[]).find(({ what }) => what === "Pledge");
+  return change ? { before: Number(change.before ?? 0), after: Number(change.after ?? 0) } : null;
+}
+
 /** What payments add up to. A voided payment counts for nothing. */
 export function sumPaid(payments: { amount: number; voidedAt: Date | null }[]) {
   return payments.reduce((sum, p) => (p.voidedAt ? sum : sum + p.amount), 0);
@@ -64,6 +70,8 @@ export async function getContributorWithPayments(
       phone: true,
       pledgeAmount: true,
       collectorId: true,
+      createdAt: true,
+      language: true,
       inactiveAt: true,
       group: { select: { name: true } },
       collector: { select: { name: true, phone: true } },
@@ -87,11 +95,11 @@ export async function getContributorWithPayments(
 
   const { payments, activities, ...person } = contributor;
   // Someone added without a pledge has nothing to tell there yet.
-  const pledgeHistory = activities
-    .filter((a) => (a.changes as Change[]).some((change) => change.what === "Pledge"))
-    .map(describe);
+  const told = activities.filter((a) => pledgeIn(a.changes));
+  const pledgeHistory = told.map(describe);
+  const pledges = told.map((a) => ({ at: a.createdAt, ...pledgeIn(a.changes)! }));
   const paid = sumPaid(payments);
-  return { contributor: person, payments, pledgeHistory, paid, ...balanceOf(person.pledgeAmount, paid) };
+  return { contributor: person, payments, pledgeHistory, pledges, paid, ...balanceOf(person.pledgeAmount, paid) };
 }
 
 /**
@@ -101,10 +109,11 @@ export async function getContributorWithPayments(
 export async function personFor(me: Parameters<typeof visiblePeople>[0], eventId: string, contributorId: string) {
   const found = await getContributorWithPayments(eventId, visiblePeople(me), contributorId);
   if (!found) return null;
-  const { contributor, pledgeHistory, ...money } = found;
+  const { contributor, pledgeHistory, pledges, ...money } = found;
   return {
     contributor,
     pledgeHistory,
+    pledges,
     list: listOf({ pledgeAmount: contributor.pledgeAmount, paid: money.paid }),
     money: covers(visiblePayments(me), contributor) ? money : null,
   };
