@@ -1,5 +1,6 @@
 import { contributorsIn, listOf, type PeopleList, type PeopleScope } from "@/lib/contributor-access";
 import { UNREACHABLE_ERROR, checkContributor, type ContributorValues } from "@/lib/contributor-input";
+import { normalizeEmail } from "@/lib/email";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { formatAmount } from "@/lib/money";
 import { formatPhone, normalizePhone } from "@/lib/phone";
@@ -10,7 +11,7 @@ import { formatPhone, normalizePhone } from "@/lib/phone";
 export const MAX_ROWS = 500;
 export const MAX_TEXT = 200_000;
 
-export type Column = "name" | "phone" | "pledge" | "group";
+export type Column = "name" | "phone" | "pledge" | "group" | "email";
 export type ImportValues = ContributorValues & { group: string };
 /** Where each column is, counted from 0 or -1 if there is none, and whether titles stand above them. */
 export type Layout = { columns: Record<Column, number>; hasTitles: boolean };
@@ -30,7 +31,7 @@ export function readLayout(asked: unknown): Layout | undefined {
     return Number.isInteger(index) && index >= 0 && index < MAX_COLUMN ? index : -1;
   };
   return {
-    columns: { name: at("name"), phone: at("phone"), pledge: at("pledge"), group: at("group") },
+    columns: { name: at("name"), phone: at("phone"), pledge: at("pledge"), group: at("group"), email: at("email") },
     hasTitles: hasTitles === true,
   };
 }
@@ -41,6 +42,7 @@ const TITLES: Record<Column, string[]> = {
   phone: ["phone", "phone number", "phone no", "mobile", "mobile number", "tel", "telephone", "simu", "namba ya simu", "namba"],
   pledge: ["pledge", "pledge amount", "pledged", "ahadi", "amount", "kiasi"],
   group: ["group", "category", "kundi", "kikundi", "family", "familia"],
+  email: ["email", "e mail", "email address", "mail", "barua pepe"],
 };
 const titleOf = (cell: string) =>
   cell
@@ -54,7 +56,7 @@ function findColumns(cells: string[]): Record<Column, number> {
   const titles = cells.map(titleOf);
   const find = (column: Column) =>
     titles.indexOf(TITLES[column].find((title) => titles.includes(title)) ?? "no such title");
-  return { name: find("name"), phone: find("phone"), pledge: find("pledge"), group: find("group") };
+  return { name: find("name"), phone: find("phone"), pledge: find("pledge"), group: find("group"), email: find("email") };
 }
 
 /** "B" for the second column, as spreadsheets call them. */
@@ -105,10 +107,10 @@ const plainAmount = (text: string) =>
     .replace(/\.0{1,2}$/, "")
     .replace(/^-$/, "");
 
-/** A contact from a phone can have several numbers, split by "|". The first valid one counts. */
-function onePhone(text: string) {
-  const numbers = text.split("|").map((number) => number.trim());
-  return numbers.find(normalizePhone) ?? numbers[0];
+/** A contact from a phone can have several numbers or addresses, split by "|". The first valid one counts. */
+function firstValid(text: string, isValid: (one: string) => unknown) {
+  const all = text.split("|").map((one) => one.trim());
+  return all.find(isValid) ?? all[0];
 }
 
 export type ImportRow = { row: number; values: ImportValues } & (
@@ -137,7 +139,7 @@ export function readImport(input: string, asked?: Layout): ImportList | ({ error
   if (!cells) return { error: 'There is a quote mark (") that never closes. Remove it and try again.' };
   const filled = cells.map((row, i) => ({ row: i + 1, cells: row })).filter((r) => r.cells.some(Boolean));
 
-  let columns: Record<Column, number> = { name: 0, phone: 1, pledge: 2, group: -1 };
+  let columns: Record<Column, number> = { name: 0, phone: 1, pledge: 2, group: -1, email: -1 };
   let width = 3;
   let ignored: string[] = [];
   // Column titles may sit below a heading such as "Family list".
@@ -171,9 +173,10 @@ export function readImport(input: string, asked?: Layout): ImportList | ({ error
   const rows = filled.map(({ row, cells }): ImportRow => {
     const values: ImportValues = {
       name: cells[columns.name] ?? "",
-      phone: onePhone(cells[columns.phone] ?? ""),
+      phone: firstValid(cells[columns.phone] ?? "", normalizePhone),
       pledge: plainAmount(cells[columns.pledge] ?? ""),
       group: cells[columns.group] ?? "",
+      email: firstValid(cells[columns.email] ?? "", normalizeEmail),
     };
     const bad = (problem: string): ImportRow => ({ row, values, data: null, problem });
 
@@ -225,6 +228,7 @@ export type PlannedUpdate = {
   id: string;
   name?: string;
   phone?: string;
+  email?: string;
   pledgeAmount?: number;
   group?: string;
   /** Their pledge as the plan saw it. By another one the update is off. */
@@ -254,7 +258,7 @@ export async function planImport(
     db.contributor.findMany({ where: { eventId, phone: { in: phones } }, select: { phone: true } }),
     db.contributor.findMany({
       where: contributorsIn(eventId, visible),
-      select: { id: true, phone: true, name: true, pledgeAmount: true, group: { select: { name: true } } },
+      select: { id: true, phone: true, email: true, name: true, pledgeAmount: true, group: { select: { name: true } } },
     }),
     db.contributor.findMany({ where: contributorsIn(eventId, editable), select: { id: true } }),
     db.group.findMany({ where: { eventId }, select: { name: true } }),
@@ -264,6 +268,7 @@ export async function planImport(
   const takenPhones = new Set(taken.map((c) => c.phone));
   const byPhone = new Map(known.flatMap((c) => (c.phone ? [[c.phone, c]] : [])));
   const byName = Map.groupBy(known, (c) => nameKey(c.name));
+  const byEmail = Map.groupBy(known.filter((c) => c.email), (c) => c.email);
   const groupNames = new Map(groups.map((g) => [nameKey(g.name), g.name]));
 
   const add: NewContributor[] = [];
@@ -289,6 +294,7 @@ export async function planImport(
       phone: data.phone ? formatPhone(data.phone) : "",
       pledge: data.pledgeAmount > 0 ? formatAmount(data.pledgeAmount) : "",
       group: data.group,
+      email: data.email ?? "",
     };
     const skip = (reason: string): PlannedRow => ({ row, values, result: "skip", options: [], reason });
     const addThem = (reason: string | null, options: Choice[] = []): PlannedRow => {
@@ -332,6 +338,9 @@ export async function planImport(
 
     const name = nameKey(data.name);
     const sameName = byName.get(name) ?? [];
+    // A family may share an address, so like a name it is only a sign.
+    const alike = [...new Set([...sameName, ...((data.email && byEmail.get(data.email)) || [])])];
+    const isThere = `Someone with this ${sameName.length > 0 ? "name" : "email address"} is already on the list.`;
     if (data.phone) {
       const first = phoneRows.get(data.phone);
       if (first) return skip(`Same phone as row ${first}.`);
@@ -339,18 +348,18 @@ export async function planImport(
       if (there) return decide(there, "Already on the list.", "fill", false);
       if (takenPhones.has(data.phone)) return skip("Already in the event, but not with your people.");
       // Two people can share a name, but it may also be someone whose number wasn't known.
-      if (sameName.length > 0) {
-        const one = sameName.length === 1 && !sameName[0].phone ? sameName[0] : undefined;
-        return decide(one, "Someone with this name is already on the list.", "add", true);
+      if (alike.length > 0) {
+        const one = alike.length === 1 && !alike[0].phone ? alike[0] : undefined;
+        return decide(one, isThere, "add", true);
       }
       return addThem(null);
     }
     if (data.pledgeAmount === 0) return { row, values, result: "fix", options: [], reason: UNREACHABLE_ERROR };
     // Only the name tells them apart, so importing a list twice must not add everyone again.
     const tellApart = "Add a phone number to tell them apart.";
-    if (sameName.length > 0) {
-      const one = sameName.length === 1 ? sameName[0] : undefined;
-      return decide(one, `Someone with this name is already on the list. ${tellApart}`, "skip", true);
+    if (alike.length > 0) {
+      const one = alike.length === 1 ? alike[0] : undefined;
+      return decide(one, `${isThere} ${tellApart}`, "skip", true);
     }
     const first = nameRows.get(name);
     if (first) return decide(undefined, `Same name as row ${first}. ${tellApart}`, "skip", true);
@@ -359,7 +368,7 @@ export async function planImport(
   return { planned, add, updates };
 }
 
-type Change = Pick<PlannedUpdate, "name" | "phone" | "pledgeAmount" | "group">;
+type Change = Pick<PlannedUpdate, "name" | "phone" | "email" | "pledgeAmount" | "group">;
 
 /** Only what is really given. */
 const differencesOf = (change: Change): Change =>
@@ -367,22 +376,24 @@ const differencesOf = (change: Change): Change =>
 
 /** What the list says about someone that is new, or null if nothing is. What it leaves empty is not taken away. */
 function changeTo(
-  there: { name: string; phone: string | null; pledgeAmount: number; group: { name: string } | null },
+  there: { name: string; phone: string | null; email: string | null; pledgeAmount: number; group: { name: string } | null },
   data: NewContributor,
 ): Change | null {
   const change = differencesOf({
     name: data.name !== there.name ? data.name : undefined,
     phone: data.phone && !there.phone ? data.phone : undefined,
+    email: data.email && !there.email ? data.email : undefined,
     pledgeAmount: data.pledgeAmount > 0 && data.pledgeAmount !== there.pledgeAmount ? data.pledgeAmount : undefined,
     group: data.group && data.group !== there.group?.name ? data.group : undefined,
   });
   return Object.keys(change).length > 0 ? change : null;
 }
 
-const inWords = (there: Parameters<typeof changeTo>[0], { name, phone, pledgeAmount, group }: Change) =>
+const inWords = (there: Parameters<typeof changeTo>[0], { name, phone, email, pledgeAmount, group }: Change) =>
   [
     name && `${there.name} becomes ${name}`,
     phone && "gets this phone number",
+    email && "gets this email address",
     pledgeAmount && `pledge from ${there.pledgeAmount > 0 ? formatAmount(there.pledgeAmount) : "nothing"} to ${formatAmount(pledgeAmount)}`,
     group && `group from ${there.group?.name ?? "none"} to ${group}`,
   ]
