@@ -196,3 +196,22 @@
     @apply font-sans;
   }
 }
+/* On paper only the page itself matters. */
+@media print {
+  [data-slot="sidebar"],
+  [data-slot="sidebar-gap"],
+  [data-slot="sidebar-container"],
+  [data-slot="sidebar-inset"] > header {
+    display: none !important;
+  }
+  [data-slot="table-container"] {
+    overflow: visible;
+  }
+  [data-slot="card"] {
+    box-shadow: none;
+    overflow: visible;
+  }
+  tr {
+    break-inside: avoid;
+  }
+}
