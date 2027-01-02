@@ -179,7 +179,7 @@ export function ImportSteps({ slug, start, onDone }: { slug: string; start?: Sta
         </DialogDescription>
       </DialogHeader>
       <Field className="my-6" data-invalid={error ? true : undefined}>
-        <FieldLabel htmlFor="import-list">Name, phone, pledge and group</FieldLabel>
+        <FieldLabel htmlFor="import-list">Name, phone, pledge, group and email</FieldLabel>
         <Textarea
           id="import-list"
           rows={8}
@@ -254,7 +254,7 @@ const inOneLine = (parts: (string | false)[]) =>
 type Columns = { layout: Layout; labels: string[] }
 const columnsOf = ({ layout, labels }: ImportPreview): Columns | undefined => (layout && labels ? { layout, labels } : undefined)
 
-const COLUMN_NAMES: Record<Column, string> = { name: "Name", phone: "Phone", pledge: "Pledge", group: "Group" }
+const COLUMN_NAMES: Record<Column, string> = { name: "Name", phone: "Phone", pledge: "Pledge", group: "Group", email: "Email" }
 
 /** Which sheet and which columns are read, for a list that was understood wrongly. */
 function LayoutFields({
@@ -415,7 +415,7 @@ function PreviewStep({
                 <TableCell className="wrap-anywhere whitespace-normal">
                   <span className="font-medium">{r.values.name || "—"}</span>
                   <span className="block text-muted-foreground tabular-nums">
-                    {[r.values.phone || "No phone", r.values.group].filter(Boolean).join(" · ")}
+                    {[r.values.phone || "No phone", r.values.email, r.values.group].filter(Boolean).join(" · ")}
                   </span>
                   {r.reason && (
                     <span className={r.result === "fix" ? "block text-destructive" : "block text-muted-foreground"}>
