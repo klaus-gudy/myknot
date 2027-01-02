@@ -77,7 +77,7 @@ describe("reading a list", () => {
   });
 
   test("reads the columns it is told to", () => {
-    const at = (name: number, phone: number, pledge = -1, group = -1) => ({ name, phone, pledge, group });
+    const at = (name: number, phone: number, pledge = -1, group = -1) => ({ name, phone, pledge, group, email: -1 });
     const rows = (text: string, columns: ReturnType<typeof at>, hasTitles: boolean) => {
       const list = readImport(text, { columns, hasTitles });
       return "error" in list ? list.error : list.rows.map(({ row, values }) => [row, values.name, values.phone, values.group]);
@@ -90,8 +90,8 @@ describe("reading a list", () => {
     expect(rows("1\t0712345678\tAsha\tx\ty", at(2, 1), false)).toEqual([[1, "Asha", "0712345678", ""]]);
     // Without a "Name" title there is still something to choose from.
     expect(readImport("Phone,Pledge,Who\n0712345678,5,Asha")).toMatchObject({ error: expect.any(String), labels: { length: 3 } });
-    expect(readLayout({ columns: { name: "0", phone: -5, pledge: 1.5, group: 3 }, hasTitles: "yes" })).toEqual({
-      columns: { name: -1, phone: -1, pledge: -1, group: 3 },
+    expect(readLayout({ columns: { name: "0", phone: -5, pledge: 1.5, group: 3, email: -1 }, hasTitles: "yes" })).toEqual({
+      columns: { name: -1, phone: -1, pledge: -1, group: 3, email: -1 },
       hasTitles: false,
     });
     expect(readLayout("x")).toBeUndefined();
@@ -101,8 +101,8 @@ describe("reading a list", () => {
     const sheet = [["Name", "Phone", "Pledge", "Group"], ['Mama "A"\tB', 712345678, 50000, null], ["Asha\nJuma", "0713 000 111", null, "Family"]];
     const read = readImport(rowsToList(sheet));
     expect("rows" in read && read.rows.map((r) => r.values)).toEqual([
-      { name: 'Mama "A" B', phone: "712345678", pledge: "50000", group: "" },
-      { name: "Asha Juma", phone: "0713 000 111", pledge: "", group: "Family" },
+      { name: 'Mama "A" B', phone: "712345678", pledge: "50000", group: "", email: "" },
+      { name: "Asha Juma", phone: "0713 000 111", pledge: "", group: "Family", email: "" },
     ]);
     expect(rowsToList([[new Date("2027-06-12"), true]])).toBe("2027-06-12\ttrue");
   });
@@ -160,8 +160,8 @@ describe("importing", () => {
       [9, "fix", "Enter a phone number, or what they pledged."],
     ]);
     // Shown as understood, so mistakes in reading are easy to spot. Bad rows stay as typed.
-    expect(result.rows[0].values).toEqual({ name: "New One", phone: "0712 000 003", pledge: "TZS 5,000", group: "" });
-    expect(result.rows[7].values).toEqual({ name: "Bad", phone: "123", pledge: "", group: "" });
+    expect(result.rows[0].values).toEqual({ name: "New One", phone: "0712 000 003", pledge: "TZS 5,000", group: "", email: "" });
+    expect(result.rows[7].values).toEqual({ name: "Bad", phone: "123", pledge: "", group: "", email: "" });
     // Nothing about the other member's person.
     expect(JSON.stringify(result)).not.toContain("Hidden");
     expect(await count()).toBe(3);
