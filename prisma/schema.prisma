@@ -45,17 +45,18 @@ model User {
 }
 
 model Event {
-  id        String  @id @default(cuid())
-  name      String
-  slug      String  @unique
+  id         String  @id @default(cuid())
+  name       String
+  slug       String  @unique
   // Ownership is a fact about the event, not a role: the owner passes every
   // permission check and can only be replaced by a transfer.
-  ownerId   String
+  ownerId    String
   // How many SMS myknot may send for the event. Each costs money, so it is 0 until
   // whoever runs myknot allows some, with `npm run sms:allow`.
-  smsLimit  Int     @default(0)
+  smsLimit   Int     @default(0)
+  emailLimit Int     @default(0) // the same for email
   // Whether guests who were asked by SMS are reminded without anyone pressing Send.
-  followUps Boolean @default(false)
+  followUps  Boolean @default(false)
 
   // The wedding itself, for messages. All optional: a text that needs a missing one isn't sent.
   brideName            String?
@@ -218,6 +219,7 @@ model Contributor {
   eventId       String
   name          String
   phone         String? // normalized E.164
+  email         String? // in small letters; people in a family may share one
   pledgeAmount  Int              @default(0) // whole Tanzanian shillings; 0 = nothing promised yet
   createdById   String?
   // The member whose person this is. Others who only collect can't see them.
@@ -440,6 +442,7 @@ model Message {
   channel         MessageChannel  @default(SMS)
   templateKey     String
   templateVersion Int? // of the text that was sent; 0 = the original
+  subject         String? // only for email
   text            String? // exactly what was sent
   trigger         String? // what started it, for automatic messages; see lib/messages/triggers.ts
   occasion        String? // the same occasion is never queued twice
@@ -447,7 +450,7 @@ model Message {
   isTest          Boolean         @default(false) // to the member's own phone, with made-up facts
   language        MessageLanguage
   automatic       Boolean         @default(false) // a follow-up nobody pressed Send for
-  parts           Int // a long text counts, and costs, as several SMS; 0 for WhatsApp
+  parts           Int // a long text counts, and costs, as several SMS; 0 for WhatsApp and email
   status          MessageStatus   @default(WAITING)
   nextAt          DateTime? // when the sender has to do something with it
   attempts        Int             @default(0) // of what it is doing now
@@ -471,6 +474,7 @@ model Message {
 
 enum MessageChannel {
   SMS
+  EMAIL
   WHATSAPP // a chat the member opened on their own phone; whether they pressed send isn't known
 }
 
@@ -503,7 +507,8 @@ model MessageText {
   channel    MessageChannel  @default(SMS)
   language   MessageLanguage
   version    Int
-  body       String? // null = the original again
+  subject    String? // only for email
+  body       String? // null = the original again, or for email the SMS text
   editedById String?
   createdAt  DateTime        @default(now())
 
