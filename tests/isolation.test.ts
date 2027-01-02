@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { importContributors } from "@/app/actions/contributor-import";
 import { createContributor, createGuest, deleteContributor, moveContributor, updateContributor } from "@/app/actions/contributors";
-import { sendSms, setNoReminders } from "@/app/actions/messages";
+import { sendMessages, setNoReminders } from "@/app/actions/messages";
 import { recordPayment, searchPayers, voidPayment } from "@/app/actions/payments";
 import { visibleNav } from "@/components/event/nav";
 import { visiblePayments, type PeopleList } from "@/lib/contributor-access";
@@ -239,7 +239,7 @@ describe("called directly, for someone else's person", () => {
     }
     expect(await cancel(world.theirPayment.id)).toMatchObject({ formError: "This payment could not be found." });
     await give(world.neema, "send_sms");
-    expect(await sendSms(world.event.slug, { contributorId: world.theirs.id, templateKey: "general_announcement" })).toHaveProperty("error");
+    expect(await sendMessages(world.event.slug, { contributorId: world.theirs.id, templateKey: "general_announcement" })).toHaveProperty("error");
     await setNoReminders(world.event.slug, world.theirs.id, true);
     expect(JSON.stringify(await searchPayers(world.event.slug, ""))).not.toContain("Juma");
     expect(await snapshot()).toEqual(before);
