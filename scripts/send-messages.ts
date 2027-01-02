@@ -1,24 +1,25 @@
-// Sends the SMS that are waiting, for as long as it runs. It has to run beside the app:
+// Sends the SMS and emails that are waiting, for as long as it runs. It has to run beside the app:
 //
 //   npm run sms
 //
-// Without SMS_PROVIDER in .env it only pretends. See .env.example.
+// Without SMS_PROVIDER and SMTP_HOST in .env it only pretends. See .env.example.
 import "dotenv/config";
 import { queueDated } from "@/lib/messages/occasions";
 import { queueFollowUps } from "@/lib/messages/queue";
-import { askDelivery, giveUpStuck, sendNext } from "@/lib/messages/sender";
-import { smsProvider } from "@/lib/messages/settings";
+import { askDelivery, giveUpStuck, sendNext, sendNextEmail } from "@/lib/messages/sender";
+import { emailSender, smsProvider } from "@/lib/messages/settings";
 import { prisma } from "@/lib/prisma";
 
 const PAUSE = 5_000;
 const AUTOMATIC_EVERY = 60 * 60 * 1000;
 
 const provider = smsProvider();
+const mailer = emailSender();
 let stopping = false;
-// The SMS being sent is finished first.
+// The message being sent is finished first.
 for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => void (stopping = true));
 
-console.log(`Sending SMS through: ${provider.name}. Stop with Ctrl+C.`);
+console.log(`Sending SMS through: ${provider.name}. Email: ${mailer.name}. Stop with Ctrl+C.`);
 let automaticAt = 0;
 while (!stopping) {
   try {
@@ -29,10 +30,14 @@ while (!stopping) {
       automaticAt = Date.now() + AUTOMATIC_EVERY;
     }
     while (!stopping) {
-      const done = await sendNext(provider);
-      if (!done) break;
-      // Never a phone, a name or a text.
-      console.log(`SMS ${done.status.toLowerCase()}${"detail" in done && done.detail ? `. The account needs a look: ${done.detail}` : ""}`);
+      const sms = await sendNext(provider);
+      const email = stopping ? null : await sendNextEmail(mailer);
+      if (!sms && !email) break;
+      for (const [what, done] of [["SMS", sms], ["Email", email]] as const) {
+        if (!done) continue;
+        // Never a phone, an address, a name or a text.
+        console.log(`${what} ${done.status.toLowerCase()}${"detail" in done && done.detail ? `. The account needs a look: ${done.detail}` : ""}`);
+      }
     }
     await askDelivery(provider);
   } catch (error) {
