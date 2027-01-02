@@ -61,13 +61,13 @@ export default async function GuestsPage({ params, searchParams }: Props) {
     (await listContributors(event.id, scope)).contributors.length > 0;
 
   // SMS is one of them only once whoever runs myknot allows the event some.
-  const ways = waysToInvite(me, event.smsLimit);
+  const ways = waysToInvite(me, event);
   const canInvite = ways.length > 0;
   // Everyone invites only their own guests, in their own name.
   const mine = canInvite ? guests.filter((c) => c.collectorId === me.userId && !c.inactiveAt).map((c) => c.id) : [];
   const [sms, stuck] = await Promise.all([
     smsNotes(event.id, guests.map((c) => c.id)),
-    ways.includes("SMS") && smsAreStuck(event.id, me.userId),
+    (ways.includes("SMS") || ways.includes("EMAIL")) && smsAreStuck(event.id, me.userId),
   ]);
 
   return (
@@ -85,7 +85,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
 
       {stuck && (
         <p role="status" className="text-sm text-destructive">
-          SMS are not going out right now. They stay in line and are sent once that is fixed.
+          Messages are not going out right now. They stay in line and are sent once that is fixed.
         </p>
       )}
 
