@@ -1,11 +1,12 @@
 import { beforeEach, vi } from "vitest";
-import { cookieJar } from "./cookies";
+import { cookieJar, requestHeaders } from "./cookies";
 
-// Only these two need a running Next.js request, so only these are replaced.
+// Only these need a running Next.js request, so only these are replaced.
 // Sessions, tokens, redirects and queries stay real.
 vi.mock("next/headers", async () => {
-  const { cookieJar } = await import("./cookies");
+  const { cookieJar, requestHeaders } = await import("./cookies");
   return {
+    headers: async () => requestHeaders,
     cookies: async () => ({
       get: (name: string) => (cookieJar.has(name) ? { name, value: cookieJar.get(name) } : undefined),
       set: (name: string, value: string) => void cookieJar.set(name, value),
@@ -17,4 +18,10 @@ vi.mock("next/headers", async () => {
 // check is that every change clears the cache.
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), updateTag: vi.fn(), cacheTag: vi.fn(), cacheLife: vi.fn() }));
 
-beforeEach(() => cookieJar.clear());
+// Without a request there is no "after the answer", so it happens at once.
+vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), after: (work: () => unknown) => void work() }));
+
+beforeEach(() => {
+  cookieJar.clear();
+  requestHeaders.delete("x-forwarded-for");
+});
