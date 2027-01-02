@@ -24,18 +24,19 @@ export async function smsNotes(eventId: string, contributorIds: string[], now = 
         if (!last) return null;
         const when = daysAgo(last.sentAt ?? last.createdAt, now);
         if (last.channel === "WHATSAPP") return { text: `Opened in WhatsApp ${when}`, failed: false };
+        const what = last.channel === "EMAIL" ? "Email" : "SMS";
         switch (last.status) {
           case "WAITING":
           case "SENDING":
-            return { text: "SMS waiting to be sent", failed: false };
+            return { text: `${what} waiting to be sent`, failed: false };
           case "DELIVERED":
-            return { text: `SMS delivered ${when}`, failed: false };
+            return { text: `${what} delivered ${when}`, failed: false };
           case "UNSURE":
-            return { text: `SMS may have been sent ${when}`, failed: false };
+            return { text: `${what} may have been sent ${when}`, failed: false };
           case "FAILED":
-            return { text: `SMS failed: ${PROBLEMS[last.problem as Problem] ?? "unknown reason"}`, failed: true };
+            return { text: `${what} failed: ${PROBLEMS[last.problem as Problem] ?? "unknown reason"}`, failed: true };
           default:
-            return { text: `SMS sent ${when}`, failed: false };
+            return { text: `${what} sent ${when}`, failed: false };
         }
       })();
       return [id, { note, noReminders: noRemindersAt !== null }];
