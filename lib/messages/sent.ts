@@ -32,6 +32,18 @@ const STATUS_WORDS = {
 export const messagesOf = (me: Parameters<typeof can>[0] & { userId: string }) =>
   can(me, "see_all_messages") ? undefined : me.userId;
 
+/** The database filter for those. */
+const messagesIn = (eventId: string, ownerId: string | undefined): Prisma.MessageWhereInput => ({
+  eventId,
+  ...(ownerId && { OR: [{ contributor: { collectorId: ownerId } }, { isTest: true, sentById: ownerId }] }),
+});
+
+/** How many messages to people failed since then. */
+export const countFailed = (eventId: string, ownerId: string | undefined, since: Date) =>
+  prisma.message.count({
+    where: { AND: [messagesIn(eventId, ownerId), { status: "FAILED", isTest: false, createdAt: { gt: since } }] },
+  });
+
 /**
  * One page of what was sent, latest first. `ownerId` limits it to messages to
  * that member's people and their own tests; undefined is everyone's.
@@ -42,10 +54,7 @@ export async function pageOfMessages(
   { search, page, pageSize }: ListParams,
   filter?: SentFilter,
 ) {
-  const inScope: Prisma.MessageWhereInput = {
-    eventId,
-    ...(ownerId && { OR: [{ contributor: { collectorId: ownerId } }, { isTest: true, sentById: ownerId }] }),
-  };
+  const inScope = messagesIn(eventId, ownerId);
   const where: Prisma.MessageWhereInput = {
     AND: [
       inScope,
@@ -98,4 +107,10 @@ export async function pageOfMessages(
       sent: m.sentAt && formatTime(m.sentAt),
     })),
   };
+}
+
+/** The last few messages to people, or null for those who may not see any. */
+export async function latestMessages(eventId: string, me: Parameters<typeof messagesOf>[0]) {
+  if (!can(me, "see_own_messages")) return null;
+  return (await pageOfMessages(eventId, messagesOf(me), { search: "", page: 1, pageSize: 5 })).messages;
 }
