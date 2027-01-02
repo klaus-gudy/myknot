@@ -1,6 +1,8 @@
 import { listContributors } from "@/lib/contributors";
 import { NO_GROUP } from "@/lib/contributor-views";
+import { sumPaid } from "@/lib/payments";
 import { compareNames } from "@/lib/list-sort";
+import { formatPhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 
 /** The event's groups by name, with how many people are in each. */
@@ -30,4 +32,37 @@ export async function contributionsByGroup(eventId: string) {
   const rows = groups.map(({ id, name }) => rowOf(id, name, contributors.filter((c) => c.groupId === id)));
   const others = contributors.filter((c) => !groups.some((g) => g.id === c.groupId));
   return [...rows.sort((a, b) => b.pledged - a.pledged), ...(others.length > 0 ? [rowOf(NO_GROUP, "No group", others)] : [])];
+}
+
+/** One group with its people, by name. Null if this event has no such group. Only for those who see everyone. */
+export async function loadGroup(eventId: string, id: string) {
+  const group = await prisma.group.findFirst({
+    where: { id, eventId },
+    select: {
+      id: true,
+      name: true,
+      responsibleId: true,
+      people: {
+        select: {
+          id: true,
+          name: true,
+          phone: true,
+          pledgeAmount: true,
+          collectorId: true,
+          payments: { select: { amount: true, voidedAt: true } },
+        },
+      },
+    },
+  });
+  if (!group) return null;
+  const people = group.people
+    .map(({ payments, phone, ...person }) => ({ ...person, phone: phone && formatPhone(phone), paid: sumPaid(payments) }))
+    .sort((a, b) => compareNames(a.name, b.name));
+  return {
+    ...group,
+    people,
+    pledged: people.reduce((sum, p) => sum + p.pledgeAmount, 0),
+    // Whoever left the group no longer answers for it.
+    responsible: people.find((p) => p.id === group.responsibleId) ?? null,
+  };
 }
