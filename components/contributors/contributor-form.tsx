@@ -42,7 +42,7 @@ export function ContributorForm({
   fields: Fields
   /** The event's groups, to choose one from. */
   groups?: GroupChoice[]
-  initial?: { name: string; phone: string; pledge: string; groupId?: string | null; language?: "SW" | "EN" | null }
+  initial?: { name: string; phone: string; email: string; pledge: string; groupId?: string | null; language?: "SW" | "EN" | null }
   /** Shown under the pledge. */
   pledgeNote?: string
   onSaved: () => void
@@ -112,6 +112,21 @@ export function ContributorForm({
               />
               {needsPhone && <FieldDescription>When they pledge with this number, they move to Contributors.</FieldDescription>}
               {errors.phone && <FieldError>{errors.phone}</FieldError>}
+            </Field>
+            <Field data-invalid={errors.email ? true : undefined}>
+              <FieldLabel htmlFor="contributor-email">Email (optional)</FieldLabel>
+              <Input
+                id="contributor-email"
+                name="email"
+                // Not type="email": the browser would stop the form before it says what is wrong.
+                inputMode="email"
+                autoCapitalize="none"
+                autoComplete="off"
+                placeholder="jina@example.com"
+                defaultValue={values?.email}
+                aria-invalid={errors.email ? true : undefined}
+              />
+              {errors.email && <FieldError>{errors.email}</FieldError>}
             </Field>
           </>
         )}
