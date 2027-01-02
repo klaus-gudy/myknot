@@ -315,7 +315,7 @@ describe("the search", () => {
     expect(found("everyone's payments")).toEqual(["see_all_payments", "record_all_payments", "void_all_payments"]);
     expect(found(" payments  own see ")).toEqual(["see_own_payments"]);
     // A module's name finds all of it.
-    expect(found("dashboard")).toEqual(["see_own_totals", "see_all_totals", "see_member_totals", "see_group_totals", "see_budget_totals"]);
+    expect(found("dashboard")).toEqual(["see_own_totals", "see_all_totals", "see_member_totals", "see_group_totals", "see_budget_totals", "see_attention", "see_latest"]);
   });
 
   test("shows everything for an empty search, and nothing without a match", () => {
