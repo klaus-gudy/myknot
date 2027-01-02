@@ -59,6 +59,7 @@ export default async function ContributorPage({ params }: Props) {
               description={
                 <>
                   {contributor.phone ? formatPhone(contributor.phone) : "No phone number"}
+                  {contributor.email && <span className="block">{contributor.email}</span>}
                   {showsCollector && (
                     <span className="block">
                       {contributor.collector
